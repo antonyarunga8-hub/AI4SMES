@@ -5,7 +5,7 @@ import App from '../src/App';
 
 const storedProfile = () => JSON.parse(window.localStorage.getItem('ai4smes_profile'));
 
-// Regression test for defect D1 (docs/REPOSITORY_AUDIT.md): launching from the
+// Regression test for defect D1: launching from the
 // onboarding form threw an error, so the dashboard could not be reached.
 test('onboarding opens the dashboard and saves the business profile', async () => {
   const user = userEvent.setup();

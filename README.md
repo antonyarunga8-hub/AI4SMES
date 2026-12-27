@@ -28,7 +28,7 @@ Africa is part of the company's origin and remains an important market. The plat
 | Sales | Track leads through four stages; CSV export | Lead scoring, automatic follow-ups |
 | Business advisor | Summary of invoices and leads, printable report | Forecasts and AI recommendations |
 
-All data can be downloaded as one file from Settings. Design documents and the technical plan are in [docs/](docs/IMPLEMENTATION_ROADMAP.md).
+All data can be downloaded as one file from Settings.
 
 ---
 
