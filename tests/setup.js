@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
-// Tests must never contact Firestore: the real module is not loaded at all.
+// Records must stay in the browser. The real Firestore module is never loaded in tests,
+// and records.test.jsx checks that the app does not call it.
 vi.mock('../src/firebase', () => {
   const blocked = async () => ({ success: false, error: 'Firestore is disabled in tests' });
   return {

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { MessageSquare, Bot, Calendar, Clock, CheckCircle, Plus, Zap, Users, Sparkles, Send } from 'lucide-react';
+import { MessageSquare, Bot, Calendar, Plus, Zap, Sparkles, Send } from 'lucide-react';
 import { useSme } from '../context/SmeContext';
 
-export default function CustomerServiceAgent({ theme }) {
-  const { faqs, addFaq, appointments, businessProfile } = useSme();
+export default function CustomerServiceAgent() {
+  const { faqs, addFaq, appointments } = useSme();
 
   const [newQuestion, setNewQuestion] = useState('');
   const [newAnswer, setNewAnswer] = useState('');
@@ -11,20 +11,7 @@ export default function CustomerServiceAgent({ theme }) {
 
   // Customer simulator query
   const [simQuery, setSimQuery] = useState('');
-  const [simHistory, setSimHistory] = useState([
-    {
-      q: "Hi, do you have stock for wholesale maize grain?",
-      a: "Yes Josephine! We have 45 bags in Nakuru depot ready for pickup. Price KES 3,200/bag.",
-      channel: "WhatsApp",
-      user: "Josephine N. (Nakuru)"
-    },
-    {
-      q: "Can I book a consultation call for Thursday afternoon?",
-      a: "Appointment set for Thursday 3:00 PM EAT. Calendar invite dispatched to your email.",
-      channel: "Web Chat",
-      user: "Samuel O. (Kampala)"
-    }
-  ]);
+  const [simHistory, setSimHistory] = useState([]);
 
   const handleAddFaq = (e) => {
     e.preventDefault();
@@ -39,24 +26,18 @@ export default function CustomerServiceAgent({ theme }) {
     if (!simQuery.trim()) return;
 
     const lower = simQuery.toLowerCase();
-    let reply = "Thank you for reaching out! Our team has received your inquiry and will respond within 2 minutes. Feel free to reply with more details.";
+    let reply = "No matching FAQ found. Add one in the FAQ tab.";
 
     // Match existing FAQs
     const matched = faqs.find(f => lower.includes(f.question.toLowerCase().slice(0, 15)) || f.question.toLowerCase().split(' ').some(w => w.length > 4 && lower.includes(w)));
     if (matched) {
       reply = matched.answer;
-    } else if (lower.includes("price") || lower.includes("cost") || lower.includes("how much")) {
-      reply = "Our pricing is tailored to your order quantity! Wholesale discounts apply on orders above 10 units. Would you like a formal quote?";
-    } else if (lower.includes("delivery") || lower.includes("ship")) {
-      reply = "We offer same-day express delivery within Nairobi and 24-48 hours across East Africa!";
     }
 
     setSimHistory([
       {
         q: simQuery,
-        a: reply,
-        channel: "WhatsApp",
-        user: "You (Interactive Live Test)"
+        a: reply
       },
       ...simHistory
     ]);
@@ -69,29 +50,29 @@ export default function CustomerServiceAgent({ theme }) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Conversations Handled</span>
+            <span>Saved FAQs</span>
             <Bot className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">1,482</p>
-          <p className="text-emerald-600 dark:text-emerald-400 text-xs font-medium mt-1">94% Resolved Autonomously</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{faqs.length}</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">Used by the simulated replies</p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Avg Response Speed</span>
+            <span>Test questions</span>
             <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-2">1.8s</p>
-          <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">99.2% Faster than human staffing</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-2">{simHistory.length}</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">Asked since you opened this page</p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Appointments Booked</span>
+            <span>Sample appointments</span>
             <Calendar className="w-4 h-4 text-violet-600 dark:text-violet-400" />
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-violet-600 dark:text-violet-400 mt-2">48</p>
-          <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">Synced to Google & Outlook Calendar</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-violet-600 dark:text-violet-400 mt-2">{appointments.length}</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">Booking is planned</p>
         </div>
       </div>
 
@@ -107,7 +88,7 @@ export default function CustomerServiceAgent({ theme }) {
                   : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <MessageSquare className="w-4 h-4" /> Live Support Monitor
+              <MessageSquare className="w-4 h-4" /> Test your FAQs
             </button>
             <button
               onClick={() => setActiveTab('faq_builder')}
@@ -117,7 +98,7 @@ export default function CustomerServiceAgent({ theme }) {
                   : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <Sparkles className="w-4 h-4" /> FAQ Knowledgebase
+              <Sparkles className="w-4 h-4" /> FAQs
             </button>
             <button
               onClick={() => setActiveTab('appointments')}
@@ -138,7 +119,7 @@ export default function CustomerServiceAgent({ theme }) {
             {/* Interactive Live Inquiry Sandbox */}
             <form onSubmit={handleSimulateInquiry} className="p-4 bg-slate-50 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider block">
-                Test Your AI Agent in Real Time (Ask anything as a customer):
+                Ask a question as a customer would:
               </span>
               <div className="flex items-center gap-2">
                 <input
@@ -160,9 +141,15 @@ export default function CustomerServiceAgent({ theme }) {
             </form>
 
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-              <span>Active Customer Conversations</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-medium">WhatsApp & Web Chat Active</span>
+              <span>Your test questions</span>
+              <span className="font-medium">Not connected to any channel</span>
             </div>
+
+            {simHistory.length === 0 && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No questions yet. Ask one above to see which of your FAQs answers it.
+              </p>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {simHistory.map((item, idx) => (
@@ -170,10 +157,10 @@ export default function CustomerServiceAgent({ theme }) {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                      <strong className="text-slate-900 dark:text-white text-sm">{item.user}</strong>
+                      <strong className="text-slate-900 dark:text-white text-sm">You</strong>
                     </div>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-mono font-medium">
-                      {item.channel}
+                      Test
                     </span>
                   </div>
                   <p className="text-slate-700 dark:text-slate-300 text-xs bg-white dark:bg-slate-950 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800/60">
@@ -181,7 +168,7 @@ export default function CustomerServiceAgent({ theme }) {
                   </p>
                   <div className="text-xs text-emerald-700 dark:text-emerald-400 flex items-start gap-1 font-medium">
                     <Bot className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    <span>AI Replied: "{item.a}"</span>
+                    <span>Simulated reply: "{item.a}"</span>
                   </div>
                 </div>
               ))}
@@ -193,18 +180,18 @@ export default function CustomerServiceAgent({ theme }) {
         {activeTab === 'faq_builder' && (
           <div className="space-y-6">
             <form onSubmit={handleAddFaq} className="bg-slate-50 dark:bg-slate-900/80 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-              <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Teach AI New Business Answer</h4>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Add an FAQ</h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="text"
-                  placeholder="Frequently Asked Question..."
+                  placeholder="Question..."
                   value={newQuestion}
                   onChange={(e) => setNewQuestion(e.target.value)}
                   className="bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
                 />
                 <input
                   type="text"
-                  placeholder="AI Answer Response..."
+                  placeholder="Answer..."
                   value={newAnswer}
                   onChange={(e) => setNewAnswer(e.target.value)}
                   className="bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl px-4 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
@@ -214,7 +201,7 @@ export default function CustomerServiceAgent({ theme }) {
                 type="submit"
                 className="bg-emerald-600 hover:bg-emerald-500 text-white dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow"
               >
-                <Plus className="w-3.5 h-3.5" /> Train AI Assistant
+                <Plus className="w-3.5 h-3.5" /> Add FAQ
               </button>
             </form>
 
@@ -235,7 +222,7 @@ export default function CustomerServiceAgent({ theme }) {
         {/* Tab 3: Appointments */}
         {activeTab === 'appointments' && (
           <div className="space-y-4">
-            <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">AI Automated Calendar Bookings</h4>
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Sample appointments (booking is planned)</h4>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
                 <thead className="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-200 dark:border-slate-800">

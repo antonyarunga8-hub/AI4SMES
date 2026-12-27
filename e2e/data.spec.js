@@ -1,10 +1,19 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 
-// Every outside request is refused, so Firestore is unreachable as it is offline.
+// Records must not leave the browser. Only the page's fonts may be requested from outside.
+let outsideHosts = [];
+
 test.beforeEach(async ({ context, baseURL }) => {
-  await context.route((url) => url.origin !== baseURL, (route) => route.abort());
+  outsideHosts = [];
+  await context.route((url) => url.origin !== baseURL, (route) => {
+    const { hostname } = new URL(route.request().url());
+    if (hostname !== 'fonts.googleapis.com') outsideHosts.push(hostname);
+    return route.abort();
+  });
 });
+
+test.afterEach(() => expect(outsideHosts).toEqual([]));
 
 test.skip(({ viewport }) => viewport.width < 768, 'uses the desktop sidebar');
 
@@ -60,10 +69,10 @@ test('"Download my data" saves everything stored by the app', async ({ page }) =
 test('the invoice CSV downloads completely when a client name contains #', async ({ page }) => {
   await openDashboard(page);
   await page.getByRole('button', { name: 'AI Bookkeeping & Invoices' }).click();
-  await page.getByRole('button', { name: /New .*Invoice|Create .*Invoice/ }).click();
+  await page.getByRole('button', { name: 'Create invoice' }).click();
   await page.getByPlaceholder('e.g. Mombasa Trading Co.').fill('Shop #5');
   await page.getByPlaceholder('e.g. 35000').fill('1500');
-  await page.getByRole('button', { name: 'Generate & Send Invoice' }).click();
+  await page.getByRole('button', { name: 'Save invoice' }).click();
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),

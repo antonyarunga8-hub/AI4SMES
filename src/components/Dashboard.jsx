@@ -30,9 +30,8 @@ import SettingsManager from './SettingsManager';
 import NotificationsDropdown from './NotificationsDropdown';
 
 export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
-  const { businessProfile, currency, setCurrency, formatMoney, totalRevenue, netProfit, pipelineValue } = useSme();
+  const { businessProfile, currency, setCurrency, formatMoney, invoices, faqs, campaigns, paidTotal, pipelineValue } = useSme();
   const [activeTab, setActiveTab] = useState('overview');
-  const [language, setLanguage] = useState('English');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const currencies = [
@@ -47,7 +46,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
 
   const navigationItems = [
     { id: 'overview', label: 'OS Command Overview', icon: LayoutDashboard },
-    { id: 'whatsapp_sandbox', label: 'WhatsApp OS Simulator', icon: Smartphone, badge: 'Live' },
+    { id: 'whatsapp_sandbox', label: 'WhatsApp OS Simulator', icon: Smartphone, badge: 'Demo' },
     { id: 'customer_service', label: 'AI Customer Service', icon: MessageSquare },
     { id: 'bookkeeping', label: 'AI Bookkeeping & Invoices', icon: FileText },
     { id: 'marketing', label: 'AI Marketing Manager', icon: Megaphone },
@@ -89,7 +88,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
         {/* Navigation */}
         <div className="p-4 space-y-1 flex-1">
           <div className="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 px-3 mb-2 tracking-wider">
-            Core AI Suite Modules
+            Demo tools
           </div>
           {navigationItems.map((item) => {
             const Icon = item.icon;
@@ -133,8 +132,8 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
           </button>
 
           <div className="p-3 bg-slate-100/80 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400">
-            <span className="text-slate-900 dark:text-white font-semibold block">Pan-African AI Engine v1.5</span>
-            Active Region: East & West Africa
+            <span className="text-slate-900 dark:text-white font-semibold block">Demo version</span>
+            Records stay in this browser
           </div>
         </div>
       </aside>
@@ -203,14 +202,14 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
       {/* Main OS Content Area */}
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto">
         {/* Top OS Toolbar Header */}
-        <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 glass-panel p-4 rounded-2xl">
+        <header className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center justify-between gap-4 glass-panel p-4 rounded-2xl">
           <div>
             <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
               <span>{businessProfile.name} Operating System</span>
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
             </h2>
             <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
-              Pan-African Virtual Business Team • Autonomous AI Operations
+              Invoices, leads, FAQs and marketing drafts in one place
             </p>
           </div>
 
@@ -250,17 +249,30 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
             <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs shadow-sm">
               <Globe className="w-3.5 h-3.5 text-amber-500 ml-1" />
               <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                defaultValue="English"
+                aria-label="Language"
                 className="bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-200 font-medium px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 focus:outline-none"
               >
                 {languages.map((lang) => (
-                  <option key={lang} value={lang}>{lang}</option>
+                  <option key={lang} value={lang} disabled={lang !== 'English'}>
+                    {lang === 'English' ? lang : `${lang} (coming soon)`}
+                  </option>
                 ))}
               </select>
             </div>
           </div>
+
+          {currency !== 'KES' && (
+            <p className="basis-full text-[11px] text-slate-500 dark:text-slate-400">
+              Currency changes the symbol and uses a fixed example rate. Amounts are not saved in this currency.
+            </p>
+          )}
         </header>
+
+        {/* The sample appointments cannot be removed yet, so samples are always present. */}
+        <div role="note" className="px-4 py-3 rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs font-medium">
+          Demo workspace. Some records are samples. AI, WhatsApp and payments are simulated.
+        </div>
 
         {/* Global Jambo AI Assistant Command Center */}
         <JamboAIAssistant onSelectTab={(tab) => setActiveTab(tab)} theme={theme} />
@@ -271,17 +283,17 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
             {/* High Level Quick Overview Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="glass-panel p-5 rounded-2xl">
-                <div className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">Net Monthly Profit</div>
+                <div className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">Paid invoices</div>
                 <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-2">
-                  {formatMoney(netProfit)}
+                  {formatMoney(paidTotal)}
                 </p>
-                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">From {formatMoney(totalRevenue)} gross revenue</p>
+                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">{invoices.filter(i => i.status === 'Paid').length} of {invoices.length} invoices are paid</p>
               </div>
 
               <div className="glass-panel p-5 rounded-2xl">
-                <div className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">Customer Support AI</div>
-                <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">1,482</p>
-                <p className="text-emerald-600 dark:text-emerald-400 text-xs mt-1 font-medium">94% automated resolution rate</p>
+                <div className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">Saved FAQs</div>
+                <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{faqs.length}</p>
+                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Used by the simulated replies</p>
               </div>
 
               <div className="glass-panel p-5 rounded-2xl">
@@ -289,13 +301,13 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
                 <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-2">
                   {formatMoney(pipelineValue)}
                 </p>
-                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Active qualified pipeline</p>
+                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Total value of all your leads</p>
               </div>
 
               <div className="glass-panel p-5 rounded-2xl">
-                <div className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">WhatsApp Status Automation</div>
-                <p className="text-2xl sm:text-3xl font-extrabold text-violet-600 dark:text-violet-400 mt-2">Active</p>
-                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">2 campaigns scheduled this week</p>
+                <div className="text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">Saved campaigns</div>
+                <p className="text-2xl sm:text-3xl font-extrabold text-violet-600 dark:text-violet-400 mt-2">{campaigns.length}</p>
+                <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">None are published</p>
               </div>
             </div>
 
@@ -316,10 +328,10 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
               <div className="lg:col-span-5 space-y-4">
                 <div className="glass-panel p-6 rounded-2xl space-y-3">
                   <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> AI Virtual Business Team Active
+                    <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Quick links
                   </h3>
                   <p className="text-slate-600 dark:text-slate-300 text-xs leading-relaxed">
-                    Your business operating system is continuously monitoring cash flow, answering customer WhatsApp chats, qualifying leads, and optimizing marketing campaigns in the background.
+                    Open a tool to get started.
                   </p>
 
                   <div className="space-y-2 pt-2">
@@ -327,7 +339,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
                       onClick={() => setActiveTab('bookkeeping')}
                       className="w-full p-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900/80 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs transition-all text-slate-800 dark:text-slate-200"
                     >
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">Manage Invoices & Cash Flow</span>
+                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">Manage Invoices</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </button>
 
@@ -335,7 +347,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
                       onClick={() => setActiveTab('marketing')}
                       className="w-full p-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900/80 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs transition-all text-slate-800 dark:text-slate-200"
                     >
-                      <span className="font-semibold text-amber-700 dark:text-amber-400">Generate WhatsApp Marketing Copy</span>
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">Create Marketing Drafts</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </button>
 
@@ -343,7 +355,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
                       onClick={() => setActiveTab('leads')}
                       className="w-full p-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900/80 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs transition-all text-slate-800 dark:text-slate-200"
                     >
-                      <span className="font-semibold text-violet-700 dark:text-violet-400">Review Qualified Lead Pipeline</span>
+                      <span className="font-semibold text-violet-700 dark:text-violet-400">Review Leads</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </button>
 
@@ -351,7 +363,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
                       onClick={() => setActiveTab('settings')}
                       className="w-full p-3 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900/80 dark:hover:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs transition-all text-slate-800 dark:text-slate-200"
                     >
-                      <span className="font-semibold text-blue-700 dark:text-blue-400">Configure Business Settings & Rules</span>
+                      <span className="font-semibold text-blue-700 dark:text-blue-400">Change Business Settings</span>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
                     </button>
                   </div>

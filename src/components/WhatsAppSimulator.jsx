@@ -6,14 +6,14 @@ export default function WhatsAppSimulator({ onTriggerAction, theme }) {
     {
       id: 1,
       sender: 'bot',
-      text: "Jambo! 👋 I'm your AI4SMEs Business Assistant. How can I help your business today?",
+      text: "Jambo! 👋 This is a simulation of a planned WhatsApp assistant. Nothing here is sent, and the replies use made-up figures.",
       time: "09:00 AM",
       type: "text"
     },
     {
       id: 2,
       sender: 'bot',
-      text: "💡 Quick commands to try:\n• 'How much profit did I make this month?'\n• 'Send invoice KES 15,000 to Mama Sarah'\n• 'Create a WhatsApp status post for Friday sale'\n• 'Who has unpaid invoices?'",
+      text: "💡 Messages to try:\n• 'How much profit did I make this month?'\n• 'Send invoice KES 15,000 to Mama Sarah'\n• 'Create a WhatsApp status post for Friday sale'\n• 'Who has unpaid invoices?'",
       time: "09:01 AM",
       type: "text"
     }
@@ -49,28 +49,28 @@ export default function WhatsAppSimulator({ onTriggerAction, theme }) {
     if (!textToSend) setInput('');
     setIsTyping(true);
 
-    // Simulate AI execution logic
+    // Fixed example replies: nothing is looked up, created or sent
     setTimeout(() => {
       let botResponse = "";
       const lower = query.toLowerCase();
 
       if (lower.includes("profit") || lower.includes("revenue") || lower.includes("how much")) {
-        botResponse = "📊 *Monthly Financial Summary*\n\n• Gross Revenue: KES 845,000 ($6,500)\n• Total Expenses: KES 320,000 ($2,460)\n• *Net Profit: KES 525,000 ($4,040)* 📈\n\nProfit margin is up +18% compared to last month! Would you like me to generate the detailed PDF report?";
+        botResponse = "*Example reply* (made-up figures)\n\n📊 *Monthly summary*\n\n• Paid invoices: KES 845,000\n• Unpaid invoices: KES 95,500";
         if (onTriggerAction) onTriggerAction('financial_summary');
       } else if (lower.includes("unpaid") || lower.includes("invoice")) {
-        botResponse = "🧾 *Unpaid Invoices Alert*\n\n1. *Kazi Tech Ltd* - KES 45,000 (Due 3 days ago)\n2. *Safari Supplies* - KES 18,500 (Due today)\n3. *Amani Retail* - KES 32,000 (Due in 2 days)\n\nTotal Outstanding: *KES 95,500*\n\nReply *'SEND REMINDERS'* to automatically WhatsApp their accounts department.";
+        botResponse = "*Example reply* (made-up figures)\n\n🧾 *Unpaid invoices*\n\n1. *Customer A* - KES 45,000\n2. *Customer B* - KES 18,500\n3. *Customer C* - KES 32,000\n\nTotal unpaid: *KES 95,500*";
         if (onTriggerAction) onTriggerAction('invoices');
       } else if (lower.includes("marketing") || lower.includes("post") || lower.includes("campaign")) {
-        botResponse = "🎨 *AI Generated Social & WhatsApp Campaign*\n\n\"🚀 Upgrade your business efficiency with our exclusive weekend deal! Get 20% off all inventory items when you order via WhatsApp this Friday. Reply YES to reserve yours! 📦✨\"\n\n✅ Scheduled to post across WhatsApp Status & Instagram on Friday 8:00 AM.";
+        botResponse = "*Example reply*\n\n🎨 *Draft post*\n\n\"Looking for something new this weekend? Message us on WhatsApp to order.\"\n\nThis draft was not saved or published.";
         if (onTriggerAction) onTriggerAction('marketing');
       } else if (lower.includes("send invoice") || lower.includes("kes") || lower.includes("westlands")) {
-        botResponse = "✅ *Invoice #INV-2026-084 Generated!*\n\nBilled to: Westlands Electronics\nAmount: KES 25,000\nPayment Link: https://pay.ai4smes.co/inv-84\n\nSent directly to client's WhatsApp number +254 712 345 678. Status: Pending Payment.";
+        botResponse = "*Example reply*\n\n🧾 *Draft invoice*\n\nBilled to: Westlands Electronics\nAmount: KES 25,000\n\nNo invoice was created or sent. You can create one in the bookkeeping tool.";
         if (onTriggerAction) onTriggerAction('bookkeeping');
       } else if (lower.includes("lead") || lower.includes("follow up") || lower.includes("client")) {
-        botResponse = "🎯 *Sales Follow-Up Executed*\n\nSuccessfully dispatched automated personalized WhatsApp follow-ups to 14 high-intent leads.\n• 3 responses received already!\n• 1 meeting booked for tomorrow 2:00 PM.";
+        botResponse = "*Example reply*\n\n🎯 *Follow-up message*\n\n\"Hello! Are you still interested in our offer?\"\n\nNo message was sent to any lead.";
         if (onTriggerAction) onTriggerAction('leads');
       } else {
-        botResponse = `🤖 *AI Business Command Executed*\n\nProcessed: "${query}"\n\nI have updated your SME Operating System dashboard accordingly. Is there anything else you'd like me to execute?`;
+        botResponse = "*Example reply*\n\nThis simulation has no example for that yet. Try one of the suggestions below.";
       }
 
       const botMsg = {
@@ -95,14 +95,14 @@ export default function WhatsAppSimulator({ onTriggerAction, theme }) {
           </div>
           <div>
             <h3 className="text-slate-900 dark:text-white font-bold text-base sm:text-lg flex items-center gap-2">
-              WhatsApp Business AI Assistant <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              WhatsApp assistant simulation
             </h3>
-            <p className="text-slate-500 dark:text-slate-400 text-xs">Simulating live Pan-African WhatsApp Business API integration</p>
+            <p className="text-slate-500 dark:text-slate-400 text-xs">Simulation: no messages are sent</p>
           </div>
         </div>
         <div className="hidden sm:flex items-center gap-2">
           <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-medium">
-            Active Sandbox
+            Demo
           </span>
         </div>
       </div>
@@ -138,7 +138,7 @@ export default function WhatsAppSimulator({ onTriggerAction, theme }) {
         {isTyping && (
           <div className="self-start bg-white text-slate-700 dark:bg-[#1F2C34] dark:text-slate-300 p-3 rounded-2xl rounded-tl-none text-xs flex items-center gap-2 border border-slate-200 dark:border-slate-700/50 shadow-sm">
             <Bot className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-spin" />
-            <span>AI Assistant is analyzing & executing command...</span>
+            <span>Preparing an example reply...</span>
           </div>
         )}
       </div>
@@ -166,7 +166,7 @@ export default function WhatsAppSimulator({ onTriggerAction, theme }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-          placeholder="Ask AI assistant in English, Swahili, or Pidgin..."
+          placeholder="Type a message to see an example reply..."
           className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-4 py-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors shadow-sm"
         />
         <button

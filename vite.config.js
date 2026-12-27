@@ -9,8 +9,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           charts: ['recharts'],
-          icons: ['lucide-react'],
-          firebase: ['firebase/app', 'firebase/firestore']
+          icons: ['lucide-react']
         }
       }
     },

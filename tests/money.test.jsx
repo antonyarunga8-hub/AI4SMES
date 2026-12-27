@@ -28,8 +28,7 @@ test('outstanding and pipeline totals come from the records', () => {
   expect(sme().pipelineValue).toBe(120000 + 65000 + 95000 + 210000 + 150000);
 });
 
-test('KNOWN DEFECT D3: revenue and expenses include invented figures', () => {
+test('the paid total comes only from paid invoices (defect D3)', () => {
   const { sme } = renderWithSme();
-  expect(sme().totalRevenue).toBe(25000 + 88000 + 732000);
-  expect(sme().totalExpenses).toBe(320000);
+  expect(sme().paidTotal).toBe(25000 + 88000);
 });

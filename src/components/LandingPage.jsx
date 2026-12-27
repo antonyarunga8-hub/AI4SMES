@@ -39,90 +39,72 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       title: "AI Customer Service Agent",
       icon: MessageSquare,
       color: "emerald",
-      badge: "24/7 Autopilot",
-      features: [
-        "Automated 24/7 customer support via WhatsApp & Web",
-        "Self-learning FAQ & business knowledgebase",
-        "Instant quotation & product inquiries in <2s",
-        "Appointment & consultation calendar scheduling",
-        "Multilingual engagement (English, Swahili, Pidgin, French)"
+      inDemo: [
+        "Build a list of FAQs",
+        "Test simulated replies"
       ],
-      benefits: [
-        "Zero missed inquiries after business hours",
-        "Over 94% resolved without human intervention",
-        "Reduces customer support staffing overhead by 75%"
+      planned: [
+        "AI answers",
+        "WhatsApp and web chat",
+        "Appointment booking"
       ]
     },
     {
       title: "AI Bookkeeping Assistant",
       icon: FileText,
       color: "amber",
-      badge: "Smart Ledger",
-      features: [
-        "Instant invoice generation with direct WhatsApp dispatch",
-        "M-Pesa & Mobile Money payment link reconciliation",
-        "Expense tracking & receipt scanning via camera",
-        "Real-time cash flow summaries & profit calculations",
-        "Automated overdue payment reminders"
+      inDemo: [
+        "Create and print invoices",
+        "Track paid and unpaid invoices",
+        "Export to CSV"
       ],
-      benefits: [
-        "Complete financial visibility in real time",
-        "Faster invoice settlement times (-8 days DSO)",
-        "Zero manual bookkeeping errors or lost paper receipts"
+      planned: [
+        "Expenses",
+        "Receipt scanning",
+        "Payment links",
+        "Automatic reminders"
       ]
     },
     {
       title: "AI Marketing Manager",
       icon: Megaphone,
       color: "violet",
-      badge: "Growth Engine",
-      features: [
-        "High-converting WhatsApp Status & Story promotions",
-        "Localized African social copy (Instagram, FB, LinkedIn)",
-        "Automated promotional calendar scheduling",
-        "Personalized customer re-engagement campaigns",
-        "ROI & customer acquisition performance tracking"
+      inDemo: [
+        "Create drafts from templates",
+        "Keep a campaign list"
       ],
-      benefits: [
-        "Consistent brand presence across all channels",
-        "Generates weeks of marketing campaigns in seconds",
-        "Boosts repeat sales by up to +35%"
+      planned: [
+        "AI writing",
+        "Publishing",
+        "Results tracking"
       ]
     },
     {
       title: "AI Sales & Lead Generation Agent",
       icon: Target,
       color: "sapphire",
-      badge: "Deal Closer",
-      features: [
-        "Automated lead capture & qualification scoring",
-        "Intelligent WhatsApp follow-up cadence",
-        "High-intent buyer prioritization",
-        "Pipeline deal tracking across 5 sales stages",
-        "Customer conversation history & CRM intelligence"
+      inDemo: [
+        "Track leads through four stages",
+        "Search, filter and export to CSV"
       ],
-      benefits: [
-        "Never lose a warm sales lead again",
-        "Higher deal conversion with timely follow-ups",
-        "Empowers solo founders to sell like a 10-person team"
+      planned: [
+        "Lead scoring",
+        "Automatic follow-ups",
+        "Conversation history"
       ]
     },
     {
       title: "AI Business Advisor",
       icon: TrendingUp,
       color: "emerald",
-      badge: "Executive Intel",
-      features: [
-        "Predictive 6-month revenue & profit forecasting",
-        "Cost-leak detection & supplier price optimization",
-        "Inventory restock alerts before stockouts happen",
-        "Business health score (0-100 benchmark)",
-        "One-click executive PDF report generation"
+      inDemo: [
+        "Summary of your invoices and leads",
+        "Printable report"
       ],
-      benefits: [
-        "Data-driven decisions instead of guesswork",
-        "Increases net profit margins by 15-25%",
-        "Bankable financial records ready for SME growth capital"
+      planned: [
+        "Forecasts",
+        "Stock alerts",
+        "AI recommendations"
       ]
     }
   ];
@@ -141,14 +123,17 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       price: "KES 2,900",
       period: "/ month ($22)",
       desc: "Ideal for solo entrepreneurs, kiosks, and emerging shops.",
-      features: [
-        "Jambo AI Natural Language Command Assistant",
-        "WhatsApp Business AI (Up to 500 inquiries/mo)",
-        "Automated Invoice & Receipt Creator",
-        "Basic P&L Cash Flow Monitoring",
-        "Community & Knowledgebase Support"
+      inDemo: [
+        "Invoice and receipt creator",
+        "Simple invoice summary"
       ],
-      button: "Start Free Trial",
+      planned: [
+        "Jambo AI assistant",
+        "WhatsApp AI (up to 500 inquiries a month)",
+        "Expense and profit tracking",
+        "Support"
+      ],
+      button: "Try the demo",
       popular: false
     },
     {
@@ -156,16 +141,19 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       price: "KES 7,500",
       period: "/ month ($58)",
       desc: "For growing enterprises needing full automation.",
-      features: [
-        "Unlimited Jambo AI Voice & Text Assistant",
-        "Full WhatsApp Business OS Integration",
-        "Automated Overdue Payment Reminders",
-        "AI Marketing Content Studio & Scheduler",
-        "Lead Qualification CRM & Pipeline Tracking",
-        "AI Strategic Business Advisor & Forecasting",
-        "Priority 24/7 WhatsApp Tech Support"
+      inDemo: [
+        "Lead tracking",
+        "Template-based marketing drafts"
       ],
-      button: "Launch Operating System",
+      planned: [
+        "AI assistant with voice",
+        "WhatsApp integration",
+        "Payment reminders",
+        "Campaign scheduling",
+        "AI advisor and forecasts",
+        "Priority support"
+      ],
+      button: "Try the demo",
       popular: true
     },
     {
@@ -173,14 +161,15 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       price: "Custom",
       period: "Tailored Plan",
       desc: "For SME associations, co-operatives, and franchises.",
-      features: [
-        "Custom Fine-Tuned AI Models for Your Sector",
-        "Multi-branch & Multi-agent Team Logins",
-        "Direct Core Banking & ERP Connectors",
-        "Dedicated Account Engineer",
-        "SLA 99.9% High Availability Guarantee"
+      inDemo: [],
+      planned: [
+        "Custom AI models",
+        "Branches and team logins",
+        "Banking and ERP connections",
+        "Account engineer",
+        "Service-level agreement"
       ],
-      button: "Contact Solution Team",
+      button: "Try the demo",
       popular: false
     }
   ];
@@ -188,19 +177,19 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
   const faqs = [
     {
       q: "Do I or my staff need technical or coding skills to use AI4SMEs?",
-      a: "Not at all. AI4SMEs is built specifically for African business owners. You can operate the entire system by simply typing or speaking commands in everyday English, Swahili, or Pidgin—or by chatting directly with your assistant on WhatsApp."
+      a: "No. If you can fill in a simple form, you can use it. The demo is in English; other languages, voice and WhatsApp are planned."
     },
     {
       q: "Does it support M-Pesa, Mobile Money, and local payment methods?",
-      a: "Yes! AI4SMEs incorporates automated Mobile Money and M-Pesa payment links directly into invoice generation and payment reminder workflows, giving your customers an effortless 1-tap checkout."
+      a: "Not yet. You can add your M-Pesa details to invoices, and a payment simulation shows how it could work. No real payment is taken."
     },
     {
       q: "Can I manage multiple staff members or team functions?",
-      a: "Yes. Different modules (Customer Support, Bookkeeping, Marketing, Leads, and Executive Advisor) work simultaneously so your sales team, accountant, and marketing manager all have the exact tools they need."
+      a: "Not yet. The demo has no logins and works in one browser. Team accounts are planned."
     },
     {
       q: "Is my business financial and customer data secure?",
-      a: "Your data is encrypted end-to-end with enterprise-grade cloud security and isolated per tenant. Your proprietary business data is never shared or used to train public AI models."
+      a: "In this demo, your records are stored in your own browser and are not encrypted by the app. Anyone using this device and browser profile may be able to see them. Please don't enter sensitive information. You can download your data in Settings."
     }
   ];
 
@@ -281,7 +270,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
           </h1>
 
           <p className="mt-6 text-slate-600 dark:text-slate-300 text-base sm:text-xl max-w-3xl mx-auto leading-relaxed font-normal">
-            AI4SMEs Africa provides an affordable, practical, and African-centric AI operating system that automates customer service, bookkeeping, digital marketing, sales leads, and business analytics.
+            One workspace for invoices, leads, FAQs and marketing drafts. <strong className="font-bold">This is an early demo:</strong> AI, WhatsApp and payment features are simulated.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -290,7 +279,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-500 text-white dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 font-extrabold px-8 py-4 rounded-xl text-sm sm:text-base flex items-center justify-center gap-3 shadow-xl shadow-emerald-500/25 transition-all transform hover:-translate-y-1"
             >
               <Bot className="w-5 h-5" />
-              <span>Explore Live SME Operating System</span>
+              <span>Try the demo</span>
               <ArrowRight className="w-5 h-5" />
             </button>
 
@@ -299,27 +288,27 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               className="w-full sm:w-auto glass-button font-bold px-8 py-4 rounded-xl text-sm sm:text-base flex items-center justify-center gap-2"
             >
               <Smartphone className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              <span>Try WhatsApp AI Simulator</span>
+              <span>See the WhatsApp simulation</span>
             </a>
           </div>
 
-          {/* Quick Metrics Bar */}
+          {/* What the demo includes */}
           <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
             <div className="glass-panel p-4 rounded-2xl">
-              <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">44M+</p>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">SMEs Across Africa</p>
+              <p className="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400">Invoices</p>
+              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Create, print and track</p>
             </div>
             <div className="glass-panel p-4 rounded-2xl">
-              <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400">80%</p>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Operational Cost Reduction</p>
+              <p className="text-lg sm:text-xl font-extrabold text-amber-600 dark:text-amber-400">Leads</p>
+              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Track through four stages</p>
             </div>
             <div className="glass-panel p-4 rounded-2xl">
-              <p className="text-2xl sm:text-3xl font-extrabold text-violet-600 dark:text-violet-400">WhatsApp</p>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">First Operating System</p>
+              <p className="text-lg sm:text-xl font-extrabold text-violet-600 dark:text-violet-400">FAQs</p>
+              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Save answers and test them</p>
             </div>
             <div className="glass-panel p-4 rounded-2xl">
-              <p className="text-2xl sm:text-3xl font-extrabold text-blue-600 dark:text-blue-400">24/7</p>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Virtual Business Team</p>
+              <p className="text-lg sm:text-xl font-extrabold text-blue-600 dark:text-blue-400">Data export</p>
+              <p className="text-slate-500 dark:text-slate-400 text-xs mt-0.5">Download everything</p>
             </div>
           </div>
         </div>
@@ -379,23 +368,23 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               {/* Solution Box */}
               <div className="bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-500/20 p-6 rounded-2xl">
                 <h4 className="text-emerald-700 dark:text-emerald-400 font-bold text-lg mb-4 flex items-center gap-2">
-                  ✅ The AI4SMEs Business Operating System
+                  ✅ What We Are Building
                 </h4>
                 <p className="text-slate-700 dark:text-slate-300 text-xs sm:text-sm leading-relaxed mb-4">
-                  A single centralized AI-powered virtual team that executes bookkeeping, customer support, marketing, and sales via a unified voice and text assistant.
+                  One place for bookkeeping, support, marketing and sales.
                 </p>
                 <div className="space-y-2.5">
                   <div className="p-3 bg-white dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    Works directly inside WhatsApp & Web Browsers
+                    Works in your web browser. WhatsApp is planned.
                   </div>
                   <div className="p-3 bg-white dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    Affordable pay-as-you-grow subscription pricing
+                    Monthly plans are planned. The demo is free to try.
                   </div>
                   <div className="p-3 bg-white dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    M-Pesa and African Mobile Money ready
+                    M-Pesa and other payment methods are planned
                   </div>
                 </div>
               </div>
@@ -409,13 +398,13 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-semibold uppercase tracking-wider mb-4">
-              <Layers className="w-3.5 h-3.5" /> Comprehensive Platform Suite
+              <Layers className="w-3.5 h-3.5" /> In the demo and planned
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              5 Core AI Virtual Agents for <span className="gradient-text-gold">Every SME Function</span>
+              Five business tools <span className="gradient-text-gold">in one place</span>
             </h2>
             <p className="mt-4 text-slate-600 dark:text-slate-400 text-base sm:text-lg">
-              Each AI agent acts as a specialized virtual team member focused on driving efficiency and growing bottom-line profits.
+              See what each tool does in the demo today, and what is planned.
             </p>
           </div>
 
@@ -447,7 +436,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
                         <div className="flex items-center gap-2">
                           <h4 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">{srv.title}</h4>
                         </div>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{srv.badge}</span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Demo</span>
                       </div>
                     </div>
                     <ArrowRight className={`w-4 h-4 ${isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-600'}`} />
@@ -464,15 +453,15 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
                 </div>
                 <div>
                   <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">{services[selectedService].title}</h3>
-                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{services[selectedService].badge} — Virtual Team Capability</span>
+                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Demo</span>
                 </div>
               </div>
 
               <div className="space-y-6">
                 <div>
-                  <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Key Features & Automated Workflows</h4>
+                  <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">In the demo now</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {services[selectedService].features.map((f, fIdx) => (
+                    {services[selectedService].inDemo.map((f, fIdx) => (
                       <div key={fIdx} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-200 bg-slate-100/70 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <span>{f}</span>
@@ -482,23 +471,23 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
                 </div>
 
                 <div>
-                  <h4 className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-3">Business Benefits</h4>
+                  <h4 className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-3">Planned</h4>
                   <div className="flex flex-wrap gap-2">
-                    {services[selectedService].benefits.map((b, bIdx) => (
+                    {services[selectedService].planned.map((b, bIdx) => (
                       <span key={bIdx} className="text-xs px-3 py-1.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-medium">
-                        ✦ {b}
+                        {b}
                       </span>
                     ))}
                   </div>
                 </div>
 
                 <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 dark:text-slate-400">Fully integrated with WhatsApp & Business OS API</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Demo: not connected to WhatsApp</span>
                   <button
                     onClick={() => setShowOnboardModal(true)}
                     className="bg-emerald-600 hover:bg-emerald-500 text-white dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 transition-all shadow"
                   >
-                    Test Live in OS <ArrowRight className="w-3.5 h-3.5" />
+                    Try the demo <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -512,13 +501,13 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-12">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-4">
-              <Smartphone className="w-3.5 h-3.5" /> High Adoption Pan-African Strategy
+              <Smartphone className="w-3.5 h-3.5" /> Planned feature
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white">
               WhatsApp-First Business Operations
             </h2>
             <p className="mt-4 text-slate-600 dark:text-slate-400 text-base sm:text-lg">
-              African business owners don't want complex dashboards. They want to manage invoicing, sales, customer support, and financial reporting right from WhatsApp.
+              We plan to let you manage invoices, sales and customer support from WhatsApp. This simulation shows how it could work. No messages are sent.
             </p>
           </div>
 
@@ -536,6 +525,9 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
             <p className="mt-4 text-slate-600 dark:text-slate-400 text-base sm:text-lg">
               Designed to be accessible for micro-enterprises and scalable for growing African mid-market businesses.
             </p>
+            <p className="mt-4 inline-block px-4 py-2 rounded-xl border border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 text-sm font-medium">
+              Plans are not on sale yet. The demo is free to try, and no payment is taken.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -549,8 +541,8 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
                 }`}
               >
                 {tier.popular && (
-                  <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-[10px] uppercase tracking-wider shadow">
-                    Most Popular for SMEs
+                  <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-4 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-[10px] uppercase tracking-wider shadow">
+                    Suggested for growing businesses
                   </span>
                 )}
 
@@ -564,10 +556,22 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
                   </div>
 
                   <ul className="space-y-3 mb-8">
-                    {tier.features.map((feat, fIdx) => (
-                      <li key={fIdx} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>{feat}</span>
+                    {[
+                      ...tier.inDemo.map((name) => ({ name, label: 'In demo' })),
+                      ...tier.planned.map((name) => ({ name, label: 'Planned' }))
+                    ].map(({ name, label }) => (
+                      <li key={name} className="flex items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-300">
+                        <span className="flex items-center gap-2">
+                          {label === 'In demo'
+                            ? <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            : <Clock className="w-4 h-4 text-slate-400 shrink-0" />}
+                          <span>{name}</span>
+                        </span>
+                        <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                          label === 'In demo'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                        }`}>{label}</span>
                       </li>
                     ))}
                   </ul>
@@ -600,7 +604,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               Frequently Asked Questions
             </h2>
             <p className="mt-2 text-slate-600 dark:text-slate-400 text-sm">
-              Everything you need to know about setting up and running your AI Virtual Business Team.
+              What the demo does today, and what is planned.
             </p>
           </div>
 
@@ -623,16 +627,16 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       <section className="py-16 bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white text-center relative overflow-hidden">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <h2 className="text-3xl sm:text-4xl font-black mb-4">
-            Ready to Automate Your Business Operations?
+            Ready to Try the Demo?
           </h2>
           <p className="text-emerald-100 text-sm sm:text-base max-w-2xl mx-auto mb-8">
-            Join thousands of forward-thinking African entrepreneurs using AI4SMEs to handle customer service, bookkeeping, and digital marketing.
+            See how it could work for your business.
           </p>
           <button
             onClick={() => setShowOnboardModal(true)}
             className="bg-slate-950 hover:bg-slate-900 text-white font-extrabold px-8 py-4 rounded-xl text-sm sm:text-base inline-flex items-center gap-3 shadow-2xl transition-all transform hover:-translate-y-1"
           >
-            <span>Launch SME Operating System Now</span>
+            <span>Try the demo</span>
             <ArrowRight className="w-4 h-4 text-emerald-400" />
           </button>
         </div>
@@ -650,7 +654,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
           </div>
 
           <div>
-            <span>Africa's AI Business Operating System • Empowering 44M+ African Entrepreneurs</span>
+            <span>Early demo • AI, WhatsApp and payments are simulated</span>
           </div>
         </div>
       </footer>
@@ -666,7 +670,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">Enter Your SME Business Details</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Launch directly into your personalized AI Operating System</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Opens the demo with your business name</p>
                 </div>
               </div>
               <button 
@@ -731,7 +735,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-500/20 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                 <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>Pre-configures AI Bookkeeping, WhatsApp bot, & sales pipeline for your business.</span>
+                <span>Saves your business name and sector in this browser. Sample records are included so you can explore.</span>
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-3">

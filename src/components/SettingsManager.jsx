@@ -1,24 +1,10 @@
 import React, { useState } from 'react';
 import { useSme } from '../context/SmeContext';
-import { 
-  Building, 
-  Download, 
-  Settings, 
-  Smartphone, 
-  ShieldCheck, 
-  Check, 
-  Bot, 
-  Bell, 
-  Share2, 
-  Save, 
-  Globe, 
-  Zap,
-  KeyRound
-} from 'lucide-react';
+import { Bot, Building, Download, Save, Settings, Zap } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { downloadDataExport } from '../utils/exportData';
 
-export default function SettingsManager({ theme }) {
+export default function SettingsManager() {
   const { businessProfile, setBusinessProfile, addNotification } = useSme();
   const [profile, setProfile] = useState({ ...businessProfile });
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -29,7 +15,7 @@ export default function SettingsManager({ theme }) {
     setSavedSuccess(true);
     addNotification({
       title: "Business Settings Updated",
-      message: `Profile and AI automation rules saved successfully.`,
+      message: `Business profile and preferences saved in this browser.`,
       type: "success"
     });
     confetti({ particleCount: 30, spread: 50 });
@@ -45,9 +31,9 @@ export default function SettingsManager({ theme }) {
             <Settings className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-slate-900 dark:text-white font-bold text-lg sm:text-xl">Business Settings & AI Automation Rules</h3>
+            <h3 className="text-slate-900 dark:text-white font-bold text-lg sm:text-xl">Business Settings</h3>
             <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
-              Manage your company information, Mobile Money credentials, & autonomous virtual team settings
+              Manage your company information, payment details and planned automation preferences
             </p>
           </div>
         </div>
@@ -55,7 +41,7 @@ export default function SettingsManager({ theme }) {
 
       {savedSuccess && (
         <div className="p-3.5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-emerald-800 dark:text-emerald-300 text-xs flex items-center justify-between">
-          <span>✅ Business Profile & AI Automation rules successfully saved!</span>
+          <span>✅ Business profile and preferences saved in this browser.</span>
           <button onClick={() => setSavedSuccess(false)} className="text-slate-400 hover:text-white font-bold">✕</button>
         </div>
       )}
@@ -184,8 +170,11 @@ export default function SettingsManager({ theme }) {
         <div className="lg:col-span-5 space-y-6">
           <div className="glass-panel rounded-2xl p-6 space-y-4">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-              <Bot className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> AI Autopilot Rules
+              <Bot className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Automation Preferences (planned)
             </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Your choices are saved, but nothing runs yet.
+            </p>
 
             <div className="space-y-3">
               <label className="flex items-start gap-3 p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
@@ -196,8 +185,8 @@ export default function SettingsManager({ theme }) {
                   className="mt-1 w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                 />
                 <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">24/7 WhatsApp AI Support</span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Autonomously answer incoming customer inquiries in &lt;2 seconds</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white block">WhatsApp AI replies</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Would answer customer questions on WhatsApp</span>
                 </div>
               </label>
 
@@ -209,8 +198,8 @@ export default function SettingsManager({ theme }) {
                   className="mt-1 w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                 />
                 <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">Automatic Overdue Payment Reminders</span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Auto-dispatch WhatsApp reminders 3 days before and after invoice due date</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white block">Payment reminders</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Would send reminders before and after an invoice is due</span>
                 </div>
               </label>
 
@@ -222,8 +211,8 @@ export default function SettingsManager({ theme }) {
                   className="mt-1 w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
                 />
                 <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">Smart Marketing Drafts</span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Generate weekly promotional flash sales based on inventory performance</span>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white block">Marketing drafts</span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Would prepare a weekly draft for you to review</span>
                 </div>
               </label>
             </div>
@@ -232,39 +221,25 @@ export default function SettingsManager({ theme }) {
           {/* Integration Status Panel */}
           <div className="glass-panel rounded-2xl p-6 space-y-3">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-              <Zap className="w-4 h-4 text-amber-500" /> Live Gateway Connections
+              <Zap className="w-4 h-4 text-amber-500" /> Connections
             </h4>
 
             <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                <span className="flex items-center gap-2 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  WhatsApp Cloud API Webhook
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-mono font-bold">
-                  Connected (14ms)
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                <span className="flex items-center gap-2 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  Mobile Money Daraja STK
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-mono font-bold">
-                  Active Sandbox
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                <span className="flex items-center gap-2 font-medium">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  Cloud Firestore Ledger
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 font-mono font-bold">
-                  Synced
-                </span>
-              </div>
+              {[
+                ['WhatsApp', 'Not connected'],
+                ['M-Pesa', 'Simulation only'],
+                ['Cloud storage', 'Not connected']
+              ].map(([name, status]) => (
+                <div key={name} className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span className="flex items-center gap-2 font-medium">
+                    <span className="w-2 h-2 rounded-full bg-slate-400"></span>
+                    {name}
+                  </span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
+                    {status}
+                  </span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -273,7 +248,7 @@ export default function SettingsManager({ theme }) {
             className="w-full bg-emerald-600 hover:bg-emerald-500 text-white dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 font-bold py-3.5 rounded-xl text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition-all"
           >
             <Save className="w-4 h-4" />
-            <span>Save Settings & Rules</span>
+            <span>Save Settings</span>
           </button>
 
           {/* Full browser data export */}

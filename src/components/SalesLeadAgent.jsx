@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Target, Users, UserCheck, Search, Sparkles, Send, Plus, Phone, MapPin, X, Download } from 'lucide-react';
+import { Target, Users, UserCheck, Search, Sparkles, Send, Plus, X, Download } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useSme } from '../context/SmeContext';
 
-export default function SalesLeadAgent({ theme }) {
+export default function SalesLeadAgent() {
   const { leads, addLead, updateLeadStage, followUpLead, pipelineValue, formatMoney, currency } = useSme();
 
   const [filterStage, setFilterStage] = useState('All');
@@ -23,9 +23,11 @@ export default function SalesLeadAgent({ theme }) {
 
   const stages = ['All', 'Discovery', 'Qualified', 'Negotiation', 'Closed Won'];
 
+  const wonCount = leads.filter(l => l.stage === 'Closed Won').length;
+
   const handleFollowUp = (lead) => {
     followUpLead(lead.id);
-    setActiveMessage(`📲 AI WhatsApp Follow-up sent to ${lead.contact} (${lead.name}): "Hi ${lead.contact.split(' ')[0]}! Quick check-in regarding the proposal for ${lead.name}. Would you like to schedule a 5-min call today?"`);
+    setActiveMessage(`Follow-up with ${lead.contact} (${lead.name}) noted. No message was sent.`);
   };
 
   const handleCreateLead = async (e) => {
@@ -54,12 +56,11 @@ export default function SalesLeadAgent({ theme }) {
   };
 
   const exportLeadsCsv = () => {
-    const headers = ["Company Name", "Decision Maker", "Location", "AI Score", "Stage", `Estimated Value (${currency})`, "Source", "Phone", "Last Contact"];
+    const headers = ["Company Name", "Decision Maker", "Location", "Stage", `Estimated Value (${currency})`, "Source", "Phone", "Last Contact"];
     const rows = leads.map(l => [
       `"${(l.name || '').replace(/"/g, '""')}"`,
       `"${(l.contact || '').replace(/"/g, '""')}"`,
       `"${(l.location || '').replace(/"/g, '""')}"`,
-      l.score,
       l.stage,
       l.val,
       `"${(l.source || '').replace(/"/g, '""')}"`,
@@ -86,7 +87,7 @@ export default function SalesLeadAgent({ theme }) {
 
   return (
     <div className="space-y-6">
-      {/* AI Lead Metric Cards */}
+      {/* Lead totals */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
@@ -94,34 +95,34 @@ export default function SalesLeadAgent({ theme }) {
             <Target className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
           <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-2">{formatMoney(pipelineValue)}</p>
-          <p className="text-emerald-600 dark:text-emerald-400 text-xs mt-1 font-medium">{leads.length} Active Deals</p>
+          <p className="text-emerald-600 dark:text-emerald-400 text-xs mt-1 font-medium">{leads.length} leads in total</p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Lead AI Propensity</span>
+            <span>Open leads</span>
             <Sparkles className="w-4 h-4 text-amber-500" />
           </div>
-          <p className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-2">88.4 / 100</p>
-          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">High purchase propensity</p>
+          <p className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-2">{leads.length - wonCount}</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Not yet won</p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Lead Conversion Rate</span>
+            <span>Closed won</span>
             <UserCheck className="w-4 h-4 text-violet-600 dark:text-violet-400" />
           </div>
-          <p className="text-2xl font-extrabold text-violet-600 dark:text-violet-400 mt-2">36.5%</p>
-          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">+14% vs regional benchmark</p>
+          <p className="text-2xl font-extrabold text-violet-600 dark:text-violet-400 mt-2">{leads.length ? `${Math.round((wonCount / leads.length) * 100)}%` : '–'}</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">{wonCount} of {leads.length} leads</p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Automated Follow-ups</span>
+            <span>Automatic follow-ups</span>
             <Send className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           </div>
-          <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-2">148 Dispatched</p>
-          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Direct via WhatsApp API</p>
+          <p className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-2">Planned</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">No messages are sent</p>
         </div>
       </div>
 
@@ -137,9 +138,9 @@ export default function SalesLeadAgent({ theme }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Users className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> AI Sales & Lead Generation CRM
+              <Users className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Sales Leads
             </h3>
-            <p className="text-slate-500 dark:text-slate-400 text-xs">Automated lead discovery, qualification scoring, & WhatsApp follow-ups</p>
+            <p className="text-slate-500 dark:text-slate-400 text-xs">Add leads and track them through four stages</p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -194,7 +195,7 @@ export default function SalesLeadAgent({ theme }) {
                 <th className="py-3 px-4">Decision Maker</th>
                 <th className="py-3 px-4">Location</th>
                 <th className="py-3 px-4">Source</th>
-                <th className="py-3 px-4">AI Score</th>
+                <th className="py-3 px-4">Score (planned)</th>
                 <th className="py-3 px-4">Est. Deal Value</th>
                 <th className="py-3 px-4">Pipeline Stage</th>
                 <th className="py-3 px-4 text-right">Action</th>
@@ -210,15 +211,7 @@ export default function SalesLeadAgent({ theme }) {
                   </td>
                   <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">{lead.location}</td>
                   <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 text-xs">{lead.source}</td>
-                  <td className="py-3.5 px-4">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                      lead.score >= 90 
-                        ? 'bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30' 
-                        : 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30'
-                    }`}>
-                      {lead.score} / 100
-                    </span>
-                  </td>
+                  <td className="py-3.5 px-4 text-slate-400">–</td>
                   <td className="py-3.5 px-4 font-mono font-semibold text-slate-900 dark:text-white">
                     {formatMoney(lead.val)}
                   </td>
@@ -239,7 +232,7 @@ export default function SalesLeadAgent({ theme }) {
                       onClick={() => handleFollowUp(lead)}
                       className="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold transition-all inline-flex items-center gap-1"
                     >
-                      <Send className="w-3 h-3" /> WhatsApp Follow-Up
+                      Note follow-up
                     </button>
                   </td>
                 </tr>
@@ -301,7 +294,7 @@ export default function SalesLeadAgent({ theme }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Estimated Value (KES)</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Estimated value ({currency})</label>
                   <input
                     type="number"
                     placeholder="e.g. 75000"

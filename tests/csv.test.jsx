@@ -44,8 +44,8 @@ test('lead export has a header and every lead', async () => {
   const lines = text.split('\n');
   expect(link.filename).toMatch(/^ai4smes_crm_leads_\d{4}-\d{2}-\d{2}\.csv$/);
   expect(lines).toHaveLength(6);
-  expect(lines[0]).toBe('Company Name,Decision Maker,Location,AI Score,Stage,Estimated Value (KES),Source,Phone,Last Contact');
-  expect(lines[1]).toContain('"Safari Tours & Travel","Dennis Mutua","Nairobi",94,Qualified,120000');
+  expect(lines[0]).toBe('Company Name,Decision Maker,Location,Stage,Estimated Value (KES),Source,Phone,Last Contact');
+  expect(lines[1]).toContain('"Safari Tours & Travel","Dennis Mutua","Nairobi",Qualified,120000');
 });
 
 test('invoice export is complete when a record contains # or %', async () => {

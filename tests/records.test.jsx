@@ -6,13 +6,11 @@ import SalesLeadAgent from '../src/components/SalesLeadAgent';
 import { dbSaveCampaign, dbSaveInvoice, dbSaveLead } from '../src/firebase';
 import { readStored, renderWithSme } from './helpers';
 
-const neverAnswers = () => new Promise(() => {});
-
 async function submitInvoice(user, { client, amount }) {
-  await user.click(screen.getByRole('button', { name: /New .*Invoice|Create .*Invoice/ }));
+  await user.click(screen.getByRole('button', { name: 'Create invoice' }));
   await user.type(screen.getByPlaceholderText('e.g. Mombasa Trading Co.'), client);
   await user.type(screen.getByPlaceholderText('e.g. 35000'), amount);
-  await user.click(screen.getByRole('button', { name: 'Generate & Send Invoice' }));
+  await user.click(screen.getByRole('button', { name: 'Save invoice' }));
 }
 
 async function submitLead(user, { name, contact, value }) {
@@ -23,7 +21,7 @@ async function submitLead(user, { name, contact, value }) {
   await user.click(screen.getByRole('button', { name: 'Save Lead' }));
 }
 
-test('an invoice is stored locally when Firestore rejects it', async () => {
+test('an invoice is stored in the browser', async () => {
   const user = userEvent.setup();
   renderWithSme(<BookkeepingAssistant />);
   await submitInvoice(user, { client: 'Acme Ltd', amount: '1500' });
@@ -33,7 +31,7 @@ test('an invoice is stored locally when Firestore rejects it', async () => {
   });
 });
 
-test('a lead is stored locally when Firestore rejects it', async () => {
+test('a lead is stored in the browser, without an invented score', async () => {
   const user = userEvent.setup();
   renderWithSme(<SalesLeadAgent />);
   await submitLead(user, { name: 'Lead Co', contact: 'Jo Lee', value: '700' });
@@ -41,6 +39,7 @@ test('a lead is stored locally when Firestore rejects it', async () => {
   expect(readStored('leads')[0]).toMatchObject({
     name: 'Lead Co', contact: 'Jo Lee', val: 700, stage: 'Discovery'
   });
+  expect(readStored('leads')[0]).not.toHaveProperty('score');
 });
 
 test('campaigns, FAQs and lead stage changes are stored', async () => {
@@ -72,24 +71,16 @@ test('KNOWN DEFECT D2: 100 entered with USD selected is shown as $1', async () =
   expect(screen.getByText('Dollar Customer').closest('tr').textContent).toContain('$1');
 });
 
-// The Firestore SDK leaves addDoc() pending while the server is unreachable.
-test('records are stored at once even if Firestore never answers', async () => {
-  const user = userEvent.setup();
-  dbSaveInvoice.mockImplementationOnce(neverAnswers);
-  dbSaveLead.mockImplementationOnce(neverAnswers);
-  dbSaveCampaign.mockImplementationOnce(neverAnswers);
-  const { sme } = renderWithSme(<BookkeepingAssistant />);
-
-  await submitInvoice(user, { client: 'Offline Customer', amount: '1500' });
-  act(() => {
-    sme().addLead({ name: 'Offline Lead', contact: 'Jo', val: 1 });
-    sme().createCampaign({ platform: 'Email', content: 'Offline campaign' });
+// Cloud copies are paused until there is a secure backend.
+test('new records are not sent to Firestore', async () => {
+  const { sme } = renderWithSme();
+  await act(async () => {
+    await sme().createInvoice({ client: 'Local Customer', amount: 1500 });
+    await sme().addLead({ name: 'Local Lead', contact: 'Jo', val: 1 });
+    await sme().createCampaign({ platform: 'Email', content: 'Local campaign' });
   });
-  expect(dbSaveInvoice).toHaveBeenLastCalledWith(expect.objectContaining({ client: 'Offline Customer' }));
-  expect(readStored('invoices')[0]).toMatchObject({ client: 'Offline Customer', amount: 1500 });
-  expect(readStored('leads')[0]).toMatchObject({ name: 'Offline Lead' });
-  expect(readStored('campaigns')[0]).toMatchObject({ content: 'Offline campaign' });
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: 'Generate & Send Invoice' })).toBeNull()
-  );
+  expect(readStored('invoices')[0]).toMatchObject({ client: 'Local Customer', amount: 1500 });
+  expect(readStored('leads')[0]).toMatchObject({ name: 'Local Lead' });
+  expect(readStored('campaigns')[0]).toMatchObject({ content: 'Local campaign', status: 'Saved' });
+  for (const send of [dbSaveInvoice, dbSaveLead, dbSaveCampaign]) expect(send).not.toHaveBeenCalled();
 });

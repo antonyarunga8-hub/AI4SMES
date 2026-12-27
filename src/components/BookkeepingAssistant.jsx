@@ -1,36 +1,34 @@
 import React, { useState } from 'react';
 import { 
-  DollarSign, 
   FileText, 
   Plus, 
   ArrowUpRight, 
   ArrowDownRight, 
+  Info, 
   CheckCircle, 
   Clock, 
   AlertCircle, 
   Sparkles, 
   Printer, 
   Smartphone,
-  Send,
-  X,
   Download
 } from 'lucide-react';
-import { useSme } from '../context/SmeContext';
+import { useSme, ownPaymentDetails } from '../context/SmeContext';
 
-export default function BookkeepingAssistant({ theme }) {
+export default function BookkeepingAssistant() {
   const { 
     invoices, 
     createInvoice, 
     sendInvoiceReminder, 
+    markInvoicePaid, 
     triggerStkPush, 
     formatMoney, 
     currency, 
     businessProfile,
-    totalRevenue,
-    totalExpenses,
-    netProfit,
+    paidTotal,
     outstandingAmount
   } = useSme();
+  const { tillNumber, paybill } = ownPaymentDetails(businessProfile);
 
   const [showModal, setShowModal] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
@@ -56,12 +54,18 @@ export default function BookkeepingAssistant({ theme }) {
     setNewPhone('');
     setShowModal(false);
 
-    setAiNote(`✅ Invoice #${newInv.id} created & saved to Firestore DB for ${newInv.client}. Sent payment link via WhatsApp!`);
+    setAiNote(`Invoice #${newInv.id} saved in this browser. It has not been sent.`);
   };
 
   const handleSendReminder = (id, client) => {
     sendInvoiceReminder(id);
-    setAiNote(`💬 Sent WhatsApp payment reminder with automated M-Pesa / Bank link to ${client} for invoice #${id}.`);
+    setAiNote(`Reminder noted for ${client}. No message was sent.`);
+  };
+
+  const handleMarkPaid = (id, client) => {
+    if (!window.confirm(`Mark invoice ${id} for ${client} as paid?\n\nOnly do this once you have received the money. It can't be undone here.`)) return;
+    markInvoicePaid(id);
+    setAiNote(`Invoice #${id} marked as paid.`);
   };
 
   const exportInvoicesCsv = () => {
@@ -87,16 +91,16 @@ export default function BookkeepingAssistant({ theme }) {
 
   return (
     <div className="space-y-6">
-      {/* Top AI Insight Bar */}
+      {/* Summary bar */}
       <div className="glass-panel p-4 rounded-xl border border-emerald-500/30 flex items-center justify-between flex-wrap gap-3 bg-emerald-50 dark:bg-emerald-950/20 transition-colors">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-            <Sparkles className="w-4 h-4 animate-spin" />
+            <Sparkles className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-slate-900 dark:text-white font-semibold text-sm">AI Bookkeeping Insight: </span>
+            <span className="text-slate-900 dark:text-white font-semibold text-sm">Summary: </span>
             <span className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm">
-              Your cash flow is <strong className="text-emerald-600 dark:text-emerald-400">+24% healthy</strong> this month. Resolving outstanding invoices will add {formatMoney(outstandingAmount)} working capital.
+              You have {formatMoney(outstandingAmount)} in unpaid invoices.
             </span>
           </div>
         </div>
@@ -104,7 +108,7 @@ export default function BookkeepingAssistant({ theme }) {
           onClick={() => setShowModal(true)}
           className="bg-emerald-600 hover:bg-emerald-500 text-white dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 transition-all shadow"
         >
-          <Plus className="w-4 h-4" /> Create AI Invoice
+          <Plus className="w-4 h-4" /> Create invoice
         </button>
       </div>
 
@@ -119,45 +123,45 @@ export default function BookkeepingAssistant({ theme }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Total Revenue</span>
+            <span>Paid invoices</span>
             <ArrowUpRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{formatMoney(totalRevenue)}</p>
-          <p className="text-emerald-600 dark:text-emerald-400 text-xs font-medium mt-1 flex items-center gap-1">
-            <span>↑ +18.4%</span> <span className="text-slate-400">vs last month</span>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{formatMoney(paidTotal)}</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">
+            {invoices.filter(i => i.status === 'Paid').length} paid
           </p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Operational Expenses</span>
+            <span>Expenses</span>
             <ArrowDownRight className="w-4 h-4 text-rose-500 dark:text-rose-400" />
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-2">{formatMoney(totalExpenses)}</p>
+          <p className="text-lg font-bold text-slate-900 dark:text-white mt-2">Not tracked yet</p>
           <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">
-            Optimized by AI by {formatMoney(42000)}
+            Expense tracking is planned
           </p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
             <span>Net Profit</span>
-            <DollarSign className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+            <Info className="w-4 h-4 text-amber-500 dark:text-amber-400" />
           </div>
-          <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-2">{formatMoney(netProfit)}</p>
+          <p className="text-lg font-bold text-slate-900 dark:text-white mt-2">Not available yet</p>
           <p className="text-slate-500 dark:text-slate-400 text-xs font-medium mt-1">
-            62% Net Profit Margin
+            Available once expenses can be tracked
           </p>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-semibold uppercase">
-            <span>Outstanding Invoices</span>
+            <span>Unpaid invoices</span>
             <Clock className="w-4 h-4 text-amber-500 dark:text-amber-400" />
           </div>
           <p className="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-2">{formatMoney(outstandingAmount)}</p>
           <p className="text-amber-600 dark:text-amber-400 text-xs font-medium mt-1">
-            {invoices.filter(i => i.status !== 'Paid').length} pending payments
+            {invoices.filter(i => i.status !== 'Paid').length} unpaid
           </p>
         </div>
       </div>
@@ -167,9 +171,9 @@ export default function BookkeepingAssistant({ theme }) {
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <FileText className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Automated Invoices & Payment Tracking
+              <FileText className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Invoices & Payment Tracking
             </h3>
-            <p className="text-slate-500 dark:text-slate-400 text-xs">Integrated with WhatsApp invoice delivery & M-Pesa STK push APIs</p>
+            <p className="text-slate-500 dark:text-slate-400 text-xs">Create, print and track your invoices</p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -225,38 +229,45 @@ export default function BookkeepingAssistant({ theme }) {
                     )}
                   </td>
                   <td className="py-3.5 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {/* Print Receipt button */}
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-[13rem]">
+                      {/* Print button */}
                       <button
                         onClick={() => setSelectedReceipt(inv)}
                         className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium flex items-center gap-1 transition-all"
-                        title="View / Print Printable Receipt"
+                        title="View or print"
                       >
                         <Printer className="w-3.5 h-3.5 text-slate-500" />
-                        <span className="hidden sm:inline">Receipt</span>
+                        <span className="hidden sm:inline">{inv.status === 'Paid' ? 'Receipt' : 'Invoice'}</span>
                       </button>
 
                       {inv.status !== 'Paid' ? (
                         <>
-                          {/* Test M-Pesa STK Push button */}
+                          <button
+                            onClick={() => handleMarkPaid(inv.id, inv.client)}
+                            className="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition-all shadow-sm whitespace-nowrap"
+                          >
+                            Mark as paid
+                          </button>
+
                           <button
                             onClick={() => triggerStkPush(inv)}
-                            className="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all flex items-center gap-1 shadow-sm"
-                            title="Simulate M-Pesa STK push payment"
+                            className="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium transition-all flex items-center gap-1 whitespace-nowrap"
+                            title="See how an M-Pesa payment could work. No real payment is taken."
                           >
                             <Smartphone className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">M-Pesa STK</span>
+                            <span className="hidden sm:inline">M-Pesa demo</span>
                           </button>
 
                           <button
                             onClick={() => handleSendReminder(inv.id, inv.client)}
+                            title="Notes a reminder for yourself. No message is sent."
                             className="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 transition-all font-medium"
                           >
                             Remind
                           </button>
                         </>
                       ) : (
-                        <span className="text-xs text-slate-400 font-medium px-2 py-1">Settled</span>
+                        <span className="text-xs text-slate-400 font-medium px-2 py-1">Paid</span>
                       )}
                     </div>
                   </td>
@@ -273,7 +284,7 @@ export default function BookkeepingAssistant({ theme }) {
           <div className="bg-white dark:bg-[#121824] text-slate-900 dark:text-white rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-slate-200 dark:border-slate-700 shadow-2xl relative">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4 mb-4">
               <div>
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider block">Official SME Invoice Receipt</span>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider block">{selectedReceipt.status === 'Paid' ? 'Receipt' : 'Invoice'}</span>
                 <h4 className="text-xl font-black">{businessProfile.name}</h4>
               </div>
               <button onClick={() => setSelectedReceipt(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white">✕</button>
@@ -309,15 +320,24 @@ export default function BookkeepingAssistant({ theme }) {
                   <span className="font-bold">{formatMoney(selectedReceipt.amount)}</span>
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800 font-black text-base text-emerald-600 dark:text-emerald-400">
-                  <span>Total Payable:</span>
+                  <span>{selectedReceipt.status === 'Paid' ? 'Total paid:' : 'Total payable:'}</span>
                   <span>{formatMoney(selectedReceipt.amount)}</span>
                 </div>
               </div>
 
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200 dark:border-emerald-500/20 text-[11px] text-slate-600 dark:text-slate-300">
-                <p className="font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">Mobile Money Payment Instructions:</p>
-                <p>Send to M-Pesa Till: <strong className="font-mono text-slate-900 dark:text-white">{businessProfile.tillNumber}</strong> or Paybill <strong className="font-mono text-slate-900 dark:text-white">{businessProfile.paybill}</strong>, Account: <strong className="font-mono text-slate-900 dark:text-white">{selectedReceipt.id}</strong>.</p>
-              </div>
+              {selectedReceipt.status !== 'Paid' && (tillNumber || paybill) && (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/20 rounded-xl border border-emerald-200 dark:border-emerald-500/20 text-[11px] text-slate-600 dark:text-slate-300">
+                  <p className="font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">How to pay by M-Pesa:</p>
+                  {tillNumber && <p>Till Number: <strong className="font-mono text-slate-900 dark:text-white">{tillNumber}</strong></p>}
+                  {paybill && <p>Paybill: <strong className="font-mono text-slate-900 dark:text-white">{paybill}</strong>, Account: <strong className="font-mono text-slate-900 dark:text-white">{selectedReceipt.id}</strong></p>}
+                </div>
+              )}
+
+              {selectedReceipt.status !== 'Paid' && !tillNumber && !paybill && (
+                <p className="print:hidden p-3 bg-amber-50 dark:bg-amber-500/10 rounded-xl border border-amber-500/30 text-[11px] text-amber-900 dark:text-amber-200">
+                  This invoice has no payment details. Add your own Till or Paybill number in Settings to include them.
+                </p>
+              )}
 
               <div className="pt-2 flex items-center justify-end gap-3">
                 <button
@@ -345,7 +365,7 @@ export default function BookkeepingAssistant({ theme }) {
         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="glass-panel bg-white dark:bg-[#121824] rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 shadow-2xl relative">
             <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Create AI Invoice
+              <Sparkles className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Create invoice
             </h3>
             <form onSubmit={handleCreateInvoice} className="space-y-4">
               <div>
@@ -410,7 +430,7 @@ export default function BookkeepingAssistant({ theme }) {
                   type="submit"
                   className="bg-emerald-600 hover:bg-emerald-500 text-white dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 font-bold px-5 py-2.5 rounded-xl text-xs shadow-lg transition-all"
                 >
-                  Generate & Send Invoice
+                  Save invoice
                 </button>
               </div>
             </form>
