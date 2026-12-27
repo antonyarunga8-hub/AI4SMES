@@ -41,14 +41,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- GitHub Pages SPA redirect handler -->
+    <!-- 404.html sends unknown addresses here. The app has no other pages, so show the home address;
+         keeping the old one would make the browser look for the app's files in the wrong folder. -->
     <script>
       (function(l) {
         if (l.search[1] === '/') {
-          var decoded = l.search.slice(1).split('&').map(function(s) {
-            return s.replace(/~and~/g, '&');
-          }).join('?');
-          window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+          window.history.replaceState(null, null, l.pathname);
         }
       }(window.location));
     </script>

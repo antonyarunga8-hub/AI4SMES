@@ -31,7 +31,9 @@ test.beforeEach(async ({ context }) => {
       // The same 10-minute browser caching as GitHub Pages.
       response.writeHead(200, { 'Content-Type': types[path.split('.').pop()], 'Cache-Control': 'max-age=600' }).end(body);
     } catch {
-      response.writeHead(404).end('Not found');
+      // Like GitHub Pages, answer unknown addresses with the site's 404 page.
+      const page = typeof site === 'function' ? await site('404.html') : 'Not found';
+      response.writeHead(404, { 'Content-Type': 'text/html' }).end(page);
     }
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
@@ -107,6 +109,15 @@ test('a release with a missing file does not replace the working offline copy', 
   await stop();
   await page.reload();
   await expect(page.getByText('Release one')).toBeVisible();
+});
+
+test('an unknown address opens the home page instead of a blank one', async ({ page }) => {
+  site = (path) => readFile(join(BUILD, path));
+  for (const path of ['nothing-here', 'some/old/link', 'folder/?a=1&b=2']) {
+    await page.goto(address + path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(address);
+  }
 });
 
 test('the real build opens offline after one visit', async ({ page }) => {
