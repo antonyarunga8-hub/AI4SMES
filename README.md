@@ -1,12 +1,14 @@
-# AI4SMEs Africa — Building Africa's AI Business Operating System
+# AI4SMEs
 
-> Empowering African Small and Medium Enterprises (SMEs) with intelligent digital tools to automate customer service, bookkeeping, digital marketing, lead generation, business analytics, and WhatsApp-driven business operations.
+> One intelligent workspace. Every business operation. Connected by AI. That is what we are building; this repository holds an early demo.
 
 ---
 
-## 🌟 Executive Summary & Vision
+## Overview
 
-**AI4SMEs Africa** is a Pan-African technology platform designed to democratize Artificial Intelligence for millions of African entrepreneurs. By acting as a virtual business team, the platform helps SMEs improve productivity, eliminate manual paperwork, lower operational costs, and accelerate business growth.
+The demo runs entirely in the browser. It has no server, no user accounts and no connection to an AI model, WhatsApp or a payment provider. Records are stored, unencrypted, in the browser's local storage, so don't enter sensitive information.
+
+Africa is part of the company's origin and remains an important market. The platform is being built for businesses anywhere.
 
 ### Executive Leadership Team
 - **Melvis Jeremy** – Co-Founder & Chief Executive Officer (CEO)
@@ -14,32 +16,36 @@
 
 ---
 
-## 🚀 Core Platform Modules
+## What the demo does
 
-1. **Jambo AI Voice & Text Assistant**: Multilingual AI command bar supporting Swahili, English, Pidgin, and French.
-2. **WhatsApp Business OS Simulator**: Interactive mobile emulator executing real business actions directly via WhatsApp messaging.
-3. **AI Customer Service Agent**: 24/7 automated customer support, FAQ knowledgebase trainer, and automated appointment calendar scheduling.
-4. **AI Bookkeeping Assistant**: Expense tracking, automated invoice generator with printable receipt formatting, cash flow health indicator, and mobile money reconciliation.
-5. **AI Marketing Manager**: Social media copy generator for WhatsApp Status, Instagram, Facebook, and LinkedIn, campaign scheduler, and ROI analytics.
-6. **AI Sales & Lead CRM**: Lead discovery, qualification scoring algorithm, stage management, and automated WhatsApp follow-ups.
-7. **AI Business Advisor**: Revenue forecasting area charts, profit/loss breakdown, overall business health score, and prescriptive growth advice.
+| Tool | In the demo now | Planned |
+|---|---|---|
+| Jambo AI | Answers a few set questions from saved records, in English | AI model, voice, more languages |
+| WhatsApp simulator | Shows example replies; sends nothing | WhatsApp connection |
+| Customer service | FAQ list and simulated replies | AI answers, web chat, appointment booking |
+| Bookkeeping | Create, print and track invoices; CSV export; M-Pesa payment simulation | Expenses, payments, automatic reminders |
+| Marketing | Drafts from templates and a campaign list | AI writing, publishing, results |
+| Sales | Track leads through four stages; CSV export | Lead scoring, automatic follow-ups |
+| Business advisor | Summary of invoices and leads, printable report | Forecasts and AI recommendations |
+
+All data can be downloaded as one file from Settings.
 
 ---
 
-## 🛠️ Technology Stack
+## Technology
 
 - **Frontend**: React 18, Vite 6, TailwindCSS 3
 - **Icons**: Lucide React
-- **Analytics & Data Visuals**: Recharts
-- **Design Aesthetics**: Dark Mode, Glassmorphism, HSL Tailored Pan-African Color Palettes (Emerald Green, Amber Gold, Sapphire Blue, Violet)
-- **Tooling & Build**: Node.js, npm, PostCSS, Autoprefixer
+- **Charts**: Recharts
+- **Tests**: Vitest, Testing Library, Playwright
+- **Build**: Node.js, npm, PostCSS, Autoprefixer
 
 ---
 
-## ⚙️ Getting Started & Installation
+## Getting started
 
 ### Prerequisites
-- Node.js (v18 or higher)
+- Node.js 26 (the version used for automated checks)
 - npm
 
 ### Run Locally
@@ -62,9 +68,18 @@ npm run dev
 npm run build
 ```
 
+### Run the checks
+
+```bash
+npm run lint
+npm test
+npx playwright install chromium   # first time only
+npm run test:e2e
+```
+
 ---
 
-## 🌍 Social Impact & Regional Roadmap
+## Company roadmap
 
 - **Phase 1 (Year 1)**: Foundation, MVP, pilot customers & initial partnerships.
 - **Phase 2 (Years 1–2)**: Product Launch across Customer Service, Bookkeeping, and Marketing.
@@ -73,5 +88,5 @@ npm run build
 
 ---
 
-## 📄 License
-Licensed under the ISC License. © 2026 AI4SMEs Africa.
+## License
+Licensed under the ISC License. © 2026 AI4SMEs.

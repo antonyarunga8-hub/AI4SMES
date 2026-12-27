@@ -9,15 +9,13 @@ export default defineConfig({
       output: {
         manualChunks: {
           charts: ['recharts'],
-          icons: ['lucide-react'],
-          firebase: ['firebase/app', 'firebase/firestore']
+          icons: ['lucide-react']
         }
       }
     },
     chunkSizeWarningLimit: 1000
   },
   server: {
-    port: 3000,
-    host: true
+    port: 3000
   }
 });

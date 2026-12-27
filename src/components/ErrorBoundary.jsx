@@ -77,7 +77,7 @@ export default class ErrorBoundary extends React.Component {
 
             {/* Branding */}
             <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-              AI4SMEs Africa • Pan-African Business Operating System
+              AI4SMEs
             </p>
           </div>
         </div>

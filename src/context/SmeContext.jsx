@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { dbSaveInvoice, dbSaveLead, dbSaveCampaign } from '../firebase';
+import React, { createContext, useContext, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { useStoredState } from './useStoredState';
 
 const SmeContext = createContext(null);
 
@@ -19,6 +19,27 @@ export const currencyMultipliers = {
   GHS: 0.12,
   ZAR: 0.14
 };
+
+const initialProfile = {
+  name: 'Safari Ventures Africa',
+  currency: 'KES',
+  sector: 'Retail & Wholesale',
+  phone: '+254 712 000 111',
+  tillNumber: '982121',
+  paybill: '4082210',
+  email: 'contact@safariventures.co.ke',
+  address: 'Westlands Commercial Hub, Nairobi',
+  country: 'Kenya',
+  autoReminders: true,
+  autoMarketing: true,
+  autoBot: true
+};
+
+// Sample payment numbers must never reach a customer, so they are left out of invoices.
+export const ownPaymentDetails = (profile) => ({
+  tillNumber: profile.tillNumber === initialProfile.tillNumber ? '' : profile.tillNumber,
+  paybill: profile.paybill === initialProfile.paybill ? '' : profile.paybill
+});
 
 const initialInvoices = [
   { id: 'INV-2026-084', client: 'Westlands Electronics', amount: 25000, status: 'Paid', date: '2026-08-02', category: 'Retail Supply', phone: '+254 712 345 678' },
@@ -61,131 +82,32 @@ const initialNotifications = [
 
 export function SmeProvider({ children }) {
   // Business Profile
-  const [businessProfile, setBusinessProfile] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_profile');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return {
-      name: 'Safari Ventures Africa',
-      currency: 'KES',
-      sector: 'Retail & Wholesale',
-      phone: '+254 712 000 111',
-      tillNumber: '982121',
-      paybill: '4082210',
-      email: 'contact@safariventures.co.ke',
-      address: 'Westlands Commercial Hub, Nairobi',
-      country: 'Kenya',
-      autoReminders: true,
-      autoMarketing: true,
-      autoBot: true
-    };
-  });
+  const [businessProfile, setBusinessProfile] = useStoredState('ai4smes_profile', initialProfile);
+
+  // Merge partial profile updates (used by the landing-page onboarding modal)
+  const updateBusinessProfile = (patch) => {
+    setBusinessProfile(prev => ({ ...prev, ...patch }));
+  };
 
   // Currency
   const [currency, setCurrency] = useState(businessProfile.currency || 'KES');
 
-  // Core Data Collections with LocalStorage caching
-  const [invoices, setInvoices] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_invoices');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialInvoices;
-  });
+  // Core data collections, kept in localStorage
+  const [invoices, setInvoices] = useStoredState('ai4smes_invoices', initialInvoices);
+  const [leads, setLeads] = useStoredState('ai4smes_leads', initialLeads);
+  const [campaigns, setCampaigns] = useStoredState('ai4smes_campaigns', initialCampaigns);
+  const [faqs, setFaqs] = useStoredState('ai4smes_faqs', initialFaqs);
+  const [appointments] = useStoredState('ai4smes_appointments', initialAppointments);
+  const [notifications, setNotifications] = useStoredState('ai4smes_notifications', initialNotifications);
 
-  const [leads, setLeads] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_leads');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialLeads;
-  });
-
-  const [campaigns, setCampaigns] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_campaigns');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialCampaigns;
-  });
-
-  const [faqs, setFaqs] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_faqs');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialFaqs;
-  });
-
-  const [appointments, setAppointments] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_appointments');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialAppointments;
-  });
-
-  const [notifications, setNotifications] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_notifications');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialNotifications;
-  });
-
-  // Interactive M-Pesa STK Push Modal State
+  // M-Pesa simulation: it never changes an invoice and never asks for a PIN
   const [stkModal, setStkModal] = useState({
     isOpen: false,
     invoice: null,
     phone: '',
     amount: 0,
-    status: 'idle', // 'idle' | 'prompting' | 'pin' | 'success'
-    pin: ''
+    status: 'idle' // 'idle' | 'example' | 'done'
   });
-
-  // Sync to localStorage
-  useEffect(() => {
-    localStorage.setItem('ai4smes_profile', JSON.stringify(businessProfile));
-  }, [businessProfile]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_invoices', JSON.stringify(invoices));
-  }, [invoices]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_leads', JSON.stringify(leads));
-  }, [leads]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_campaigns', JSON.stringify(campaigns));
-  }, [campaigns]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_faqs', JSON.stringify(faqs));
-  }, [faqs]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_appointments', JSON.stringify(appointments));
-  }, [appointments]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_notifications', JSON.stringify(notifications));
-  }, [notifications]);
 
   // Currency Converter Formatter
   const formatMoney = (amountInKes, targetCurrency = currency) => {
@@ -195,10 +117,8 @@ export function SmeProvider({ children }) {
     return sym + converted.toLocaleString(undefined, { maximumFractionDigits: 0 });
   };
 
-  // Total Metrics Calculations
-  const totalRevenue = invoices.filter(i => i.status === 'Paid').reduce((acc, curr) => acc + curr.amount, 0) + 732000;
-  const totalExpenses = 320000;
-  const netProfit = totalRevenue - totalExpenses;
+  // Totals, calculated only from stored records
+  const paidTotal = invoices.filter(i => i.status === 'Paid').reduce((acc, curr) => acc + curr.amount, 0);
   const pendingInvoices = invoices.filter(i => i.status === 'Pending' || i.status === 'Overdue');
   const outstandingAmount = pendingInvoices.reduce((acc, curr) => acc + curr.amount, 0);
   const pipelineValue = leads.reduce((acc, curr) => acc + curr.val, 0);
@@ -211,7 +131,6 @@ export function SmeProvider({ children }) {
       status: 'Pending',
       ...invoiceData
     };
-    await dbSaveInvoice(newInv);
     setInvoices(prev => [newInv, ...prev]);
     addNotification({
       title: "Invoice Generated",
@@ -226,8 +145,8 @@ export function SmeProvider({ children }) {
     setInvoices(prev => prev.map(inv => inv.id === id ? { ...inv, status: 'Paid' } : inv));
     const inv = invoices.find(i => i.id === id);
     addNotification({
-      title: "Payment Received",
-      message: `Invoice #${id} settled by ${inv?.client || 'Client'} via Mobile Money!`,
+      title: "Invoice marked as paid",
+      message: `You marked invoice #${id} for ${inv?.client || 'Client'} as paid.`,
       type: "success"
     });
     confetti({ particleCount: 60, spread: 70 });
@@ -236,8 +155,8 @@ export function SmeProvider({ children }) {
   const sendInvoiceReminder = (id) => {
     const inv = invoices.find(i => i.id === id);
     addNotification({
-      title: "WhatsApp Reminder Sent",
-      message: `Automated payment reminder dispatched to ${inv?.client} (${inv?.phone || 'WhatsApp'}).`,
+      title: "Reminder noted",
+      message: `Remember to contact ${inv?.client} about invoice #${id}. No message was sent.`,
       type: "info"
     });
   };
@@ -246,12 +165,10 @@ export function SmeProvider({ children }) {
   const addLead = async (leadData) => {
     const newL = {
       id: Date.now(),
-      score: Math.floor(Math.random() * 20) + 80,
       stage: 'Discovery',
       lastContact: 'Just now',
       ...leadData
     };
-    await dbSaveLead(newL);
     setLeads(prev => [newL, ...prev]);
     addNotification({
       title: "New Lead Added",
@@ -269,26 +186,24 @@ export function SmeProvider({ children }) {
     const lead = leads.find(l => l.id === id);
     setLeads(prev => prev.map(l => l.id === id ? { ...l, lastContact: 'Just now' } : l));
     addNotification({
-      title: "Lead Follow-Up Dispatched",
-      message: `Personalized WhatsApp follow-up sent to ${lead?.contact} (${lead?.name}).`,
+      title: "Follow-up noted",
+      message: `Follow-up with ${lead?.contact} (${lead?.name}) noted. No message was sent.`,
       type: "info"
     });
-    confetti({ particleCount: 30, spread: 45 });
   };
 
   // Campaign Handlers
   const createCampaign = async (campData) => {
     const newCamp = {
       id: Date.now(),
-      time: 'Scheduled for Optimal Engagement',
-      status: 'Scheduled',
+      time: new Date().toISOString().split('T')[0],
+      status: 'Saved',
       ...campData
     };
-    await dbSaveCampaign(newCamp);
     setCampaigns(prev => [newCamp, ...prev]);
     addNotification({
-      title: "Campaign Scheduled",
-      message: `New promotional campaign queued for ${newCamp.platform}.`,
+      title: "Campaign saved",
+      message: `Draft for ${newCamp.platform} saved. It has not been published.`,
       type: "success"
     });
     confetti({ particleCount: 35, spread: 50 });
@@ -300,8 +215,8 @@ export function SmeProvider({ children }) {
     const newF = { id: Date.now(), ...faqData };
     setFaqs(prev => [...prev, newF]);
     addNotification({
-      title: "AI FAQ Knowledgebase Updated",
-      message: `New trained response: "${newF.question.slice(0, 30)}..."`,
+      title: "FAQ added",
+      message: `New FAQ saved: "${newF.question.slice(0, 30)}..."`,
       type: "info"
     });
   };
@@ -325,115 +240,25 @@ export function SmeProvider({ children }) {
     setNotifications([]);
   };
 
-  // STK Push Payment Simulator
+  // M-Pesa payment simulation
   const triggerStkPush = (invoice) => {
     setStkModal({
       isOpen: true,
       invoice,
       phone: invoice.phone || businessProfile.phone || '+254 712 345 678',
       amount: invoice.amount,
-      status: 'idle',
-      pin: ''
+      status: 'idle'
     });
   };
 
-  const confirmStkPrompt = () => {
-    setStkModal(prev => ({ ...prev, status: 'prompting' }));
-    setTimeout(() => {
-      setStkModal(prev => ({ ...prev, status: 'pin' }));
-    }, 1200);
-  };
-
-  const submitStkPin = (pinValue) => {
-    setStkModal(prev => ({ ...prev, status: 'processing', pin: pinValue }));
-    setTimeout(() => {
-      if (stkModal.invoice) {
-        markInvoicePaid(stkModal.invoice.id);
-      }
-      setStkModal(prev => ({ ...prev, status: 'success' }));
-      setTimeout(() => {
-        setStkModal({ isOpen: false, invoice: null, phone: '', amount: 0, status: 'idle', pin: '' });
-      }, 2000);
-    }, 1500);
-  };
-
-  // Unified Natural Language AI Command Dispatcher
-  const executeAiCommand = (rawQuery) => {
-    const query = rawQuery.trim();
-    const lower = query.toLowerCase();
-
-    // 1. Profit & Loss / Financials
-    if (lower.includes("profit") || lower.includes("revenue") || lower.includes("how much") || lower.includes("expenses")) {
-      return {
-        reply: `📊 *Financial Status for ${businessProfile.name}*\n\n• Gross Revenue: ${formatMoney(totalRevenue)}\n• Expenses: ${formatMoney(totalExpenses)}\n• *Net Profit: ${formatMoney(netProfit)} (62% Margin)* 📈\n• Outstanding Invoices: ${formatMoney(outstandingAmount)} across ${pendingInvoices.length} clients.\n\nAll ledgers are synchronized. Would you like me to prepare the Executive PDF report?`,
-        tab: "advisor"
-      };
-    }
-
-    // 2. Unpaid Invoices
-    if (lower.includes("unpaid") || lower.includes("overdue") || lower.includes("pending invoice") || lower.includes("who owes")) {
-      const list = pendingInvoices.slice(0, 3).map((inv, idx) => `${idx + 1}. *${inv.client}* - ${formatMoney(inv.amount)} (${inv.status})`).join('\n');
-      return {
-        reply: `🧾 *Outstanding Invoices Alert*\n\n${list}\n\nTotal Pending: *${formatMoney(outstandingAmount)}*.\nReply *"SEND REMINDERS"* to dispatch automated WhatsApp reminders with payment links.`,
-        tab: "bookkeeping"
-      };
-    }
-
-    // 3. Create Invoice Command
-    if (lower.includes("send invoice") || lower.includes("create invoice") || lower.includes("bill")) {
-      // Extract amount or default
-      const amountMatch = query.match(/\d+[\d,]*/);
-      const amount = amountMatch ? parseInt(amountMatch[0].replace(/,/g, ''), 10) : 25000;
-      let client = "Westlands Electronics";
-      if (lower.includes("to ")) {
-        client = query.split(/to /i)[1]?.split(/for|\d/)[0]?.trim() || client;
-      }
-      createInvoice({
-        client,
-        amount,
-        category: "Product Delivery",
-        phone: "+254 712 345 678"
-      });
-      return {
-        reply: `✅ *New Invoice Generated & Dispatched!*\n\n• Billed To: ${client}\n• Amount: ${formatMoney(amount)}\n• Payment Link: https://pay.ai4smes.co/inv-${invoices.length + 86}\n• Direct WhatsApp dispatched with M-Pesa Till: ${businessProfile.tillNumber}.\nStatus: *Pending Payment*.`,
-        tab: "bookkeeping"
-      };
-    }
-
-    // 4. Marketing Campaign
-    if (lower.includes("marketing") || lower.includes("campaign") || lower.includes("post") || lower.includes("social")) {
-      const copy = `🔥 *SPECIAL ${businessProfile.name.toUpperCase()} OFFER!* 🔥\n\nUpgrade your business efficiency with our exclusive weekend deal! Get 15% off all orders placed via WhatsApp this Friday. Reply YES to reserve yours! 📦✨`;
-      createCampaign({
-        platform: 'WhatsApp Status & Instagram',
-        content: copy
-      });
-      return {
-        reply: `🎨 *AI Marketing Campaign Generated & Queued!*\n\n"${copy}"\n\n✅ Scheduled to publish across WhatsApp Status & Social Media. Added to your Marketing Studio.`,
-        tab: "marketing"
-      };
-    }
-
-    // 5. Follow up with leads
-    if (lower.includes("lead") || lower.includes("follow up") || lower.includes("sales")) {
-      leads.forEach(l => {
-        if (l.stage === 'Qualified') followUpLead(l.id);
-      });
-      return {
-        reply: `🎯 *Sales Follow-Up Executed*\n\nDispatched personalized WhatsApp follow-ups to all qualified leads in your pipeline (${leads.filter(l => l.stage === 'Qualified').length} clients contacted). Deal value in motion: *${formatMoney(pipelineValue)}*.`,
-        tab: "leads"
-      };
-    }
-
-    // Default
-    return {
-      reply: `🤖 *Business Command Processed: "${query}"*\n\nI have cross-checked your SME Operating System. Financials, WhatsApp customer bot, and sales pipelines are actively operating.`,
-      tab: "overview"
-    };
+  const closeStkModal = () => {
+    setStkModal({ isOpen: false, invoice: null, phone: '', amount: 0, status: 'idle' });
   };
 
   const value = {
     businessProfile,
     setBusinessProfile,
+    updateBusinessProfile,
     currency,
     setCurrency,
     formatMoney,
@@ -457,12 +282,8 @@ export function SmeProvider({ children }) {
     stkModal,
     setStkModal,
     triggerStkPush,
-    confirmStkPrompt,
-    submitStkPin,
-    executeAiCommand,
-    totalRevenue,
-    totalExpenses,
-    netProfit,
+    closeStkModal,
+    paidTotal,
     outstandingAmount,
     pipelineValue
   };

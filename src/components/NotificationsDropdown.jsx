@@ -58,7 +58,7 @@ export default function NotificationsDropdown() {
           <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60">
             {notifications.length === 0 ? (
               <div className="p-8 text-center text-slate-400 text-xs">
-                No active notifications. All operations running smoothly!
+                No notifications
               </div>
             ) : (
               notifications.map((n) => (

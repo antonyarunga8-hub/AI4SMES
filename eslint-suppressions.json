@@ -1,0 +1,45 @@
+{
+  "src/components/Dashboard.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/FoundersSection.jsx": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "src/components/LandingPage.jsx": {
+    "no-unused-vars": {
+      "count": 5
+    }
+  },
+  "src/components/MarketingManager.jsx": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/components/NotificationsDropdown.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/components/WhatsAppSimulator.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/firebase.js": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/main.jsx": {
+    "no-undef": {
+      "count": 1
+    }
+  }
+}

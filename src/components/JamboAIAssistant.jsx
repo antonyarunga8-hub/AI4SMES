@@ -1,56 +1,43 @@
 import React, { useState } from 'react';
-import { Mic, Send, Bot, Sparkles, Zap, MessageSquare, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { Mic, Send, Bot, ArrowRight } from 'lucide-react';
+import { useSme } from '../context/SmeContext';
 
-export default function JamboAIAssistant({ onSelectTab, theme }) {
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export default function JamboAIAssistant({ onSelectTab }) {
+  const { invoices, leads, faqs, campaigns, paidTotal, outstandingAmount, pipelineValue, formatMoney } = useSme();
   const [command, setCommand] = useState('');
-  const [history, setHistory] = useState([
-    {
-      id: 1,
-      query: "How much profit did I make this month?",
-      response: "📊 Net Profit for this month is KES 525,000 ($4,040), up +18% from last month. Gross revenue reached KES 845,000 against KES 320,000 operational expenses.",
-      actionTab: "advisor"
+  const [history, setHistory] = useState([]);
+
+  // Matches a few key words and answers only from stored records.
+  const answer = (question) => {
+    const has = (...words) => words.some((word) => question.toLowerCase().includes(word));
+
+    if (has('profit', 'revenue', 'report', 'forecast')) {
+      return ['advisor', `Your paid invoices total ${formatMoney(paidTotal)}. Expenses aren't tracked yet, so profit can't be calculated.`];
     }
-  ]);
-  const [isProcessing, setIsProcessing] = useState(false);
+    if (has('invoice', 'unpaid', 'bookkeeping', 'bill')) {
+      const unpaid = invoices.filter((i) => i.status !== 'Paid').length;
+      return ['bookkeeping', `You have ${count(unpaid, 'unpaid invoice')} totalling ${formatMoney(outstandingAmount)}.`];
+    }
+    if (has('marketing', 'campaign', 'post', 'status')) {
+      return ['marketing', `You have ${count(campaigns.length, 'saved campaign')}. None are published. You can create a draft from a template in the marketing tool.`];
+    }
+    if (has('lead', 'sales', 'follow up', 'client')) {
+      return ['leads', `You have ${count(leads.length, 'lead')} worth ${formatMoney(pipelineValue)}.`];
+    }
+    if (has('customer', 'support', 'faq', 'help')) {
+      return ['customer_service', `You have ${count(faqs.length, 'saved FAQ')}. Replies to customers are simulated.`];
+    }
+    return ['overview', "This demo can't do that yet. Try asking about invoices, leads or FAQs."];
+  };
 
   const handleExecute = (e) => {
     e.preventDefault();
     if (!command.trim()) return;
-
-    const userCmd = command;
+    const [actionTab, response] = answer(command);
+    setHistory([{ id: Date.now(), query: command, response, actionTab }, ...history]);
     setCommand('');
-    setIsProcessing(true);
-
-    setTimeout(() => {
-      let resp = "";
-      let targetTab = "overview";
-      const lower = userCmd.toLowerCase();
-
-      if (lower.includes("profit") || lower.includes("revenue") || lower.includes("report") || lower.includes("forecast")) {
-        resp = "📈 Profit & Loss Report Generated! Net profit stands at KES 525,000 (62% net margin). Revenue trajectory is on target for quarterly goals.";
-        targetTab = "advisor";
-      } else if (lower.includes("invoice") || lower.includes("unpaid") || lower.includes("bookkeeping") || lower.includes("bill")) {
-        resp = "🧾 Checked Ledger: 3 pending invoices totaling KES 95,500. Automatic WhatsApp reminders ready to dispatch.";
-        targetTab = "bookkeeping";
-      } else if (lower.includes("marketing") || lower.includes("campaign") || lower.includes("post") || lower.includes("status")) {
-        resp = "🎨 AI Marketing Post Created for WhatsApp Status & Instagram! Preview is available in your Marketing Studio.";
-        targetTab = "marketing";
-      } else if (lower.includes("lead") || lower.includes("sales") || lower.includes("follow up") || lower.includes("client")) {
-        resp = "🎯 Sales Pipeline Checked: 5 active high-intent leads worth KES 640,000. 14 follow-ups dispatched.";
-        targetTab = "leads";
-      } else if (lower.includes("customer") || lower.includes("support") || lower.includes("faq") || lower.includes("help")) {
-        resp = "🤖 AI Customer Support active! 1,482 customer messages answered with 94% autonomous resolution speed.";
-        targetTab = "customer_service";
-      } else {
-        resp = `✅ Business Command Executed: "${userCmd}". Dashboard metrics and system state updated.`;
-      }
-
-      setHistory([{ id: Date.now(), query: userCmd, response: resp, actionTab: targetTab }, ...history]);
-      setIsProcessing(false);
-
-      confetti({ particleCount: 35, spread: 50, origin: { y: 0.7 } });
-    }, 900);
   };
 
   return (
@@ -62,12 +49,12 @@ export default function JamboAIAssistant({ onSelectTab, theme }) {
           </div>
           <div>
             <h3 className="text-slate-900 dark:text-white font-extrabold text-base sm:text-lg flex items-center gap-2">
-              Jambo AI Unified Voice & Text Assistant
+              Jambo AI (demo)
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold">
-                Multilingual Swahili / English / Pidgin
+                English only
               </span>
             </h3>
-            <p className="text-slate-500 dark:text-slate-400 text-xs">Command your entire SME operations via natural language</p>
+            <p className="text-slate-500 dark:text-slate-400 text-xs">Answers a few set questions from your saved records. It does not use AI yet.</p>
           </div>
         </div>
       </div>
@@ -79,14 +66,15 @@ export default function JamboAIAssistant({ onSelectTab, theme }) {
             type="text"
             value={command}
             onChange={(e) => setCommand(e.target.value)}
-            placeholder="Type or speak e.g., 'Generate financial report', 'Who has unpaid invoices?', 'Create marketing campaign'..."
+            placeholder="e.g. 'Who has unpaid invoices?' or 'How many leads do I have?'"
             className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-4 pr-10 py-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 shadow-sm"
           />
           <button
             type="button"
-            className="absolute right-3 top-3 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-            title="Voice input simulation"
-            onClick={() => setCommand("How much profit did I make this month?")}
+            disabled
+            className="absolute right-3 top-3 text-slate-400 opacity-50 cursor-not-allowed"
+            title="Voice: coming soon"
+            aria-label="Voice: coming soon"
           >
             <Mic className="w-4 h-4" />
           </button>
@@ -94,29 +82,29 @@ export default function JamboAIAssistant({ onSelectTab, theme }) {
 
         <button
           type="submit"
-          disabled={isProcessing || !command.trim()}
+          disabled={!command.trim()}
           className="bg-emerald-600 hover:bg-emerald-500 text-white dark:bg-emerald-500 dark:hover:bg-emerald-600 dark:text-slate-950 font-bold px-5 py-3 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-lg transition-all shrink-0 disabled:opacity-50"
         >
           <Send className="w-4 h-4" />
-          <span>Execute</span>
+          <span>Ask</span>
         </button>
       </form>
 
-      {/* Latest Execution Log */}
+      {/* Latest answers */}
       {history.length > 0 && (
         <div className="mt-4 space-y-2.5">
           {history.slice(0, 2).map((item) => (
             <div key={item.id} className="bg-white/80 dark:bg-slate-900/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-sm">
               <div>
-                <span className="text-slate-500 dark:text-slate-400 font-medium">Command: "{item.query}"</span>
+                <span className="text-slate-500 dark:text-slate-400 font-medium">You asked: "{item.query}"</span>
                 <p className="text-emerald-700 dark:text-emerald-300 font-medium mt-0.5">{item.response}</p>
               </div>
-              {onSelectTab && (
+              {onSelectTab && item.actionTab !== 'overview' && (
                 <button
                   onClick={() => onSelectTab(item.actionTab)}
                   className="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-xs font-semibold shrink-0 flex items-center gap-1 transition-all"
                 >
-                  View Module <ArrowRight className="w-3 h-3" />
+                  Open tool <ArrowRight className="w-3 h-3" />
                 </button>
               )}
             </div>

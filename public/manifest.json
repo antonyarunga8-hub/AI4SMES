@@ -1,7 +1,7 @@
 {
   "short_name": "AI4SMEs",
-  "name": "AI4SMEs Africa - AI Business OS",
-  "description": "Africa's AI Business Operating System empowering SMEs to automate customer service, bookkeeping, marketing, and lead generation.",
+  "name": "AI4SMEs",
+  "description": "An early demo of one workspace for invoices, leads, FAQs and marketing drafts. AI, WhatsApp and payment features are simulated.",
   "icons": [
     {
       "src": "./favicon.svg",

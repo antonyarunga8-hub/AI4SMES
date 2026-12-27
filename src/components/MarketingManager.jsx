@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
-import { Megaphone, Share2, Sparkles, Calendar, TrendingUp, CheckCircle, Copy, Send } from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { Megaphone, Sparkles, Calendar, TrendingUp, CheckCircle, Copy } from 'lucide-react';
 import { useSme } from '../context/SmeContext';
 
-export default function MarketingManager({ theme }) {
+export default function MarketingManager() {
   const { campaigns, createCampaign, businessProfile } = useSme();
   const businessName = businessProfile?.name || 'Safari Ventures Africa';
 
   const [productTopic, setProductTopic] = useState('');
   const [targetPlatform, setTargetPlatform] = useState('WhatsApp Status');
-  const [tone, setTone] = useState('Enthusiastic & Pan-African');
   const [generatedPost, setGeneratedPost] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -22,21 +20,15 @@ export default function MarketingManager({ theme }) {
     setTimeout(() => {
       let copy = "";
       if (targetPlatform === 'WhatsApp Status') {
-        copy = `🔥 *SPECIAL ${businessName.toUpperCase()} OFFER!* 🔥\n\nLooking for quality ${productTopic}? We've got you covered!\n\n✨ Guaranteed Quality & Authentic Stock\n⚡ Same-day Delivery across the region\n💳 Mobile Money Payment Accepted (M-Pesa / Bank Transfer)\n\n📲 Tap to chat with us directly or reply *YES* to place your order now! 🛍️`;
+        copy = `🔥 *SPECIAL ${businessName.toUpperCase()} OFFER!* 🔥\n\nLooking for ${productTopic}? We've got you covered!\n\n✨ [add what makes it special]\n⚡ [add your delivery details]\n💳 [add how customers can pay]\n\n📲 Reply *YES* or message us to order. 🛍️`;
       } else if (targetPlatform === 'Instagram & Facebook') {
-        copy = `Transform your routine with premium ${productTopic} from ${businessName}! ✨\n\nBuilt specifically for quality-conscious African entrepreneurs & households. Fast shipping, guaranteed satisfaction.\n\n👇 Comment "INFO" or click the WhatsApp link in bio to order today!\n\n#AI4SMEs #AfricanEntrepreneurs #BusinessGrowth #${productTopic.replace(/\s+/g, '')}`;
+        copy = `Discover ${productTopic} from ${businessName}! ✨\n\n[add a sentence about quality or price]\n[add your delivery details]\n\n👇 Comment "INFO" or message us to order.\n\n#${productTopic.replace(/\s+/g, '')}`;
       } else {
-        copy = `We are excited to announce our enhanced offering for ${productTopic} at ${businessName}.\n\nAt AI4SMEs Africa, our commitment is to provide scalable, affordable solutions designed for the modern African enterprise.\n\nContact our team directly on WhatsApp for orders and bulk inquiries.`;
+        copy = `${businessName} is pleased to offer ${productTopic}.\n\n[add how your offer helps customers]\n\nContact our team for orders and bulk inquiries.`;
       }
 
       setGeneratedPost(copy);
       setIsGenerating(false);
-
-      confetti({
-        particleCount: 40,
-        spread: 50,
-        origin: { y: 0.8 }
-      });
     }, 800);
   };
 
@@ -63,8 +55,8 @@ export default function MarketingManager({ theme }) {
             <Megaphone className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-slate-900 dark:text-white font-bold text-base sm:text-lg">AI Marketing Manager & Content Studio</h3>
-            <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">Generate localized African marketing copy, WhatsApp status blasts, & campaign recommendations</p>
+            <h3 className="text-slate-900 dark:text-white font-bold text-base sm:text-lg">Marketing Drafts & Campaign List</h3>
+            <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm">Create drafts from templates and keep a list of your campaigns. Nothing is published.</p>
           </div>
         </div>
       </div>
@@ -73,7 +65,7 @@ export default function MarketingManager({ theme }) {
         {/* Generator Form */}
         <div className="lg:col-span-5 glass-panel rounded-2xl p-6 space-y-4">
           <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-500" /> Content Generator
+            <Sparkles className="w-4 h-4 text-amber-500" /> Create a draft
           </h4>
 
           <form onSubmit={handleGenerate} className="space-y-4">
@@ -106,13 +98,11 @@ export default function MarketingManager({ theme }) {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase mb-1">Tone & Voice</label>
                 <select
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
+                  disabled
+                  title="Coming soon"
+                  className="disabled:opacity-60 w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-amber-500"
                 >
-                  <option value="Enthusiastic & Pan-African">Pan-African Warm</option>
-                  <option value="Professional & Urgent">Urgent & Direct</option>
-                  <option value="Informative">Informative</option>
+                  <option>Coming soon</option>
                 </select>
               </div>
             </div>
@@ -123,7 +113,7 @@ export default function MarketingManager({ theme }) {
               className="w-full bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-slate-950 font-bold py-3 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition-all"
             >
               <Sparkles className="w-4 h-4" />
-              {isGenerating ? "AI Crafting High-Converting Copy..." : "Generate AI Marketing Campaign"}
+              {isGenerating ? "Preparing draft..." : "Create draft from template"}
             </button>
           </form>
 
@@ -131,7 +121,7 @@ export default function MarketingManager({ theme }) {
           {generatedPost && (
             <div className="bg-slate-50 dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3 mt-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase">AI Copy Result ({targetPlatform})</span>
+                <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase">Draft ({targetPlatform})</span>
                 <button
                   onClick={handleCopy}
                   className="text-xs text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white flex items-center gap-1 bg-white dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-sm"
@@ -147,7 +137,7 @@ export default function MarketingManager({ theme }) {
                 onClick={handleSchedule}
                 className="w-full bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-amber-700 dark:text-amber-400 text-xs font-bold py-2 rounded-lg flex items-center justify-center gap-2 border border-amber-500/20 shadow-sm"
               >
-                <Calendar className="w-3.5 h-3.5" /> Schedule Auto-Post
+                <Calendar className="w-3.5 h-3.5" /> Save to campaign list
               </button>
             </div>
           )}
@@ -157,7 +147,7 @@ export default function MarketingManager({ theme }) {
         <div className="lg:col-span-7 space-y-6">
           <div className="glass-panel rounded-2xl p-6">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Active & Scheduled Campaigns
+              <Calendar className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Saved Campaigns
             </h4>
             <div className="space-y-3">
               {campaigns.map((post) => (
@@ -165,12 +155,15 @@ export default function MarketingManager({ theme }) {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold">{post.platform}</span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">{post.time}</span>
+                      {/* Older versions stored this phrase, although nothing was ever scheduled. */}
+                      {post.time !== 'Scheduled for Optimal Engagement' && (
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">{post.time}</span>
+                      )}
                     </div>
                     <p className="text-slate-700 dark:text-slate-200 text-xs line-clamp-2">{post.content}</p>
                   </div>
                   <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 shrink-0 font-medium">
-                    {post.status}
+                    Saved, not published
                   </span>
                 </div>
               ))}
@@ -179,22 +172,11 @@ export default function MarketingManager({ theme }) {
 
           <div className="glass-panel rounded-2xl p-6">
             <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-4 flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" /> AI Marketing ROI & Performance
+              <TrendingUp className="w-4 h-4 text-violet-600 dark:text-violet-400" /> Campaign Results
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center">
-              <div className="p-3 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400 text-xs">Reach (Impressions)</span>
-                <p className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">24,500</p>
-              </div>
-              <div className="p-3 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400 text-xs">WhatsApp Clicks</span>
-                <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">1,820</p>
-              </div>
-              <div className="p-3 bg-slate-50 dark:bg-slate-900/40 rounded-xl border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400 text-xs">Customer Conversion</span>
-                <p className="text-xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">14.2%</p>
-              </div>
-            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              No results yet. Campaigns aren't published from this demo.
+            </p>
           </div>
         </div>
       </div>

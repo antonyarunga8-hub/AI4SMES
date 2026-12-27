@@ -5,11 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
 
     <!-- Primary Meta Tags -->
-    <title>AI4SMEs Africa | Building Africa's AI Business Operating System</title>
-    <meta name="title" content="AI4SMEs Africa | Building Africa's AI Business Operating System" />
-    <meta name="description" content="Empowering African SMEs with intelligent digital tools to automate customer service, bookkeeping, digital marketing, lead generation, and business analytics. WhatsApp-first AI platform built for African entrepreneurs." />
-    <meta name="keywords" content="AI, SME, Africa, business automation, WhatsApp business, M-Pesa, bookkeeping, CRM, marketing, lead generation, artificial intelligence, Kenya, Nigeria, Ghana, South Africa" />
-    <meta name="author" content="AI4SMEs Africa" />
+    <title>AI4SMEs | Run your business with intelligence</title>
+    <meta name="title" content="AI4SMEs | Run your business with intelligence" />
+    <meta name="description" content="An early demo of one workspace for invoices, leads, FAQs and marketing drafts. AI, WhatsApp and payment features are simulated." />
+    <meta name="keywords" content="small business software, invoices, leads, CRM, bookkeeping, FAQs, marketing drafts, AI business tools" />
+    <meta name="author" content="AI4SMEs" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#10b981" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,22 +19,19 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://antonyarunga8-hub.github.io/AI4SMES/" />
-    <meta property="og:title" content="AI4SMEs Africa | Building Africa's AI Business Operating System" />
-    <meta property="og:description" content="Empowering African SMEs with intelligent AI tools — automate customer service, bookkeeping, marketing, lead generation, and business analytics. WhatsApp-first. Pan-African." />
-    <meta property="og:image" content="https://antonyarunga8-hub.github.io/AI4SMES/og-image.png" />
-    <meta property="og:site_name" content="AI4SMEs Africa" />
+    <meta property="og:title" content="AI4SMEs | Run your business with intelligence" />
+    <meta property="og:description" content="An early demo of one workspace for invoices, leads, FAQs and marketing drafts. AI, WhatsApp and payment features are simulated." />
+    <meta property="og:site_name" content="AI4SMEs" />
     <meta property="og:locale" content="en_US" />
 
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:card" content="summary" />
     <meta property="twitter:url" content="https://antonyarunga8-hub.github.io/AI4SMES/" />
-    <meta property="twitter:title" content="AI4SMEs Africa | AI Business Operating System" />
-    <meta property="twitter:description" content="Africa's AI-powered platform for SMEs. Automate your business operations via WhatsApp. Built for African entrepreneurs." />
-    <meta property="twitter:image" content="https://antonyarunga8-hub.github.io/AI4SMES/og-image.png" />
+    <meta property="twitter:title" content="AI4SMEs | Run your business with intelligence" />
+    <meta property="twitter:description" content="An early demo of one workspace for invoices, leads, FAQs and marketing drafts. AI, WhatsApp and payment features are simulated." />
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 
     <!-- PWA Manifest -->
     <link rel="manifest" href="./manifest.json" />
@@ -44,14 +41,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- GitHub Pages SPA redirect handler -->
+    <!-- 404.html sends unknown addresses here. The app has no other pages, so show the home address;
+         keeping the old one would make the browser look for the app's files in the wrong folder. -->
     <script>
       (function(l) {
         if (l.search[1] === '/') {
-          var decoded = l.search.slice(1).split('&').map(function(s) {
-            return s.replace(/~and~/g, '&');
-          }).join('?');
-          window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+          window.history.replaceState(null, null, l.pathname);
         }
       }(window.location));
     </script>
