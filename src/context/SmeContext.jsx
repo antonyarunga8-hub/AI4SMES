@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { dbSaveInvoice, dbSaveLead, dbSaveCampaign } from '../firebase';
 import confetti from 'canvas-confetti';
+import { useStoredState } from './useStoredState';
 
 const SmeContext = createContext(null);
 
@@ -18,6 +19,21 @@ export const currencyMultipliers = {
   NGN: 12.5,
   GHS: 0.12,
   ZAR: 0.14
+};
+
+const initialProfile = {
+  name: 'Safari Ventures Africa',
+  currency: 'KES',
+  sector: 'Retail & Wholesale',
+  phone: '+254 712 000 111',
+  tillNumber: '982121',
+  paybill: '4082210',
+  email: 'contact@safariventures.co.ke',
+  address: 'Westlands Commercial Hub, Nairobi',
+  country: 'Kenya',
+  autoReminders: true,
+  autoMarketing: true,
+  autoBot: true
 };
 
 const initialInvoices = [
@@ -61,28 +77,7 @@ const initialNotifications = [
 
 export function SmeProvider({ children }) {
   // Business Profile
-  const [businessProfile, setBusinessProfile] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_profile');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return {
-      name: 'Safari Ventures Africa',
-      currency: 'KES',
-      sector: 'Retail & Wholesale',
-      phone: '+254 712 000 111',
-      tillNumber: '982121',
-      paybill: '4082210',
-      email: 'contact@safariventures.co.ke',
-      address: 'Westlands Commercial Hub, Nairobi',
-      country: 'Kenya',
-      autoReminders: true,
-      autoMarketing: true,
-      autoBot: true
-    };
-  });
+  const [businessProfile, setBusinessProfile] = useStoredState('ai4smes_profile', initialProfile);
 
   // Merge partial profile updates (used by the landing-page onboarding modal)
   const updateBusinessProfile = (patch) => {
@@ -92,66 +87,13 @@ export function SmeProvider({ children }) {
   // Currency
   const [currency, setCurrency] = useState(businessProfile.currency || 'KES');
 
-  // Core Data Collections with LocalStorage caching
-  const [invoices, setInvoices] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_invoices');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialInvoices;
-  });
-
-  const [leads, setLeads] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_leads');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialLeads;
-  });
-
-  const [campaigns, setCampaigns] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_campaigns');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialCampaigns;
-  });
-
-  const [faqs, setFaqs] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_faqs');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialFaqs;
-  });
-
-  const [appointments, setAppointments] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_appointments');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialAppointments;
-  });
-
-  const [notifications, setNotifications] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('ai4smes_notifications');
-      if (saved) {
-        try { return JSON.parse(saved); } catch (e) {}
-      }
-    }
-    return initialNotifications;
-  });
+  // Core data collections, kept in localStorage
+  const [invoices, setInvoices] = useStoredState('ai4smes_invoices', initialInvoices);
+  const [leads, setLeads] = useStoredState('ai4smes_leads', initialLeads);
+  const [campaigns, setCampaigns] = useStoredState('ai4smes_campaigns', initialCampaigns);
+  const [faqs, setFaqs] = useStoredState('ai4smes_faqs', initialFaqs);
+  const [appointments] = useStoredState('ai4smes_appointments', initialAppointments);
+  const [notifications, setNotifications] = useStoredState('ai4smes_notifications', initialNotifications);
 
   // Interactive M-Pesa STK Push Modal State
   const [stkModal, setStkModal] = useState({
@@ -162,35 +104,6 @@ export function SmeProvider({ children }) {
     status: 'idle', // 'idle' | 'prompting' | 'pin' | 'success'
     pin: ''
   });
-
-  // Sync to localStorage
-  useEffect(() => {
-    localStorage.setItem('ai4smes_profile', JSON.stringify(businessProfile));
-  }, [businessProfile]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_invoices', JSON.stringify(invoices));
-  }, [invoices]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_leads', JSON.stringify(leads));
-  }, [leads]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_campaigns', JSON.stringify(campaigns));
-  }, [campaigns]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_faqs', JSON.stringify(faqs));
-  }, [faqs]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_appointments', JSON.stringify(appointments));
-  }, [appointments]);
-
-  useEffect(() => {
-    localStorage.setItem('ai4smes_notifications', JSON.stringify(notifications));
-  }, [notifications]);
 
   // Currency Converter Formatter
   const formatMoney = (amountInKes, targetCurrency = currency) => {
@@ -216,8 +129,8 @@ export function SmeProvider({ children }) {
       status: 'Pending',
       ...invoiceData
     };
-    await dbSaveInvoice(newInv);
     setInvoices(prev => [newInv, ...prev]);
+    dbSaveInvoice(newInv); // not awaited: it never settles while Firestore is unreachable
     addNotification({
       title: "Invoice Generated",
       message: `Invoice #${newInv.id} created for ${newInv.client} (${formatMoney(newInv.amount)}).`,
@@ -256,8 +169,8 @@ export function SmeProvider({ children }) {
       lastContact: 'Just now',
       ...leadData
     };
-    await dbSaveLead(newL);
     setLeads(prev => [newL, ...prev]);
+    dbSaveLead(newL); // not awaited: it never settles while Firestore is unreachable
     addNotification({
       title: "New Lead Added",
       message: `${newL.name} added to pipeline (${formatMoney(newL.val)}).`,
@@ -289,8 +202,8 @@ export function SmeProvider({ children }) {
       status: 'Scheduled',
       ...campData
     };
-    await dbSaveCampaign(newCamp);
     setCampaigns(prev => [newCamp, ...prev]);
+    dbSaveCampaign(newCamp); // not awaited: it never settles while Firestore is unreachable
     addNotification({
       title: "Campaign Scheduled",
       message: `New promotional campaign queued for ${newCamp.platform}.`,

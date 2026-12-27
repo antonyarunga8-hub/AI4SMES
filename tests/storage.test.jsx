@@ -1,6 +1,6 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import App from '../src/App';
 import { readStored, renderWithSme, writeStored } from './helpers';
 
@@ -62,22 +62,66 @@ test('KNOWN DEFECT N3: the currency chosen at onboarding is not saved', async ()
   expect(readStored('profile').currency).toBe('KES');
 });
 
-test('KNOWN DEFECT N7: unreadable stored invoices are overwritten by samples', () => {
-  const damaged = '[{"id":"INV-2026-090","client":"Real Customer"';
+const backups = (name) =>
+  Object.keys(window.localStorage).filter((key) => key.startsWith(`ai4smes_${name}_damaged_`));
+
+test.each([
+  ['cut-off JSON', '[{"id":"INV-2026-090","client":"Real Customer"'],
+  ['the wrong kind of value', '{"client":"Real Customer"}'],
+  ['null', 'null']
+])('unreadable invoices (%s) are backed up exactly before samples load', (_, damaged) => {
   window.localStorage.setItem('ai4smes_invoices', damaged);
   renderWithSme();
-  expect(window.localStorage.getItem('ai4smes_invoices')).not.toContain('Real Customer');
   expect(readStored('invoices')).toHaveLength(5);
+  expect(backups('invoices').map((key) => window.localStorage.getItem(key))).toEqual([damaged]);
+
+  // Loading again neither repeats nor removes the backup.
+  cleanup();
+  renderWithSme();
+  expect(backups('invoices')).toHaveLength(1);
 });
 
-test('KNOWN DEFECT N7: a second open tab overwrites records from the first', async () => {
-  const tabA = renderWithSme();
-  const tabB = renderWithSme();
-  await act(() => tabA.sme().addLead({ name: 'From tab A', contact: 'A', val: 1 }));
-  expect(readStored('leads').map((l) => l.name)).toContain('From tab A');
+test('an unreadable profile is backed up and does not crash the app', () => {
+  window.localStorage.setItem('ai4smes_profile', 'null');
+  const { sme } = renderWithSme();
+  expect(sme().businessProfile.name).toBe('Safari Ventures Africa');
+  expect(backups('profile')).toHaveLength(1);
+});
 
-  await act(() => tabB.sme().addLead({ name: 'From tab B', contact: 'B', val: 1 }));
-  const names = readStored('leads').map((l) => l.name);
-  expect(names).toContain('From tab B');
-  expect(names).not.toContain('From tab A');
+test('unreadable data is left in place when it cannot be backed up', () => {
+  const damaged = '[{"client":"Real Customer"';
+  window.localStorage.setItem('ai4smes_invoices', damaged);
+  const setItem = Storage.prototype.setItem;
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (key, value) {
+    if (key.includes('_damaged_')) throw new DOMException('Storage is full', 'QuotaExceededError');
+    setItem.call(this, key, value);
+  });
+  try {
+    renderWithSme();
+    expect(window.localStorage.getItem('ai4smes_invoices')).toBe(damaged);
+    expect(logged).toHaveBeenCalled();
+  } finally {
+    full.mockRestore();
+    logged.mockRestore();
+  }
+});
+
+// The real two-tab case is covered in e2e/data.spec.js.
+test('a change made in another tab is loaded and kept', async () => {
+  const { sme } = renderWithSme();
+  const other = [{ id: 99, name: 'From another tab', contact: 'A', val: 1 }, ...readStored('leads')];
+  writeStored('leads', other);
+  act(() => window.dispatchEvent(new StorageEvent('storage', { key: 'ai4smes_leads' })));
+  expect(sme().leads[0].name).toBe('From another tab');
+
+  await act(() => sme().addLead({ name: 'From this tab', contact: 'B', val: 1 }));
+  expect(readStored('leads').slice(0, 2).map((l) => l.name)).toEqual(['From this tab', 'From another tab']);
+});
+
+test('a page restored by the Back button loads changes it missed', () => {
+  const { sme } = renderWithSme();
+  writeStored('leads', []);
+  act(() => window.dispatchEvent(new Event('pageshow')));
+  expect(sme().leads).toEqual([]);
 });

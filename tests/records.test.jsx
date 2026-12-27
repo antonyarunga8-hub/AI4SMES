@@ -53,12 +53,12 @@ test('campaigns, FAQs and lead stage changes are stored', async () => {
   expect(readStored('leads').find((l) => l.id === 3).stage).toBe('Negotiation');
 });
 
-test('KNOWN DEFECT N4: a lead saved without a value is stored as 50000', async () => {
+test('a lead saved without a value is stored as 0', async () => {
   const user = userEvent.setup();
   renderWithSme(<SalesLeadAgent />);
   await submitLead(user, { name: 'No Value Co', contact: 'Jo Lee' });
   await waitFor(() => expect(readStored('leads')).toHaveLength(6));
-  expect(readStored('leads')[0].val).toBe(50000);
+  expect(readStored('leads')[0].val).toBe(0);
 });
 
 test('KNOWN DEFECT D2: 100 entered with USD selected is shown as $1', async () => {
@@ -73,7 +73,7 @@ test('KNOWN DEFECT D2: 100 entered with USD selected is shown as $1', async () =
 });
 
 // The Firestore SDK leaves addDoc() pending while the server is unreachable.
-test('KNOWN DEFECT N6: records are not stored while Firestore does not answer', async () => {
+test('records are stored at once even if Firestore never answers', async () => {
   const user = userEvent.setup();
   dbSaveInvoice.mockImplementationOnce(neverAnswers);
   dbSaveLead.mockImplementationOnce(neverAnswers);
@@ -85,12 +85,11 @@ test('KNOWN DEFECT N6: records are not stored while Firestore does not answer', 
     sme().addLead({ name: 'Offline Lead', contact: 'Jo', val: 1 });
     sme().createCampaign({ platform: 'Email', content: 'Offline campaign' });
   });
-  await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
-
   expect(dbSaveInvoice).toHaveBeenLastCalledWith(expect.objectContaining({ client: 'Offline Customer' }));
-  expect(readStored('invoices')).toHaveLength(5);
-  expect(readStored('leads')).toHaveLength(5);
-  expect(readStored('campaigns')).toHaveLength(2);
-  // The form stays open with no error message.
-  expect(screen.getByRole('button', { name: 'Generate & Send Invoice' })).toBeTruthy();
+  expect(readStored('invoices')[0]).toMatchObject({ client: 'Offline Customer', amount: 1500 });
+  expect(readStored('leads')[0]).toMatchObject({ name: 'Offline Lead' });
+  expect(readStored('campaigns')[0]).toMatchObject({ content: 'Offline campaign' });
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Generate & Send Invoice' })).toBeNull()
+  );
 });

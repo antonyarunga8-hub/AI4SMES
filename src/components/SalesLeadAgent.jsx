@@ -36,7 +36,7 @@ export default function SalesLeadAgent({ theme }) {
       name: newLead.name,
       contact: newLead.contact,
       location: newLead.location,
-      val: parseInt(newLead.val || '50000', 10),
+      val: parseInt(newLead.val || '0', 10),
       source: newLead.source,
       phone: newLead.phone
     });
@@ -66,8 +66,8 @@ export default function SalesLeadAgent({ theme }) {
       `"${(l.phone || '').replace(/"/g, '""')}"`,
       `"${(l.lastContact || '').replace(/"/g, '""')}"`
     ]);
-    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvContent = [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const encodedUri = "data:text/csv;charset=utf-8," + encodeURIComponent(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
     link.setAttribute("download", `ai4smes_crm_leads_${new Date().toISOString().split('T')[0]}.csv`);

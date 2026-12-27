@@ -73,14 +73,6 @@
       "count": 1
     }
   },
-  "src/context/SmeContext.jsx": {
-    "no-empty": {
-      "count": 7
-    },
-    "no-unused-vars": {
-      "count": 8
-    }
-  },
   "src/firebase.js": {
     "no-unused-vars": {
       "count": 3

@@ -48,21 +48,23 @@ test('lead export has a header and every lead', async () => {
   expect(lines[1]).toContain('"Safari Tours & Travel","Dennis Mutua","Nairobi",94,Qualified,120000');
 });
 
-test('KNOWN DEFECT N5: invoice export is cut off at the first #', async () => {
-  writeStored('invoices', [invoice('Shop #5'), invoice('Second Customer')]);
+test('invoice export is complete when a record contains # or %', async () => {
+  writeStored('invoices', [invoice('Shop #5, 100% Cotton'), invoice('Second Customer')]);
   const { text } = await exportCsv(<BookkeepingAssistant />);
-  expect(text.endsWith('INV-2026-090,"Shop ')).toBe(true);
-  expect(text).not.toContain('Second Customer');
+  expect(text.split('\n')).toHaveLength(3);
+  expect(text).toContain('"Shop #5, 100% Cotton"');
+  expect(text).toContain('"Second Customer"');
 });
 
-test('KNOWN DEFECT N5: lead export is cut off at the first #', async () => {
+test('lead export is complete when a record contains #', async () => {
   writeStored('leads', [
     { id: 1, name: 'Unit #7', contact: 'A', location: 'X', score: 1, stage: 'Discovery', val: 1 },
     { id: 2, name: 'Second Lead', contact: 'B', location: 'Y', score: 1, stage: 'Discovery', val: 1 }
   ]);
   const { text } = await exportCsv(<SalesLeadAgent />);
-  expect(text.endsWith('"Unit ')).toBe(true);
-  expect(text).not.toContain('Second Lead');
+  expect(text.split('\n')).toHaveLength(3);
+  expect(text).toContain('"Unit #7"');
+  expect(text).toContain('"Second Lead"');
 });
 
 test('KNOWN DEFECT D2: the amount heading changes currency but the amounts do not', async () => {

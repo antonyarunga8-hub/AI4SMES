@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useSme } from '../context/SmeContext';
 import { 
   Building, 
+  Download, 
   Settings, 
   Smartphone, 
   ShieldCheck, 
@@ -15,6 +16,7 @@ import {
   KeyRound
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { downloadDataExport } from '../utils/exportData';
 
 export default function SettingsManager({ theme }) {
   const { businessProfile, setBusinessProfile, addNotification } = useSme();
@@ -273,6 +275,24 @@ export default function SettingsManager({ theme }) {
             <Save className="w-4 h-4" />
             <span>Save Settings & Rules</span>
           </button>
+
+          {/* Full browser data export */}
+          <div className="glass-panel rounded-2xl p-6 space-y-3">
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-2">
+              <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> Your Data
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Your records are stored in this browser. Download a copy of everything, including any sample records, as one file. It contains customer names and phone numbers, so keep it somewhere safe.
+            </p>
+            <button
+              type="button"
+              onClick={downloadDataExport}
+              className="w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-emerald-600 dark:hover:text-emerald-400 font-semibold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download my data</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
