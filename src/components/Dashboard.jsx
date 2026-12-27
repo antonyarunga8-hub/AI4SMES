@@ -67,7 +67,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
             </div>
             <div>
               <h1 className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white leading-none">AI4SMEs</h1>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tracking-wider uppercase">Africa Business OS</span>
+              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tracking-wider uppercase">Business OS</span>
             </div>
           </div>
         </div>
@@ -145,7 +145,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
             AI4
           </div>
           <div>
-            <span className="font-extrabold text-slate-900 dark:text-white text-sm block leading-none">AI4SMEs Africa OS</span>
+            <span className="font-extrabold text-slate-900 dark:text-white text-sm block leading-none">AI4SMEs</span>
             <span className="text-[10px] text-slate-500 dark:text-slate-400">{businessProfile.name}</span>
           </div>
         </div>

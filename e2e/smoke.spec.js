@@ -42,6 +42,8 @@ test('landing page, onboarding and every dashboard tab work without errors', asy
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await page.locator('body').innerText()).not.toMatch(untrueClaims);
+  await expect(page).toHaveTitle('AI4SMEs | Run your business with intelligence');
+  await expect(page.getByText(/AI4SMEs Africa|African SMEs/)).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Launch Business OS' }).click();
   await page.getByPlaceholder('e.g. Nairobi Fresh Supplies Ltd').fill('Smoke Test Traders');

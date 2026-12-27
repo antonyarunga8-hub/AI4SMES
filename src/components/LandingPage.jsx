@@ -114,7 +114,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
     "Slow customer response times on WhatsApp leading to lost sales to competitors",
     "Struggling to track real daily profits versus operational expenses",
     "Zero time for consistent social media marketing or follow-ups",
-    "Existing enterprise software is built for western giants and too complex or expensive"
+    "Enterprise software that is too complex or expensive for a small team"
   ];
 
   const pricingTiers = [
@@ -180,8 +180,8 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       a: "No. If you can fill in a simple form, you can use it. The demo is in English; other languages, voice and WhatsApp are planned."
     },
     {
-      q: "Does it support M-Pesa, Mobile Money, and local payment methods?",
-      a: "Not yet. You can add your M-Pesa details to invoices, and a payment simulation shows how it could work. No real payment is taken."
+      q: "Does it support cards, mobile money and other local payment methods?",
+      a: "Not yet. Payment methods for different countries are planned. In the demo you can add M-Pesa details to invoices, and a simulation shows how an M-Pesa payment could work. No real payment is taken."
     },
     {
       q: "Can I manage multiple staff members or team functions?",
@@ -214,16 +214,16 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               AI4
             </div>
             <div>
-              <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">AI4SMEs Africa</span>
-              <span className="block text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tracking-widest uppercase">Building Africa's AI Business OS</span>
+              <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">AI4SMEs</span>
+              <span className="block text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tracking-widest uppercase">AI Business OS</span>
             </div>
           </div>
 
           {/* Navigation Links */}
           <div className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-600 dark:text-slate-300">
             <a href="#vision" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Vision & Mission</a>
-            <a href="#services" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Core AI Suite</a>
-            <a href="#whatsapp" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">WhatsApp-First</a>
+            <a href="#services" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Tools</a>
+            <a href="#whatsapp" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">WhatsApp</a>
             <a href="#pricing" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">Pricing</a>
             <a href="#faq" className="hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">FAQ</a>
           </div>
@@ -262,11 +262,11 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-6 animate-pulse">
-            <Sparkles className="w-4 h-4" /> Building Africa's AI Business Operating System
+            <Sparkles className="w-4 h-4" /> Building a global AI business operating system
           </div>
 
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-slate-900 dark:text-white tracking-tight max-w-5xl mx-auto leading-[1.1]">
-            Empowering African SMEs with <span className="gradient-text-pan-african">Intelligent AI Digital Tools</span>
+            Run your business <span className="gradient-text-pan-african">with intelligence</span>
           </h1>
 
           <p className="mt-6 text-slate-600 dark:text-slate-300 text-base sm:text-xl max-w-3xl mx-auto leading-relaxed font-normal">
@@ -324,7 +324,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               </div>
               <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white mb-3">Our Vision</h3>
               <p className="text-slate-600 dark:text-slate-300 text-base leading-relaxed">
-                To become Africa's leading AI-powered business platform, enabling millions of SMEs to access intelligent tools that drive growth, efficiency, and continuous innovation.
+                One intelligent workspace. Every business operation. Connected by AI. For businesses anywhere in the world.
               </p>
             </div>
 
@@ -334,7 +334,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               </div>
               <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white mb-3">Our Mission</h3>
               <p className="text-slate-600 dark:text-slate-300 text-base leading-relaxed">
-                To simplify and democratize Artificial Intelligence for African businesses through affordable, practical, and accessible solutions designed specifically for the African market.
+                To make AI affordable, practical and accessible for businesses of every size. Africa is part of our origin and remains an important market.
               </p>
             </div>
           </div>
@@ -343,10 +343,10 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
           <div className="mt-16 glass-panel p-8 sm:p-12 rounded-3xl">
             <div className="text-center max-w-3xl mx-auto mb-10">
               <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
-                The African SME Challenge & <span className="gradient-text-emerald">Our Solution</span>
+                The Small Business Challenge & <span className="gradient-text-emerald">Our Solution</span>
               </h3>
               <p className="text-slate-500 dark:text-slate-400 text-sm mt-2">
-                Enterprise software is too costly and complex. African business owners need practical AI built into tools they already use.
+                Many business tools are costly and complex. Small teams need practical tools that fit how they already work.
               </p>
             </div>
 
@@ -354,7 +354,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               {/* Challenge Box */}
               <div className="bg-rose-50/80 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-500/20 p-6 rounded-2xl">
                 <h4 className="text-rose-700 dark:text-rose-400 font-bold text-lg mb-4 flex items-center gap-2">
-                  ❌ What African SMEs Struggle With Today
+                  ❌ What Small Businesses Struggle With
                 </h4>
                 <ul className="space-y-3">
                   {challenges.map((c, i) => (
@@ -384,7 +384,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
                   </div>
                   <div className="p-3 bg-white dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    M-Pesa and other payment methods are planned
+                    Local payment methods for different countries are planned
                   </div>
                 </div>
               </div>
@@ -504,7 +504,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
               <Smartphone className="w-3.5 h-3.5" /> Planned feature
             </div>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 dark:text-white">
-              WhatsApp-First Business Operations
+              Run Your Business from WhatsApp
             </h2>
             <p className="mt-4 text-slate-600 dark:text-slate-400 text-base sm:text-lg">
               We plan to let you manage invoices, sales and customer support from WhatsApp. This simulation shows how it could work. No messages are sent.
@@ -649,7 +649,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
             <div className="w-6 h-6 rounded bg-emerald-500 flex items-center justify-center text-slate-950 font-bold text-xs">
               AI4
             </div>
-            <span className="text-slate-900 dark:text-white font-bold">AI4SMEs Africa</span>
+            <span className="text-slate-900 dark:text-white font-bold">AI4SMEs</span>
             <span>© 2026. All rights reserved.</span>
           </div>
 

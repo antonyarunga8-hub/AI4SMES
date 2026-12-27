@@ -4,7 +4,7 @@ import globals from 'globals';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
 export default defineConfig([
-  globalIgnores(['dist/']),
+  globalIgnores(['dist/', 'e2e/fixtures/']),
   js.configs.recommended,
   {
     files: ['**/*.{js,jsx}'],
