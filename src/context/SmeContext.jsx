@@ -84,6 +84,11 @@ export function SmeProvider({ children }) {
     };
   });
 
+  // Merge partial profile updates (used by the landing-page onboarding modal)
+  const updateBusinessProfile = (patch) => {
+    setBusinessProfile(prev => ({ ...prev, ...patch }));
+  };
+
   // Currency
   const [currency, setCurrency] = useState(businessProfile.currency || 'KES');
 
@@ -434,6 +439,7 @@ export function SmeProvider({ children }) {
   const value = {
     businessProfile,
     setBusinessProfile,
+    updateBusinessProfile,
     currency,
     setCurrency,
     formatMoney,
