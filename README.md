@@ -89,4 +89,4 @@ npm run test:e2e
 ---
 
 ## License
-Licensed under the ISC License. © 2026 AI4SMEs.
+© 2026 AI4SMEs. All rights reserved.
