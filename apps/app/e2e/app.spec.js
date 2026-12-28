@@ -125,6 +125,8 @@ test('invitations: declined, cancelled, and opened by someone else', async ({ pe
   await invite(cleo.email);
   await ada.page.getByRole('button', { name: `Cancel the invitation for ${cleo.email}` }).click();
   await ada.page.getByRole('button', { name: 'Yes, cancel it' }).click();
+  // The question stays until the server has cancelled the invitation.
+  await expect(ada.page.getByRole('group')).toHaveCount(0);
   await expect(ada.page.getByRole('button', { name: `Cancel the invitation for ${cleo.email}` })).toHaveCount(0);
   await cleo.page.goto(await linkFor(cleo.email, 'Join', 2));
   await expect(cleo.page.getByRole('alert')).toContainText('This invitation cannot be used');
