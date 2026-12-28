@@ -39,11 +39,11 @@ All data can be downloaded as one file from Settings.
 - **Charts**: Recharts
 - **Tests**: Vitest, Testing Library, Playwright
 - **Build**: Node.js, npm, PostCSS, Autoprefixer
-- **Server (not used by the demo yet)**: NestJS 12, TypeScript 6
+- **Server (not used by the demo yet)**: NestJS 12, TypeScript 6, PostgreSQL 18, Prisma 7
 
 ### Folders
 - `apps/web`: the demo
-- `apps/api`: an empty server that only reports that it is running
+- `apps/api`: the start of the server. It reports that it is running; its database for accounts and businesses is tested but not connected yet
 
 ---
 
@@ -82,6 +82,8 @@ npm test
 npx playwright install chromium   # first time only
 npm run test:e2e
 ```
+
+The server's tests start their own temporary PostgreSQL and delete it afterwards.
 
 ---
 
