@@ -29,3 +29,6 @@ dist-ssr/
 .DS_Store
 .env*
 !.env.example
+
+# Generated from apps/api/prisma/schema.prisma
+apps/api/src/generated/

@@ -14,5 +14,9 @@
     "test": "npm test --workspaces",
     "test:e2e": "npm run test:e2e --workspace apps/web",
     "lint": "npm run lint --workspaces"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
   }
 }
