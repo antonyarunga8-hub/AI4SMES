@@ -1,9 +1,8 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import BookkeepingAssistant from '../src/components/BookkeepingAssistant';
 import SalesLeadAgent from '../src/components/SalesLeadAgent';
-import { dbSaveCampaign, dbSaveInvoice, dbSaveLead } from '../src/firebase';
 import { readStored, renderWithSme } from './helpers';
 
 async function submitInvoice(user, { client, amount }) {
@@ -71,8 +70,13 @@ test('KNOWN DEFECT D2: 100 entered with USD selected is shown as $1', async () =
   expect(screen.getByText('Dollar Customer').closest('tr').textContent).toContain('$1');
 });
 
-// Cloud copies are paused until there is a secure backend.
-test('new records are not sent to Firestore', async () => {
+// Records stay in the browser until there is a secure backend.
+test('new records are not sent to any server', async () => {
+  const senders = [
+    vi.spyOn(window, 'fetch').mockResolvedValue(new Response()),
+    vi.spyOn(window.XMLHttpRequest.prototype, 'send').mockImplementation(() => {}),
+    vi.spyOn(window, 'WebSocket').mockImplementation(function WebSocket() {})
+  ];
   const { sme } = renderWithSme();
   await act(async () => {
     await sme().createInvoice({ client: 'Local Customer', amount: 1500 });
@@ -82,5 +86,8 @@ test('new records are not sent to Firestore', async () => {
   expect(readStored('invoices')[0]).toMatchObject({ client: 'Local Customer', amount: 1500 });
   expect(readStored('leads')[0]).toMatchObject({ name: 'Local Lead' });
   expect(readStored('campaigns')[0]).toMatchObject({ content: 'Local campaign', status: 'Saved' });
-  for (const send of [dbSaveInvoice, dbSaveLead, dbSaveCampaign]) expect(send).not.toHaveBeenCalled();
+  for (const send of senders) {
+    expect(send).not.toHaveBeenCalled();
+    send.mockRestore();
+  }
 });

@@ -39,6 +39,11 @@ All data can be downloaded as one file from Settings.
 - **Charts**: Recharts
 - **Tests**: Vitest, Testing Library, Playwright
 - **Build**: Node.js, npm, PostCSS, Autoprefixer
+- **Server (not used by the demo yet)**: NestJS 12, TypeScript 6
+
+### Folders
+- `apps/web`: the demo
+- `apps/api`: an empty server that only reports that it is running
 
 ---
 
@@ -65,7 +70,8 @@ npm run dev
 ### Build for Production
 
 ```bash
-npm run build
+npm run build --workspace apps/web   # the demo, in apps/web/dist
+npm run build                        # the demo and the server
 ```
 
 ### Run the checks
@@ -89,4 +95,4 @@ npm run test:e2e
 ---
 
 ## License
-Licensed under the ISC License. © 2026 AI4SMEs.
+© 2026 AI4SMEs. All rights reserved.

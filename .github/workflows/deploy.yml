@@ -28,11 +28,12 @@ jobs:
         with:
           node-version: 26
       - run: npm ci
-      - run: npm run build
-      - run: node scripts/check-build.mjs dist
+      # Only the website is published, never the server.
+      - run: npm run build --workspace apps/web
+      - run: node apps/web/scripts/check-build.mjs apps/web/dist
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: dist
+          path: apps/web/dist
           retention-days: 30
 
   # Waits for approval if the github-pages environment has a required reviewer.
