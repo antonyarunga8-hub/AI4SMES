@@ -80,7 +80,7 @@ const createBusiness = async (person, values) =>
 
 async function invite(from, person, organizationId, role) {
   ok(await from.org('invite-member', { email: person.email, role, organizationId }));
-  const invitationId = lastMessage(person.email, 'Join').match(/number: (\S+)/)[1];
+  const invitationId = lastMessage(person.email, 'Join').match(/invitation\?id=(\S+)/)[1];
   return ok(await person.org('accept-invitation', { invitationId })).member.id;
 }
 
@@ -111,6 +111,7 @@ test('the health page is open, and everything else needs a login', async () => {
   assert.deepEqual(ok(health), { status: 'ok' });
   assert.equal(health.headers.get('x-powered-by'), null);
   refused(await browser().get('/api/business'), 401);
+  refused(await browser().get('/api/business/activity'), 401);
   refused(await browser().get('/api/anything-else'), 404);
   refused(await browser().org('create', { name: 'X', slug: 'x', countryCode: 'DE', currency: 'EUR' }), 401);
 });
@@ -221,13 +222,22 @@ test('each role can do exactly what was agreed', async () => {
   // Nobody
   for (const who of [ada, ben, cleo]) await no(who.org('delete', { organizationId }));
   for (const role of ['superuser', 'owner,admin', ['admin', 'member'], '']) { await no(ask(ada, role)); await no(setRole(ada, member, role)); }
-  for (const data of [{ currency: 'USD' }, { countryCode: 'US' }, { slug: 'other' }, { name: 'X', currency: 'USD' }, { name: '' }]) refused(await ada.org('update', { organizationId, data }), 400);
+  for (const data of [{ slug: 'other' }, { logo: 'x' }, { name: '' }, { currency: 'ABC' }, { currency: null }, { countryCode: 'de' }, { name: 'X', currency: '' }]) refused(await ada.org('update', { organizationId, data }), 400);
+  for (const data of [{ currency: 'USD' }, { countryCode: 'US' }, { name: 'X', currency: 'USD' }]) { await no(ben.org('update', { organizationId, data })); await no(cleo.org('update', { organizationId, data })); }
+  // The activity log
+  for (const [who, status] of [[ada, 200], [ben, 200], [cleo, 403]]) {
+    ok(await who.org('set-active', { organizationId }));
+    assert.equal((await who.get('/api/business/activity')).status, status);
+  }
   // Owner
+  ok(await ada.org('update', { organizationId, data: { countryCode: 'US', currency: 'USD' } }));
   ok(await setRole(ada, admin, 'owner'));
   ok(await setRole(ben, owner, 'member'));
   ok(await remove(ben, owner));
   const { currency, name } = await reader.organization.findUnique({ where: { id: organizationId } });
-  assert.deepEqual([currency, name], ['EUR', 'Renamed']);
+  assert.deepEqual([currency, name], ['USD', 'Renamed']);
+  const [latest] = ok(await ben.get('/api/business/activity'));
+  assert.deepEqual([latest.action, latest.actor, latest.subject], ['member.removed', 'ben', null], 'people who left have no name in the log');
 });
 
 test('the only owner cannot leave, step down or be removed', async () => {

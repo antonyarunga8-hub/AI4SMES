@@ -43,7 +43,8 @@ All data can be downloaded as one file from Settings.
 
 ### Folders
 - `apps/web`: the demo
-- `apps/api`: the start of the server, with accounts, businesses, roles and invitations. It has no screens, sends no real email and is not online yet
+- `apps/api`: the start of the server, with accounts, businesses, roles and invitations. It sends no real email and is not online yet
+- `apps/app`: the screens for that server. It holds no business tools yet and is separate from the demo
 
 ---
 
@@ -75,11 +76,17 @@ npm run dev:api
 
 This starts a private PostgreSQL and the server on port 3001, reachable only from your computer. Emails are shown in the window instead of being sent. The data stays in `apps/api/.local`; delete that folder to start again.
 
+```bash
+npm run dev:app
+```
+
+This starts the same server together with its screens. Open http://localhost:3002, and find the links from emails in the window where you ran the command.
+
 ### Build for Production
 
 ```bash
 npm run build --workspace apps/web   # the demo, in apps/web/dist
-npm run build                        # the demo and the server
+npm run build                        # the demo, the server and its screens
 ```
 
 ### Run the checks

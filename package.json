@@ -4,15 +4,17 @@
   "version": "1.0.0",
   "workspaces": [
     "apps/web",
-    "apps/api"
+    "apps/api",
+    "apps/app"
   ],
   "scripts": {
     "dev": "npm run dev --workspace apps/web",
     "dev:api": "npm run dev --workspace apps/api",
+    "dev:app": "npm run dev:app --workspace apps/api",
     "build": "npm run build --workspaces",
     "preview": "npm run preview --workspace apps/web",
-    "test": "npm test --workspaces",
-    "test:e2e": "npm run test:e2e --workspace apps/web",
+    "test": "npm test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspaces --if-present",
     "lint": "npm run lint --workspaces"
   },
   "overrides": {

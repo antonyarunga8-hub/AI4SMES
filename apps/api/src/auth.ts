@@ -15,14 +15,21 @@ const ROLES = ['owner', 'admin', 'member'];
 const COUNTRIES = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
 const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 
-const refuse = (message: string): never => {
-  throw new APIError('BAD_REQUEST', { message });
+const refuse = (code: string, message: string): never => {
+  throw new APIError('BAD_REQUEST', { code, message });
 };
 const checkRole = (role: unknown) => {
-  if (!ROLES.includes(String(role))) refuse('The role must be owner, admin or member.');
+  if (!ROLES.includes(String(role))) refuse('INVALID_ROLE', 'The role must be owner, admin or member.');
 };
 const checkName = (name: unknown) => {
-  if (typeof name !== 'string' || !name.trim() || name.length > 100) refuse('The business needs a name of up to 100 characters.');
+  if (typeof name !== 'string' || !name.trim() || name.length > 100) refuse('INVALID_NAME', 'The business needs a name of up to 100 characters.');
+};
+
+const checkCountry = (code: unknown) => {
+  if (!/^[A-Z]{2}$/.test(String(code)) || !COUNTRIES.of(String(code))) refuse('INVALID_COUNTRY', 'Choose a country, for example DE.');
+};
+const checkCurrency = (code: unknown) => {
+  if (!CURRENCIES.has(String(code))) refuse('INVALID_CURRENCY', 'Choose a currency, for example EUR.');
 };
 
 /** The change being made to a business, if any: its transaction, and the messages to send once it is saved. */
@@ -89,7 +96,7 @@ export function createAuth(database: Database, { appUrl, secret, send }: Pick<Co
         requireEmailVerificationOnInvitation: true,
         invitationExpiresIn: 2 * DAY,
         sendInvitationEmail: ({ id, email, inviter, organization }) =>
-          sendLater({ to: email, subject: `Join ${organization.name} on AI4SMEs`, text: `${inviter.user.name} invited you to ${organization.name}.\nInvitation number: ${id}\n\nIt works for 48 hours, and only for this email address.` }),
+          sendLater({ to: email, subject: `Join ${organization.name} on AI4SMEs`, text: `${inviter.user.name} invited you to ${organization.name}:\n${appUrl}/invitation?id=${id}\n\nIt works for 48 hours, and only for this email address.` }),
         schema: {
           organization: {
             additionalFields: {
@@ -102,13 +109,18 @@ export function createAuth(database: Database, { appUrl, secret, send }: Pick<Co
           beforeCreateOrganization: async ({ organization }) => {
             const { name, countryCode, currency, logo, metadata } = organization;
             checkName(name);
-            if (!/^[A-Z]{2}$/.test(String(countryCode)) || !COUNTRIES.of(String(countryCode))) refuse('Choose a country, for example DE.');
-            if (!CURRENCIES.has(String(currency))) refuse('Choose a currency, for example EUR.');
-            if (logo != null || metadata != null) refuse('Only a name, country and currency can be set.');
+            checkCountry(countryCode);
+            checkCurrency(currency);
+            if (logo != null || metadata != null) refuse('NOT_ALLOWED', 'Only a name, country and currency can be set.');
           },
-          beforeUpdateOrganization: async ({ organization }) => {
-            if (Object.keys(organization).some((field) => field !== 'name')) refuse('Only the name can be changed.');
-            checkName(organization.name);
+          beforeUpdateOrganization: async ({ organization, member }) => {
+            // Before the first record with an amount exists, a business that has one must be refused here:
+            // changing its currency would change the meaning of saved amounts.
+            const allowed = member.role === 'owner' ? ['name', 'countryCode', 'currency'] : ['name'];
+            if (Object.keys(organization).some((field) => !allowed.includes(field))) refuse('NOT_ALLOWED', 'Only an owner can change the country or currency.');
+            if ('name' in organization) checkName(organization.name);
+            if ('countryCode' in organization) checkCountry(organization.countryCode);
+            if ('currency' in organization) checkCurrency(organization.currency);
           },
           beforeCreateInvitation: async ({ invitation }) => checkRole(invitation.role),
           beforeUpdateMemberRole: async ({ newRole }) => checkRole(newRole)
