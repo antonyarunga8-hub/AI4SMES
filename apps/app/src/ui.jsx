@@ -35,6 +35,13 @@ export function Notice({ kind = 'info', children }) {
   return <div role={kind === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm ${look}`}>{children}</div>;
 }
 
+/** Remove this when the app opens to real customers. */
+export const TestNotice = () => (
+  <p className="mb-6 rounded-xl border border-amber-400 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100">
+    <strong>Test site.</strong> Enter invented data only, never real customers or amounts.
+  </p>
+);
+
 export function Field({ label, hint, options, choose, ...input }) {
   const id = useId();
   const shared = { id, className: 'input', 'aria-describedby': hint ? `${id}-hint` : undefined, ...input };

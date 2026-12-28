@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { navigate, useAddress } from '../router.js';
 import { errorText } from '../texts.js';
-import { Field, Form, Link, Notice, Title, useAction } from '../ui.jsx';
+import { Field, Form, Link, Notice, TestNotice, Title, useAction } from '../ui.jsx';
 
 export function Frame({ children }) {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-10">
       <div className="mb-6 flex items-center gap-2.5"><Logo /></div>
+      <TestNotice />
       <main className="card">{children}</main>
     </div>
   );

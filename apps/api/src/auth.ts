@@ -55,13 +55,20 @@ class Refused extends Error {
   }
 }
 
-export function createAuth(database: Database, { appUrl, secret, send }: Pick<Config, 'appUrl' | 'secret' | 'send'>) {
-  const deliver = (message: Message) => send(message).catch(() => console.error('An email could not be sent.'));
+export function createAuth(database: Database, { appUrl, secret, send, testers }: Pick<Config, 'appUrl' | 'secret' | 'send' | 'testers'>) {
+  const isTester = (email: string) => !testers || testers.has(email.toLowerCase());
+  const checkTester = (email: string) => {
+    if (!isTester(email)) refuse('NOT_A_TESTER', 'Only email addresses on the test list can be used.');
+  };
+  // Nobody waits for this: a slower answer would show that an address has an account.
+  const deliver = (message: Message) => {
+    if (isTester(message.to)) send(message).catch((error: Error) => console.error(`An email could not be sent: ${error.message}`));
+  };
   // During a change, a message waits until the change is really saved.
   const sendLater = async (message: Message) => {
     const messages = change.getStore()?.messages;
     if (messages) messages.push(message);
-    else await deliver(message);
+    else deliver(message);
   };
 
   const auth = betterAuth({
@@ -75,8 +82,11 @@ export function createAuth(database: Database, { appUrl, secret, send }: Pick<Co
     advanced: { ipAddress: { ipAddressHeaders: [VISITOR_ADDRESS] } },
     rateLimit: { enabled: true },
     session: { expiresIn: 7 * DAY, updateAge: DAY },
-    // The address slows down repeated attempts, but it is not kept.
-    databaseHooks: { session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } } },
+    databaseHooks: {
+      user: { create: { before: async (user) => checkTester(user.email) } },
+      // The address slows down repeated attempts, but it is not kept.
+      session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } }
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -122,7 +132,10 @@ export function createAuth(database: Database, { appUrl, secret, send }: Pick<Co
             if ('countryCode' in organization) checkCountry(organization.countryCode);
             if ('currency' in organization) checkCurrency(organization.currency);
           },
-          beforeCreateInvitation: async ({ invitation }) => checkRole(invitation.role),
+          beforeCreateInvitation: async ({ invitation }) => {
+            checkRole(invitation.role);
+            checkTester(invitation.email);
+          },
           beforeUpdateMemberRole: async ({ newRole }) => checkRole(newRole)
         }
       })
@@ -143,7 +156,7 @@ export function createAuth(database: Database, { appUrl, secret, send }: Pick<Co
         if (!response.ok) throw new Refused(response);
         return response;
       }, { maxWait: 10000 });
-      await Promise.all(messages.map(deliver));
+      messages.forEach(deliver);
       return response;
     } catch (error) {
       if (error instanceof Refused) return error.response;

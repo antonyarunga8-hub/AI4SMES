@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "npm run build && node tools/dev.js",
     "dev:app": "npm run build && node tools/dev.js --app",
+    "start": "node dist/main.js",
     "generate": "prisma generate",
     "build": "npm run generate && tsc",
     "test": "npm run build && node --test --test-concurrency=1 test/*.test.js",

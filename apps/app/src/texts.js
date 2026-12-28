@@ -9,6 +9,7 @@ const errors = {
   OFFLINE: 'The server cannot be reached. Check your connection and try again.',
   SERVER: 'Something went wrong on our side. Nothing was changed. Please try again.',
   TOO_MANY: 'Too many attempts. Wait a minute, then try again.',
+  NOT_A_TESTER: 'This is a closed test. Only email addresses on the test list can be used.',
   INVALID_EMAIL_OR_PASSWORD: 'The email or password is not correct.',
   INVALID_EMAIL: 'Enter a valid email address.',
   PASSWORD_TOO_SHORT: 'The password needs at least 10 characters.',

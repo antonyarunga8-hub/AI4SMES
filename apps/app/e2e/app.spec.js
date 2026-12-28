@@ -178,6 +178,17 @@ test('logging in: unconfirmed email, wrong password, forgotten password, log out
   await expect(other.page).toHaveURL('/login');
 });
 
+test('someone who is not on the test list is told so', async ({ person }) => {
+  const { page, name, email } = await person('Stranger Danger');
+  await page.goto('/register');
+  await expect(page.getByText('Enter invented data only')).toBeVisible();
+  await page.getByLabel('Your name').fill(name);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('alert')).toContainText('This is a closed test');
+});
+
 test('a lost connection loses nothing that was typed', async ({ person }) => {
   const eva = await person('Eva Lind');
   await register(eva);

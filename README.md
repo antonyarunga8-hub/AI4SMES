@@ -82,6 +82,22 @@ npm run dev:app
 
 This starts the same server together with its screens. Open http://localhost:3002, and find the links from emails in the window where you ran the command.
 
+### Settings for a live server
+
+There is no live server yet. `npm run build` followed by `npm start --workspace apps/api` starts one that also delivers the screens. It refuses to start if a setting is missing or unsafe.
+
+| Setting | Meaning |
+|---|---|
+| `APP_URL` | The one address people use, starting with `https://` |
+| `HOST`, `PORT` | Where the server listens, for example `0.0.0.0` and `10000` |
+| `PROXIES` | How many proxies the host puts in front of the server |
+| `AUTH_SECRET` | Random text of at least 32 characters |
+| `DATABASE_LOGIN_URL`, `DATABASE_APP_URL` | The database, with the login account and the business account |
+| `RESEND_API_KEY`, `MAIL_FROM` | The email service and the sender |
+| `TESTERS` | The only email addresses that can register, separated by commas |
+
+Enter the secret ones at the host. Never put them in this repository.
+
 ### Build for Production
 
 ```bash
