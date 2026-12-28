@@ -1,6 +1,6 @@
-// Shared by the tests and the development server. Never used by the running product.
+// Shared by the tests, the development server and the setup of a hosted database. Never used by the running product.
 import { execFile } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -15,6 +15,15 @@ const PRISMA = join(dirname(createRequire(import.meta.url).resolve('prisma/packa
 
 export const ACCOUNTS = ['ai4smes_setup', 'ai4smes_login', 'ai4smes_app'];
 export const newPassword = () => randomBytes(24).toString('hex');
+
+/** Sends only a scrambled form (SCRAM-SHA-256), so the password never appears in the database's own logs. */
+export async function setPassword(query, account, password) {
+  const salt = randomBytes(16);
+  const salted = pbkdf2Sync(password, salt, 4096, 32, 'sha256');
+  const key = (name) => createHmac('sha256', salted).update(name).digest();
+  const stored = createHash('sha256').update(key('Client Key')).digest('base64');
+  await query(`ALTER ROLE ${account} LOGIN PASSWORD 'SCRAM-SHA-256$4096:${salt.toString('base64')}$${stored}:${key('Server Key').toString('base64')}'`);
+}
 
 export async function freePort() {
   const server = createServer().listen(0, '127.0.0.1');
@@ -65,7 +74,7 @@ export function addressFor(serverUrl, name, account, password) {
 }
 
 export const prisma = (setupUrl, ...args) =>
-  run(process.execPath, [PRISMA, ...args], { cwd: API, env: { ...process.env, DATABASE_SETUP_URL: setupUrl, CHECKPOINT_DISABLE: '1' } });
+  run(process.execPath, [PRISMA, ...args], { cwd: API, timeout: 300000, env: { ...process.env, DATABASE_SETUP_URL: setupUrl, CHECKPOINT_DISABLE: '1' } });
 
 /** Creates the database if needed, as an ordinary (not superuser) setup account, and brings it up to date. */
 export async function prepareDatabase(serverUrl, name, passwords) {
@@ -88,7 +97,7 @@ export async function prepareDatabase(serverUrl, name, passwords) {
   const setup = new pg.Client({ connectionString: url('ai4smes_setup') });
   await setup.connect();
   try {
-    for (const account of ['ai4smes_login', 'ai4smes_app']) await setup.query(`ALTER ROLE ${account} LOGIN PASSWORD '${passwords[account]}'`);
+    for (const account of ['ai4smes_login', 'ai4smes_app']) await setPassword((text) => setup.query(text), account, passwords[account]);
   } finally {
     await setup.end();
   }

@@ -35,3 +35,6 @@ apps/api/src/generated/
 
 # The development database and its passwords
 apps/api/.local/
+
+# Private settings for hosted databases
+apps/api/.hosted/

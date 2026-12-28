@@ -98,6 +98,8 @@ There is no live server yet. `npm run build` followed by `npm start --workspace 
 
 Enter the secret ones at the host. Never put them in this repository.
 
+`npm run db:setup` prepares a PostgreSQL 18 database at a hosting company, or updates it after a change. It asks for the database address without showing it, checks the result, and writes the database settings and `AUTH_SECRET` to a private file in `apps/api/.hosted`, which Git ignores. Keep that file: an update needs it.
+
 ### Build for Production
 
 ```bash
