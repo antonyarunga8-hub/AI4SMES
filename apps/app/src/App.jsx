@@ -5,7 +5,7 @@ import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx
 import { Activity, Choose, Home, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
-import { Link, Loading, Notice, useAction } from './ui.jsx';
+import { Link, Loading, Notice, TestNotice, useAction } from './ui.jsx';
 
 // Which business this browser used last. Only its id, and only a convenience.
 const LAST = 'ai4smes_app_last_business';
@@ -66,7 +66,7 @@ function Workspace({ user, businesses, business, onChange, onSwitch }) {
         </div>
       </header>
       <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 focus:outline-none md:px-10">
-        <div className="mx-auto max-w-4xl">{page && <page.Page key={business.id} {...{ user, business, onChange }} />}</div>
+        <div className="mx-auto max-w-4xl"><TestNotice />{page && <page.Page key={business.id} {...{ user, business, onChange }} />}</div>
       </main>
     </div>
   );

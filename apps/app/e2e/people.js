@@ -30,6 +30,8 @@ export const test = base.extend({
       contexts.push(context);
       context.on('request', (request) => { if (!request.url().startsWith(baseURL)) problems.push(`Request to ${request.url()}`); });
       context.on('weberror', (error) => problems.push(String(error.error())));
+      // The browser reports here what the server's security rules blocked.
+      context.on('console', (message) => { if (/Content Security Policy/i.test(message.text())) problems.push(message.text()); });
       const page = await context.newPage();
       return { name, page, context, email: `${name.split(' ')[0].toLowerCase()}-${randomBytes(4).toString('hex')}@example.test` };
     });

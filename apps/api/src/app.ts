@@ -1,12 +1,12 @@
 import 'reflect-metadata';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Controller, ForbiddenException, Get, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AllowAnonymous, AuthModule, Session } from '@thallesp/nestjs-better-auth';
-import { VISITOR_ADDRESS, createAuth } from './auth.js';
+import { createAuth } from './auth.js';
 import type { Config } from './config.js';
 import { NotAMember, asMember, connect, type Database, type Transaction } from './database.js';
+import { deliverScreens, protect } from './web.js';
 
 const DATABASE = Symbol('database');
 
@@ -65,29 +65,29 @@ export async function createApp(config: Config) {
   const loginDatabase = connect(config.loginDatabaseUrl);
   const appDatabase = connect(config.appDatabaseUrl);
 
+  // Emails on their way. The server finishes them before it stops.
+  const underway = new Set<Promise<void>>();
+  const send: Config['send'] = (message) => {
+    const sending = config.send(message);
+    underway.add(sending);
+    return sending.finally(() => underway.delete(sending));
+  };
+
   @Module({
-    imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, config) })],
+    imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
     controllers: [HealthController, BusinessController],
     providers: [{ provide: DATABASE, useValue: appDatabase }]
   })
   class AppModule implements OnApplicationShutdown {
     async onApplicationShutdown() {
+      await Promise.allSettled(underway);
       await Promise.all([loginDatabase.$disconnect(), appDatabase.$disconnect()]);
     }
   }
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, logger: ['error', 'warn'] });
-  app.disable('x-powered-by');
-  app.set('trust proxy', config.proxies);
-  app.use((request: IncomingMessage & { ip?: string }, response: ServerResponse, next: () => void) => {
-    // The login library protects only its own pages. This covers every page.
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method ?? '') && request.headers.origin !== config.appUrl) {
-      response.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ message: 'This request came from another website.' }));
-      return;
-    }
-    request.headers[VISITOR_ADDRESS] = request.ip ?? '';
-    next();
-  });
+  protect(app, config);
+  if (config.screens) deliverScreens(app, config.screens);
   app.enableShutdownHooks();
   return app;
 }
