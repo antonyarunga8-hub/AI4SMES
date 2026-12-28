@@ -68,7 +68,7 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_login account': all,
     'ai4smes_login invitation': all,
     'ai4smes_login member': all,
-    'ai4smes_login organization': 'INSERT,SELECT', // and UPDATE of the name only, below
+    'ai4smes_login organization': 'INSERT,SELECT', // and UPDATE of the columns below
     'ai4smes_login session': all,
     'ai4smes_login user': 'INSERT,SELECT,UPDATE',
     'ai4smes_login verification': all
@@ -76,7 +76,7 @@ test('each account has exactly the permissions listed here', async () => {
   const { rows: columns } = await database.setup.query(
     `SELECT attname FROM pg_attribute WHERE attrelid = '"organization"'::regclass AND attnum > 0 AND has_column_privilege('ai4smes_login', attrelid, attnum, 'UPDATE')`
   );
-  assert.deepEqual(columns, [{ attname: 'name' }]);
+  assert.deepEqual(columns.map((c) => c.attname).sort(), ['countryCode', 'currency', 'name']);
 });
 
 test('every table is protected, and a forgotten one is caught', async () => {

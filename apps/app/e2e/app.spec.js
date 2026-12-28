@@ -1,0 +1,228 @@
+import { createBusiness, expect, fillRegistration, linkFor, logIn, open, password, register, test } from './people.js';
+
+test('two people, two businesses and an invitation', async ({ person }) => {
+  const ada = await person('Ada Berg');
+  const ben = await person('Ben Mori');
+  const { page } = ada;
+
+  // Ada registers. Nothing is chosen for her.
+  await register(ada);
+  await expect(page.getByRole('heading', { name: 'Create your first business' })).toBeVisible();
+  await expect(page.getByLabel('Country')).toHaveValue('');
+  await expect(page.getByLabel('Currency')).toHaveValue('');
+  await createBusiness(ada, 'Berg Bakery', 'Germany', 'Euro (EUR)');
+  await expect(page.getByRole('main')).toContainText('Germany');
+  await expect(page.getByRole('main')).toContainText('EUR');
+  await expect(page.getByRole('main')).toContainText('Owner');
+
+  // She invites Ben, who has no account yet. He registers and comes back to the invitation.
+  await open(ada, 'Members');
+  await page.getByLabel('Their email').fill(ben.email);
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText(`Invitation sent to ${ben.email}`)).toBeVisible();
+  await ben.page.goto(await linkFor(ben.email, 'Join'));
+  await expect(ben.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  await ben.page.getByRole('link', { name: 'Create an account' }).click();
+  await fillRegistration(ben);
+  await ben.page.goto(await linkFor(ben.email, 'Confirm'));
+  await logIn(ben);
+  await expect(ben.page.getByRole('heading', { name: 'Join Berg Bakery' })).toBeVisible();
+  await expect(ben.page.getByRole('main')).toContainText('as member');
+  await ben.page.getByRole('button', { name: 'Join' }).click();
+  await expect(ben.page.getByRole('heading', { name: 'Berg Bakery', level: 1 })).toBeVisible();
+
+  // A member sees no settings, log or invitations, also not by address.
+  const menu = ben.page.getByRole('navigation').getByRole('link');
+  await expect(menu).toHaveText(['Home', 'Members']);
+  await ben.page.goto('/activity');
+  await expect(ben.page).toHaveURL('/');
+  await open(ben, 'Members');
+  await expect(ben.page.getByRole('heading', { name: 'Invite someone' })).toHaveCount(0);
+  await expect(ben.page.getByLabel('Role of Ada Berg')).toHaveCount(0);
+
+  // Ben has his own business too, and switches between them.
+  await ben.page.getByLabel('Business').selectOption('new');
+  await createBusiness(ben, 'Mori Studio', 'Japan', 'Japanese Yen (JPY)');
+  await expect(ben.page.getByRole('main')).toContainText('JPY');
+  await ben.page.getByLabel('Business').selectOption({ label: 'Berg Bakery' });
+  await expect(ben.page.getByRole('heading', { name: 'Berg Bakery', level: 1 })).toBeVisible();
+  await expect(ben.page.getByRole('main')).toContainText('EUR');
+  await expect(ben.page.getByRole('main')).not.toContainText('JPY');
+
+  // Ada makes Ben an admin. He can rename the business, but not change its country or currency.
+  await page.reload();
+  await page.getByLabel('Role of Ben Mori').selectOption('admin');
+  await page.getByRole('button', { name: 'Save role' }).click();
+  await expect(page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
+  await ben.page.reload();
+  await expect(menu).toHaveText(['Home', 'Members', 'Activity log', 'Settings']);
+  await open(ben, 'Settings');
+  await expect(ben.page.getByLabel('Country')).toHaveCount(0);
+  await ben.page.getByLabel('Business name').fill('Berg & Co');
+  await ben.page.getByRole('button', { name: 'Save' }).click();
+  await expect(ben.page.getByText('Saved.')).toBeVisible();
+  await open(ben, 'Members');
+  await expect(ben.page.getByLabel('Role of Ada Berg')).toHaveCount(0);
+  await expect(ben.page.getByLabel('Role', { exact: true }).getByRole('option')).toHaveText(['Admin', 'Member']);
+
+  // Ada corrects the currency, and the log says who did what.
+  await page.reload();
+  await open(ada, 'Settings');
+  await page.getByLabel('Currency').selectOption({ label: 'Swiss Franc (CHF)' });
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await open(ada, 'Activity log');
+  await expect(page.getByRole('main').getByRole('listitem').locator('span')).toHaveText([
+    'Ada Berg changed the currency of the business', 'Ben Mori changed the name of the business', 'Ada Berg changed the role of Ben Mori',
+    /^Ben Mori /, /^Ben Mori /, 'Ada Berg invited someone', /^Ada Berg /, /^Ada Berg /
+  ]);
+
+  // The only owner cannot give up the role or leave. Removing Ben ends his access to this business only.
+  await open(ada, 'Members');
+  await page.getByLabel('Role of Ada Berg').selectOption('member');
+  await page.getByRole('button', { name: 'Save role' }).click();
+  await expect(page.getByRole('alert')).toContainText('needs at least one owner');
+  await page.reload();
+  await page.getByRole('button', { name: 'Leave' }).click();
+  await page.getByRole('button', { name: 'Yes, leave' }).click();
+  await expect(page.getByRole('alert')).toContainText('needs at least one owner');
+  await page.getByRole('button', { name: 'Remove Ben Mori' }).click();
+  await page.getByRole('button', { name: 'Yes, remove' }).click();
+  await expect(page.getByText(ben.email)).toHaveCount(0);
+  await ben.page.reload();
+  await expect(ben.page.getByLabel('Role of Ben Mori')).toBeVisible();
+  await expect(ben.page.getByLabel('Business').getByRole('option')).toHaveText(['Mori Studio', 'Create another business…']);
+  await expect(ben.page.locator('body')).not.toContainText('Berg');
+});
+
+test('invitations: declined, cancelled, and opened by someone else', async ({ person }) => {
+  const ada = await person('Ada Berg');
+  const cleo = await person('Cleo Diaz');
+  const stranger = `x-${cleo.email}`;
+  await register(ada);
+  await createBusiness(ada, 'Berg Bakery', 'Germany', 'Euro (EUR)');
+  await register(cleo);
+  await expect(cleo.page.getByRole('heading', { name: 'Create your first business' })).toBeVisible();
+
+  const invite = async (email) => {
+    await ada.page.getByLabel('Their email').fill(email);
+    await ada.page.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(ada.page.getByText(`Invitation sent to ${email}`)).toBeVisible();
+  };
+  await open(ada, 'Members');
+  await invite(stranger);
+  await cleo.page.goto(await linkFor(stranger, 'Join'));
+  await expect(cleo.page.getByRole('alert')).toContainText('This invitation cannot be used');
+  await expect(cleo.page.locator('body')).not.toContainText('Berg');
+
+  await invite(cleo.email);
+  await cleo.page.goto(await linkFor(cleo.email, 'Join'));
+  await cleo.page.getByRole('button', { name: 'Decline' }).click();
+  await expect(cleo.page.getByRole('heading', { name: 'Create your first business' })).toBeVisible();
+
+  await ada.page.reload();
+  await expect(ada.page.getByRole('button', { name: `Cancel the invitation for ${cleo.email}` })).toHaveCount(0);
+  await invite(cleo.email);
+  await ada.page.getByRole('button', { name: `Cancel the invitation for ${cleo.email}` }).click();
+  await ada.page.getByRole('button', { name: 'Yes, cancel it' }).click();
+  // The question stays until the server has cancelled the invitation.
+  await expect(ada.page.getByRole('group')).toHaveCount(0);
+  await expect(ada.page.getByRole('button', { name: `Cancel the invitation for ${cleo.email}` })).toHaveCount(0);
+  await cleo.page.goto(await linkFor(cleo.email, 'Join', 2));
+  await expect(cleo.page.getByRole('alert')).toContainText('This invitation cannot be used');
+});
+
+test('logging in: unconfirmed email, wrong password, forgotten password, log out', async ({ person }) => {
+  const dan = await person('Dan Osei');
+  const { page } = dan;
+  await page.goto('/register');
+  await fillRegistration(dan);
+
+  await page.goto('/login');
+  await logIn(dan);
+  await expect(page.getByRole('alert')).toContainText('Confirm your email first');
+  await page.getByRole('button', { name: 'Send the email again' }).click();
+  await expect(page.getByText('We sent it again.')).toBeVisible();
+  await page.goto(await linkFor(dan.email, 'Confirm', 2));
+  await expect(page.getByText('Your email is confirmed')).toBeVisible();
+  await logIn(dan, 'not the password');
+  await expect(page.getByRole('alert')).toContainText('The email or password is not correct.');
+  await logIn(dan);
+  await createBusiness(dan, 'Osei Repairs', 'Ghana', 'Ghanaian Cedi (GHS)');
+
+  // The forgotten password, on another device.
+  const other = { ...await person('Dan Osei'), email: dan.email };
+  await other.page.goto('/login');
+  await other.page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await other.page.getByLabel('Email').fill(dan.email);
+  await other.page.getByRole('button', { name: 'Send a link' }).click();
+  await expect(other.page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  const link = await linkFor(dan.email, 'password');
+  await other.page.goto(link);
+  await expect(other.page).toHaveURL('/reset'); // the one-time code is gone from the address
+  await other.page.getByLabel('New password').fill(`${password} new`);
+  await other.page.getByRole('button', { name: 'Save password' }).click();
+  await expect(other.page.getByText('Your new password is saved')).toBeVisible();
+  await logIn(other, `${password} new`);
+  await expect(other.page.getByRole('heading', { name: 'Osei Repairs', level: 1 })).toBeVisible();
+
+  // The first device is logged out, and the link works only once.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  await page.goto(link);
+  await expect(page.getByText('This link has expired or was already used.')).toBeVisible();
+
+  await other.page.getByRole('button', { name: 'Log out' }).click();
+  await expect(other.page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  await other.page.goto('/members');
+  await expect(other.page).toHaveURL('/login');
+});
+
+test('a lost connection loses nothing that was typed', async ({ person }) => {
+  const eva = await person('Eva Lind');
+  await register(eva);
+  const { page, context } = eva;
+  await page.getByLabel('Business name').fill('Lind Shop');
+  await page.getByLabel('Country').selectOption({ label: 'Sweden' });
+  await page.getByLabel('Currency').selectOption({ label: 'Swedish Krona (SEK)' });
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Create business' }).click();
+  await expect(page.getByRole('alert')).toContainText('The server cannot be reached');
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Create business' }).click();
+  await expect(page.getByRole('heading', { name: 'Lind Shop', level: 1 })).toBeVisible();
+});
+
+test('every screen fits, can be used with a keyboard and has names for its controls', async ({ person }, info) => {
+  const zoe = await person('Zoe-Alexandra Featherstonehaugh-Papadopoulos');
+  const { page } = zoe;
+  const check = async (name) => {
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${name} is too wide`).toBeLessThanOrEqual(0);
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll('input, select')].filter((c) => !c.labels.length && !c.getAttribute('aria-label')).length
+      + [...document.querySelectorAll('button, a')].filter((c) => !c.textContent.trim()).length);
+    expect(unnamed, `${name} has controls without a name`).toBe(0);
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({ path: `node_modules/.e2e-pictures/${info.project.name}-${colorScheme}-${name}.png`, fullPage: true, animations: 'disabled' });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+  };
+  for (const name of ['login', 'register', 'forgot', 'reset']) { await page.goto(`/${name}`); await check(name); }
+  await register(zoe);
+  await expect(page.getByRole('heading', { name: 'Create your first business' })).toBeVisible();
+  await check('first-business');
+  await createBusiness(zoe, 'The Extraordinarily Long-Named International Trading Company', 'United Kingdom', 'British Pound (GBP)');
+  await check('home');
+  await open(zoe, 'Members');
+  await page.getByLabel('Their email').fill('a.very.long.address.for.someone@subdomain.example.test');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Invitation sent to')).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('members');
+  await open(zoe, 'Activity log');
+  await expect(page.getByText('created the business')).toBeVisible();
+  await check('activity');
+  await open(zoe, 'Settings');
+  await check('settings');
+});
