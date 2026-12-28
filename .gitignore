@@ -32,3 +32,6 @@ dist-ssr/
 
 # Generated from apps/api/prisma/schema.prisma
 apps/api/src/generated/
+
+# The development database and its passwords
+apps/api/.local/

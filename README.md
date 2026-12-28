@@ -39,11 +39,11 @@ All data can be downloaded as one file from Settings.
 - **Charts**: Recharts
 - **Tests**: Vitest, Testing Library, Playwright
 - **Build**: Node.js, npm, PostCSS, Autoprefixer
-- **Server (not used by the demo yet)**: NestJS 12, TypeScript 6, PostgreSQL 18, Prisma 7
+- **Server (not used by the demo yet)**: NestJS 12, TypeScript 6, PostgreSQL 18, Prisma 7, Better Auth 1.7
 
 ### Folders
 - `apps/web`: the demo
-- `apps/api`: the start of the server. It reports that it is running; its database for accounts and businesses is tested but not connected yet
+- `apps/api`: the start of the server, with accounts, businesses, roles and invitations. It has no screens, sends no real email and is not online yet
 
 ---
 
@@ -66,6 +66,14 @@ npm install
 # 3. Start development server
 npm run dev
 ```
+
+### Run the server
+
+```bash
+npm run dev:api
+```
+
+This starts a private PostgreSQL and the server on port 3001, reachable only from your computer. Emails are shown in the window instead of being sent. The data stays in `apps/api/.local`; delete that folder to start again.
 
 ### Build for Production
 

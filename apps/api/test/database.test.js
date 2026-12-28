@@ -68,11 +68,15 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_login account': all,
     'ai4smes_login invitation': all,
     'ai4smes_login member': all,
-    'ai4smes_login organization': 'INSERT,SELECT,UPDATE',
+    'ai4smes_login organization': 'INSERT,SELECT', // and UPDATE of the name only, below
     'ai4smes_login session': all,
-    'ai4smes_login user': all,
+    'ai4smes_login user': 'INSERT,SELECT,UPDATE',
     'ai4smes_login verification': all
   });
+  const { rows: columns } = await database.setup.query(
+    `SELECT attname FROM pg_attribute WHERE attrelid = '"organization"'::regclass AND attnum > 0 AND has_column_privilege('ai4smes_login', attrelid, attnum, 'UPDATE')`
+  );
+  assert.deepEqual(columns, [{ attname: 'name' }]);
 });
 
 test('every table is protected, and a forgotten one is caught', async () => {
@@ -96,7 +100,7 @@ test('business code sees only the current business, even without a filter', asyn
       assert.deepEqual((await t.organization.findMany()).map((o) => o.id), [who.organizationId]);
       assert.deepEqual((await t.member.findMany()).map((m) => m.userId), [who.userId]);
       assert.deepEqual((await t.user.findMany(person)).map((u) => u.id), [who.userId]);
-      assert.deepEqual((await t.auditEvent.findMany()).map((e) => e.organizationId), [who.organizationId]);
+      assert.deepEqual([...new Set((await t.auditEvent.findMany()).map((e) => e.organizationId))], [who.organizationId]);
       const other = who === ada ? ben : ada;
       assert.equal(await t.member.count({ where: { organizationId: other.organizationId } }), 0);
       assert.equal((await t.$queryRaw`SELECT * FROM "audit_event" WHERE "organizationId" = ${other.organizationId}`).length, 0);
@@ -178,7 +182,55 @@ test('the activity log can be added to but not changed, erased or back-dated', a
   for (const attempt of [login.auditEvent.findMany(), login.auditEvent.updateMany({ data: { action: 'x' } }), login.auditEvent.deleteMany()]) await assert.rejects(attempt, denied);
 });
 
-test('nobody can delete a business', async () => {
+test('a business keeps at least one owner, whichever way the owner would go', async () => {
+  const refused = /at least one owner/;
+  const owner = { where: { id: 'member-ada' } };
+  await assert.rejects(login.member.delete(owner), refused);
+  await assert.rejects(login.member.update({ ...owner, data: { role: 'admin' } }), refused);
+  await assert.rejects(login.member.update({ ...owner, data: { organizationId: 'org-b' } }), refused);
+  assert.equal((await login.member.findUnique(owner)).role, 'owner');
+});
+
+test('with a second owner, one may go, but two leaving at the same moment cannot both succeed', async () => {
+  const pool = connect(database.loginUrl, 4);
+  await login.user.create({ data: { id: 'eve', name: 'Eve', email: 'eve@example.test' } });
+  try {
+    for (let round = 0; round < 10; round++) {
+      await login.organization.create({ data: newBusiness({ id: `pair-${round}`, slug: `pair-${round}` }) });
+      for (const userId of ['ben', 'eve']) await login.member.create({ data: { id: `${userId}-${round}`, organizationId: `pair-${round}`, userId, role: 'owner' } });
+      const results = await Promise.allSettled(['ben', 'eve'].map((userId) => pool.member.delete({ where: { id: `${userId}-${round}` } })));
+      assert.deepEqual(results.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+      assert.equal(await login.member.count({ where: { organizationId: `pair-${round}`, role: 'owner' } }), 1);
+    }
+  } finally {
+    await pool.$disconnect();
+  }
+});
+
+test('a change and its log entry are saved together or not at all', async () => {
+  const count = () => asMember(app, ada, (t) => t.auditEvent.count());
+  const before = await count();
+  await login.organization.update({ where: { id: 'org-a' }, data: { name: 'New name' }, select: { id: true } });
+  assert.equal(await count(), before + 1);
+  await assert.rejects(login.$transaction(async (t) => {
+    await t.organization.update({ where: { id: 'org-a' }, data: { name: 'Lost name' }, select: { id: true } });
+    throw new Error('stopped');
+  }), /stopped/);
+  assert.equal(await count(), before + 1);
+  await login.organization.update({ where: { id: 'org-a' }, data: { name: 'New name' }, select: { id: true } });
+  assert.equal(await count(), before + 1, 'a change that changes nothing is not logged');
+  // Without a log there is no change either.
+  await database.setup.query('REVOKE INSERT ("actorType") ON "audit_event" FROM ai4smes_login');
+  try {
+    await assert.rejects(login.organization.update({ where: { id: 'org-a' }, data: { name: 'Unlogged' } }), denied);
+    assert.equal((await login.organization.findUnique({ where: { id: 'org-a' } })).name, 'New name');
+  } finally {
+    await database.setup.query('GRANT INSERT ("actorType") ON "audit_event" TO ai4smes_login');
+  }
+});
+
+test('nobody can delete a business or a person', async () => {
+  for (const account of [login, app]) await assert.rejects(account.user.deleteMany({ where: { id: 'ben' } }), denied);
   for (const account of [login, app]) await assert.rejects(account.organization.deleteMany({ where: { id: 'org-b' } }), denied);
   await database.setup.query('ALTER TABLE "organization" NO FORCE ROW LEVEL SECURITY');
   try {
@@ -186,7 +238,7 @@ test('nobody can delete a business', async () => {
   } finally {
     await database.setup.query('ALTER TABLE "organization" FORCE ROW LEVEL SECURITY');
   }
-  assert.equal(await login.organization.count(), 2);
+  assert.equal(await login.organization.count({ where: { id: 'org-b' } }), 1);
 });
 
 test('a business needs a valid country and currency, and there is no default', async () => {
@@ -212,7 +264,7 @@ test('control: with the protection off, the same request sees both businesses', 
   assert.equal(await businesses(), 1);
   await database.setup.query('ALTER TABLE "audit_event" DISABLE ROW LEVEL SECURITY');
   try {
-    assert.equal(await businesses(), 2);
+    assert.ok((await businesses()) > 1);
   } finally {
     await database.setup.query('ALTER TABLE "audit_event" ENABLE ROW LEVEL SECURITY');
   }
