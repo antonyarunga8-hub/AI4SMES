@@ -81,20 +81,6 @@ export function Invitation({ user, onChange }) {
   );
 }
 
-export function Home({ user, business }) {
-  const facts = [['Country', countryName(business.countryCode)], ['Currency', business.currency], ['Your role', roles[business.role].name], ['Members', business.members.length]];
-  return (
-    <>
-      <Title intro={`Welcome, ${user.name}.`}>{business.name}</Title>
-      <dl className="card grid grid-cols-2 gap-5 lg:grid-cols-4">
-        {facts.map(([label, value]) => <div key={label}><dt className="muted text-sm">{label}</dt><dd className="mt-0.5 break-words font-semibold">{value}</dd></div>)}
-      </dl>
-      <p className="muted mt-6 max-w-prose text-sm">Invoices, customers and the other tools are not here yet. For now you can set up your business and invite the people you work with.</p>
-      {business.role !== 'member' && business.members.length === 1 && <Link to="/members" className="button button-main mt-5">Invite someone</Link>}
-    </>
-  );
-}
-
 const roleOptions = (mine) => Object.entries(roles).filter(([role]) => mine === 'owner' || role !== 'owner').map(([value, { name }]) => ({ value, label: name }));
 
 function Member({ member, user, business, onChange }) {
@@ -184,7 +170,7 @@ export function Settings({ business, onChange }) {
         <Form key={business.id} button="Save" onSend={async (values) => { setSaved(false); await api.updateBusiness(business.id, values); await onChange(); setSaved(true); }}>
           <Field {...nameField} defaultValue={business.name} />
           {owner && <Field {...countryField} defaultValue={business.countryCode} />}
-          {owner && <Field {...currencyField} defaultValue={business.currency} hint="This will be fixed once the business has its first record with an amount." />}
+          {owner && <Field {...currencyField} defaultValue={business.currency} disabled={business.currencyFixed} hint={business.currencyFixed ? 'Fixed, because the business already has a record with an amount.' : 'This will be fixed once the business has its first record with an amount.'} />}
         </Form>
         {!owner && <p className="muted text-sm">Country: {countryName(business.countryCode)}. Currency: {business.currency}. Only an owner can change these.</p>}
         {saved && <Notice>Saved.</Notice>}

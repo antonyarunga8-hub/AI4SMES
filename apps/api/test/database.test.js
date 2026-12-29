@@ -61,13 +61,21 @@ test('each account has exactly the permissions listed here', async () => {
     WHERE c.relkind IN ('r', 'p', 'v', 'm') AND r.rolname IN ('ai4smes_login', 'ai4smes_app') AND has_table_privilege(r.oid, c.oid, p.name)
     GROUP BY 1, 2`);
   const all = 'DELETE,INSERT,SELECT,UPDATE';
+  const work = 'INSERT,SELECT,UPDATE';
   assert.deepEqual(Object.fromEntries(rows.map((r) => [`${r.rolname} ${r.relname}`, r.allowed]).sort()), {
     'ai4smes_app audit_event': 'SELECT',
+    'ai4smes_app company': work,
+    'ai4smes_app contact': work,
+    'ai4smes_app deal': work,
     'ai4smes_app member': 'SELECT',
+    'ai4smes_app money_lock': 'INSERT,SELECT',
+    'ai4smes_app note': work,
     'ai4smes_app organization': 'SELECT',
+    'ai4smes_app task': work,
     'ai4smes_login account': all,
     'ai4smes_login invitation': all,
     'ai4smes_login member': all,
+    'ai4smes_login money_lock': 'SELECT',
     'ai4smes_login organization': 'INSERT,SELECT', // and UPDATE of the columns below
     'ai4smes_login session': all,
     'ai4smes_login user': 'INSERT,SELECT,UPDATE',
@@ -268,4 +276,12 @@ test('control: with the protection off, the same request sees both businesses', 
   } finally {
     await database.setup.query('ALTER TABLE "audit_event" ENABLE ROW LEVEL SECURITY');
   }
+});
+
+test('a request waits its turn when the database is busy', async () => {
+  // This account has one connection, and it is taken for longer than Prisma would wait by itself.
+  const slow = asMember(app, ada, (t) => t.$queryRaw`SELECT pg_sleep(3)::text`);
+  const waiting = asMember(app, ada, (t) => t.organization.count());
+  await slow;
+  assert.equal(await waiting, 1);
 });

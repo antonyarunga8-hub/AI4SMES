@@ -1,9 +1,11 @@
 /** An answer from the server that is not a success. `code` picks the text to show. */
 export class ApiError extends Error {
-  constructor(status, code) {
+  constructor(status, code, { field, existing } = {}) {
     super(code);
     this.status = status;
     this.code = code;
+    this.field = field;
+    this.existing = existing;
   }
 }
 
@@ -20,12 +22,27 @@ async function request(method, path, body) {
   }
   const answer = await response.json().catch(() => null);
   if (response.ok) return answer;
-  throw new ApiError(response.status, response.status === 429 ? 'TOO_MANY' : response.status >= 500 ? 'SERVER' : answer?.code);
+  throw new ApiError(response.status, response.status === 429 ? 'TOO_MANY' : response.status >= 500 ? 'SERVER' : answer?.code, answer ?? {});
 }
 
 const get = (path) => request('GET', path);
 const post = (path, body = {}) => request('POST', path, body);
 const business = (path, body) => post(`/auth/organization/${path}`, body);
+
+/** The records of one business: companies, contacts, deals, tasks and notes. */
+export function recordsOf({ id }) {
+  const base = `/v1/businesses/${encodeURIComponent(id)}`;
+  return {
+    list: (kind, query) => get(`${base}/${kind}?${new URLSearchParams(Object.entries(query).filter(([, value]) => value))}`),
+    one: (kind, recordId) => get(`${base}/${kind}/${encodeURIComponent(recordId)}`),
+    add: (kind, values) => post(`${base}/${kind}`, values),
+    // The server refuses the change if someone else was faster.
+    change: (kind, record, values) => request('PATCH', `${base}/${kind}/${record.id}`, { updatedAt: record.updatedAt, ...values }),
+    pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
+    importLeads: (leads) => post(`${base}/import/demo-leads`, { leads }),
+    exportAddress: (kind) => `/api${base}/export/${kind}.csv`
+  };
+}
 
 // Email links come back to these screens. An invitation is remembered on the way.
 const loginScreen = (invitation) => `/login?confirmed=1${invitation ? `&invitation=${encodeURIComponent(invitation)}` : ''}`;

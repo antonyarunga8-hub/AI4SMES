@@ -6,6 +6,7 @@ import { organization } from 'better-auth/plugins';
 import type { Config } from './config.js';
 import type { Database, Transaction } from './database.js';
 import type { Message } from './mail.js';
+import { CURRENCIES } from './money.js';
 
 /** Set by our own server on every request, so a visitor cannot choose it. */
 export const VISITOR_ADDRESS = 'x-ai4smes-visitor';
@@ -13,7 +14,6 @@ export const VISITOR_ADDRESS = 'x-ai4smes-visitor';
 const DAY = 60 * 60 * 24;
 const ROLES = ['owner', 'admin', 'member'];
 const COUNTRIES = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
-const CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
 
 const refuse = (code: string, message: string): never => {
   throw new APIError('BAD_REQUEST', { code, message });
@@ -124,13 +124,17 @@ export function createAuth(database: Database, { appUrl, secret, send, testers }
             if (logo != null || metadata != null) refuse('NOT_ALLOWED', 'Only a name, country and currency can be set.');
           },
           beforeUpdateOrganization: async ({ organization, member }) => {
-            // Before the first record with an amount exists, a business that has one must be refused here:
-            // changing its currency would change the meaning of saved amounts.
             const allowed = member.role === 'owner' ? ['name', 'countryCode', 'currency'] : ['name'];
             if (Object.keys(organization).some((field) => !allowed.includes(field))) refuse('NOT_ALLOWED', 'Only an owner can change the country or currency.');
             if ('name' in organization) checkName(organization.name);
             if ('countryCode' in organization) checkCountry(organization.countryCode);
-            if ('currency' in organization) checkCurrency(organization.currency);
+            if ('currency' in organization) {
+              checkCurrency(organization.currency);
+              // The database refuses this too. Here it gets a clear answer.
+              const id = member.organizationId;
+              const now = await forLibrary(database).organization.findUniqueOrThrow({ where: { id }, include: { moneyLock: true } });
+              if (now.moneyLock && now.currency !== organization.currency) refuse('CURRENCY_FIXED', 'The currency is fixed once an amount is saved.');
+            }
           },
           beforeCreateInvitation: async ({ invitation }) => {
             checkRole(invitation.role);
@@ -155,7 +159,7 @@ export function createAuth(database: Database, { appUrl, secret, send, testers }
         const response = await change.run({ transaction, messages }, () => auth.handler(request));
         if (!response.ok) throw new Refused(response);
         return response;
-      }, { maxWait: 10000 });
+      });
       messages.forEach(deliver);
       return response;
     } catch (error) {
