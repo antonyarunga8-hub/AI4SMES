@@ -3,6 +3,8 @@ import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError } from 'better-auth/api';
 import { organization } from 'better-auth/plugins';
+import { adminAc, memberAc, ownerAc } from 'better-auth/plugins/organization/access';
+import { ROLES } from './access.js';
 import type { Config } from './config.js';
 import type { Database, Transaction } from './database.js';
 import type { Message } from './mail.js';
@@ -12,14 +14,13 @@ import { CURRENCIES } from './money.js';
 export const VISITOR_ADDRESS = 'x-ai4smes-visitor';
 
 const DAY = 60 * 60 * 24;
-const ROLES = ['owner', 'admin', 'member'];
 const COUNTRIES = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
 
 const refuse = (code: string, message: string): never => {
   throw new APIError('BAD_REQUEST', { code, message });
 };
 const checkRole = (role: unknown) => {
-  if (!ROLES.includes(String(role))) refuse('INVALID_ROLE', 'The role must be owner, admin or member.');
+  if (!ROLES.includes(String(role))) refuse('INVALID_ROLE', `The role must be one of these: ${ROLES.join(', ')}.`);
 };
 const checkName = (name: unknown) => {
   if (typeof name !== 'string' || !name.trim() || name.length > 100) refuse('INVALID_NAME', 'The business needs a name of up to 100 characters.');
@@ -103,6 +104,8 @@ export function createAuth(database: Database, { appUrl, secret, send, testers }
     plugins: [
       organization({
         disableOrganizationDeletion: true,
+        // Only owners and admins may change the business, its members and invitations.
+        roles: { owner: ownerAc, admin: adminAc, sales_manager: memberAc, member: memberAc, viewer: memberAc },
         requireEmailVerificationOnInvitation: true,
         invitationExpiresIn: 2 * DAY,
         sendInvitationEmail: ({ id, email, inviter, organization }) =>

@@ -1,9 +1,9 @@
-import { Body, ConflictException, Controller, ForbiddenException, Get, Header, Inject, NotFoundException, Param, Patch, Post, Query, type Type } from '@nestjs/common';
+import { Body, ConflictException, Controller, Get, Header, Inject, NotFoundException, Param, Patch, Post, Query, type Type } from '@nestjs/common';
 import { Session } from '@thallesp/nestjs-better-auth';
 import { Prisma } from './generated/client.js';
 import { amount, asObject, country, currency, day, email, id, isId, line, oneOf, phone, read, refuse, text, website, type Rules } from './input.js';
 import { fromMinor, toMinor } from './money.js';
-import { Workspace, isManager, type CurrentSession, type Work } from './workspace.js';
+import { Workspace, need, type CurrentSession, type Work } from './workspace.js';
 
 export const STAGES = ['discovery', 'qualified', 'negotiation', 'won', 'lost'];
 const PAGE = 50;
@@ -160,6 +160,7 @@ function controllerFor(path: string): Type {
     @Post()
     create(@Session() session: CurrentSession, @Param('business') business: string, @Body() body: unknown) {
       return this.workspace.run(session, business, async (work) => {
+        need(work, 'records.write');
         const { allowDuplicate, ...fields } = asObject(body);
         const values = await prepare(work, kind, read(kind.model === 'deal' ? { stage: 'discovery', ...fields } : fields, kind.rules, true));
         if (allowDuplicate !== true && (kind.model === 'company' || kind.model === 'contact')) {
@@ -174,13 +175,14 @@ function controllerFor(path: string): Type {
     @Patch(':id')
     change(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') recordId: string, @Body() body: unknown) {
       return this.workspace.run(session, business, async (work) => {
+        need(work, 'records.write');
         const { updatedAt, archived, done, ...fields } = asObject(body);
         const before = await find(work, kind, recordId);
         const seen = new Date(typeof updatedAt === 'string' ? updatedAt : NaN);
         if (Number.isNaN(+seen)) refuse('MISSING_FIELD', 'updatedAt', 'Say which version you are changing.');
         const data = await prepare(work, kind, read(fields, kind.rules, false), before);
         if (typeof archived === 'boolean') {
-          if (!isManager(work.role) && before.createdById !== work.userId) throw new ForbiddenException({ code: 'NOT_ALLOWED', message: 'Only its creator, an owner or an admin can archive or restore this.' });
+          if (before.createdById !== work.userId) need(work, 'records.manage', 'Your role lets you archive or restore only what you added.');
           data.archivedAt = archived ? before.archivedAt ?? new Date() : null;
         } else if (before.archivedAt) throw new ConflictException({ code: 'ARCHIVED', message: 'Restore this record first.' });
         if (kind.model === 'task' && typeof done === 'boolean') data.doneAt = done ? before.doneAt ?? new Date() : null;
@@ -220,14 +222,14 @@ class SalesController {
     });
   }
 
-  /** All current records of one kind as a CSV file, for owners and admins. */
+  /** All current records of one kind as a CSV file. */
   @Get('export/:file')
   @Header('content-type', 'text/csv; charset=utf-8')
   export(@Session() session: CurrentSession, @Param('business') business: string, @Param('file') file: string) {
     return this.workspace.run(session, business, async (work) => {
       const columns = { 'companies.csv': ['name', 'website', 'email', 'phone', 'city', 'countryCode', 'createdAt'], 'contacts.csv': ['name', 'jobTitle', 'email', 'phone', 'source', 'company', 'createdAt'], 'deals.csv': ['name', 'stage', 'amount', 'currency', 'expectedClose', 'closedAt', 'lostReason', 'source', 'company', 'contact', 'createdAt'] }[file];
       if (!columns) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This file does not exist.' });
-      if (!isManager(work.role)) throw new ForbiddenException({ code: 'NOT_ALLOWED', message: 'Only owners and admins can export.' });
+      need(work, 'records.manage');
       const kind = KINDS[file.slice(0, -4)];
       const rows: Row[] = present(await table(work, kind.model).findMany({ where: { organizationId: work.organizationId, archivedAt: null }, include: kind.include, orderBy: { id: 'asc' } }));
       // The first character tells Excel that the file is UTF-8.

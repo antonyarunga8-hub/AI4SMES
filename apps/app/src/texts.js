@@ -1,8 +1,10 @@
 // Shared texts, kept in one place for later translation.
 export const roles = {
   owner: { name: 'Owner', can: 'Can do everything, including adding owners and changing the country and currency' },
-  admin: { name: 'Admin', can: 'Can rename the business, invite and remove people, and see the activity log' },
-  member: { name: 'Member', can: 'Can work in the business and see its members' }
+  admin: { name: 'Admin', can: 'Can do everything except adding owners and changing the country and currency' },
+  sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, archive what others added, and import and export' },
+  member: { name: 'Member', can: 'Can add and change customers, deals and tasks, and archive what they added' },
+  viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks and members, but change nothing' }
 };
 
 export const stages = { discovery: 'Discovery', qualified: 'Qualified', negotiation: 'Negotiation', won: 'Won', lost: 'Lost' };

@@ -1,4 +1,5 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { abilitiesOf, type Ability } from './access.js';
 import { NotAMember, asMember, type Database, type Transaction } from './database.js';
 
 export const DATABASE = Symbol('database');
@@ -21,4 +22,9 @@ export class Workspace {
   }
 }
 
-export const isManager = (role: string) => role === 'owner' || role === 'admin';
+export const can = ({ role }: { role: string }, ability: Ability) => abilitiesOf(role).includes(ability);
+
+/** Stops with a clear answer if the person's role does not allow this. */
+export function need(work: { role: string }, ability: Ability, message = 'Your role does not allow this.') {
+  if (!can(work, ability)) throw new ForbiddenException({ code: 'NOT_ALLOWED', message });
+}
