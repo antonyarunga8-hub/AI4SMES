@@ -43,12 +43,15 @@ before(async () => {
 });
 
 after(async () => {
-  for (const { datname } of (await admin.query('SELECT datname FROM pg_database WHERE datname LIKE $1', [`host_%_${id}`])).rows) await admin.query(`DROP DATABASE ${datname} WITH (FORCE)`);
-  for (const account of ['ai4smes_app', 'ai4smes_login']) await admin.query(`DROP ROLE IF EXISTS ${account}`);
-  for (const { rolname } of (await admin.query('SELECT rolname FROM pg_roles WHERE rolname LIKE $1', [`host_%_${id}`])).rows) await admin.query(`DROP ROLE ${rolname}`);
-  await admin.end();
-  await server.stop();
-  await rm(folder, { recursive: true, force: true });
+  try {
+    for (const { datname } of (await admin.query('SELECT datname FROM pg_database WHERE datname LIKE $1', [`host_%_${id}`])).rows) await admin.query(`DROP DATABASE ${datname} WITH (FORCE)`);
+    for (const account of ['ai4smes_app', 'ai4smes_login']) await admin.query(`DROP ROLE IF EXISTS ${account}`);
+    for (const { rolname } of (await admin.query('SELECT rolname FROM pg_roles WHERE rolname LIKE $1', [`host_%_${id}`])).rows) await admin.query(`DROP ROLE ${rolname}`);
+  } finally {
+    await admin.end();
+    await server.stop();
+    await rm(folder, { recursive: true, force: true });
+  }
 });
 
 test('a host that allows no accounts is refused before anything changes', async () => {

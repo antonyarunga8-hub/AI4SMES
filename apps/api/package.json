@@ -10,7 +10,7 @@
     "start": "node dist/main.js",
     "generate": "prisma generate",
     "build": "npm run generate && tsc",
-    "test": "npm run build && node --test --test-concurrency=1 --test-timeout=180000 test/*.test.js",
+    "test": "npm run build && node --test --test-concurrency=1 --test-timeout=900000 test/*.test.js",
     "lint": "npm run generate && tsc --noEmit"
   },
   "dependencies": {

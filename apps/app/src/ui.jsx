@@ -42,7 +42,7 @@ export const TestNotice = () => (
   </p>
 );
 
-export function Field({ label, hint, options, choose, ...input }) {
+export function Field({ label, hint, options, choose, multiline, ...input }) {
   const id = useId();
   const shared = { id, className: 'input', 'aria-describedby': hint ? `${id}-hint` : undefined, ...input };
   return (
@@ -53,7 +53,7 @@ export function Field({ label, hint, options, choose, ...input }) {
           {choose && <option value="">{choose}</option>}
           {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-      ) : <input {...shared} />}
+      ) : multiline ? <textarea rows={3} {...shared} /> : <input {...shared} />}
       {hint && <p id={`${id}-hint`} className="muted mt-1.5 text-sm">{hint}</p>}
     </div>
   );
@@ -84,7 +84,7 @@ export function Form({ button, onSend, children, onError }) {
   const send = (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const values = Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, name.includes('assword') ? value : value.trim()]));
+    const values = Object.fromEntries([...new FormData(form, event.nativeEvent.submitter)].map(([name, value]) => [name, name.includes('assword') ? value : value.trim()]));
     run(() => onSend(values, form));
   };
   return (

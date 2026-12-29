@@ -27,11 +27,15 @@ export async function createTestDatabase() {
   const name = `test_${randomBytes(6).toString('hex')}`;
   let setup;
   const stop = async () => {
-    await setup?.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    for (const account of ACCOUNTS.toReversed()) await admin.query(`DROP ROLE IF EXISTS ${account}`);
-    await admin.end();
-    await server.stop();
+    try {
+      await setup?.end();
+      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+      for (const account of ACCOUNTS.toReversed()) await admin.query(`DROP ROLE IF EXISTS ${account}`);
+    } finally {
+      // An open connection would keep a failed test waiting for ever.
+      await admin.end();
+      await server.stop();
+    }
   };
 
   await admin.connect();

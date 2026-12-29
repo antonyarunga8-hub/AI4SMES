@@ -5,12 +5,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AllowAnonymous, AuthModule, Session } from '@thallesp/nestjs-better-auth';
 import { createAuth } from './auth.js';
 import type { Config } from './config.js';
-import { NotAMember, asMember, connect, type Database, type Transaction } from './database.js';
+import { crmControllers } from './crm.js';
+import { connect } from './database.js';
+import { ImportController } from './import.js';
 import { deliverScreens, protect } from './web.js';
-
-const DATABASE = Symbol('database');
-
-type CurrentSession = { user: { id: string }; session: { activeOrganizationId?: string | null } };
+import { DATABASE, Workspace, isManager, type CurrentSession } from './workspace.js';
 
 @Controller('api/health')
 class HealthController {
@@ -23,32 +22,23 @@ class HealthController {
 
 @Controller('api/business')
 class BusinessController {
-  constructor(@Inject(DATABASE) private readonly database: Database) {}
-
-  private async run<T>({ user, session }: CurrentSession, work: (transaction: Transaction, role: string) => Promise<T>) {
-    try {
-      return await asMember(this.database, { organizationId: session.activeOrganizationId ?? '', userId: user.id }, work);
-    } catch (error) {
-      if (error instanceof NotAMember) throw new ForbiddenException('Choose a business you belong to.');
-      throw error;
-    }
-  }
+  constructor(@Inject(Workspace) private readonly workspace: Workspace) {}
 
   /** The business the person is working in, their role, and its members. */
   @Get()
   current(@Session() session: CurrentSession) {
-    return this.run(session, async (t, role) => {
+    return this.workspace.run(session, session.session.activeOrganizationId ?? '', async ({ t, role }) => {
       const business = await t.organization.findFirstOrThrow({ select: { id: true, name: true, countryCode: true, currency: true } });
-      const members = await t.member.findMany({ select: { id: true, role: true, user: { select: { name: true, email: true } } }, orderBy: { createdAt: 'asc' } });
-      return { ...business, role, members: members.map((m) => ({ id: m.id, role: m.role, ...m.user })) };
+      const members = await t.member.findMany({ select: { id: true, userId: true, role: true, user: { select: { name: true, email: true } } }, orderBy: { createdAt: 'asc' } });
+      return { ...business, currencyFixed: (await t.moneyLock.count()) > 0, role, members: members.map((m) => ({ id: m.id, userId: m.userId, role: m.role, ...m.user })) };
     });
   }
 
   /** The latest entries in the activity log, for owners and admins. */
   @Get('activity')
   activity(@Session() session: CurrentSession) {
-    return this.run(session, async (t, role) => {
-      if (role !== 'owner' && role !== 'admin') throw new ForbiddenException('Only owners and admins can see the activity log.');
+    return this.workspace.run(session, session.session.activeOrganizationId ?? '', async ({ t, role }) => {
+      if (!isManager(role)) throw new ForbiddenException('Only owners and admins can see the activity log.');
       // The ids are in order of time.
       const entries = await t.auditEvent.findMany({ orderBy: { id: 'desc' }, take: 100 });
       const people = await t.user.findMany({ select: { id: true, name: true } });
@@ -75,8 +65,8 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController],
-    providers: [{ provide: DATABASE, useValue: appDatabase }]
+    controllers: [HealthController, BusinessController, ...crmControllers, ImportController],
+    providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace]
   })
   class AppModule implements OnApplicationShutdown {
     async onApplicationShutdown() {

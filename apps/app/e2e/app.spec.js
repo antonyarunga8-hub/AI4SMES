@@ -33,7 +33,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
 
   // A member sees no settings, log or invitations, also not by address.
   const menu = ben.page.getByRole('navigation').getByRole('link');
-  await expect(menu).toHaveText(['Home', 'Members']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Members']);
   await ben.page.goto('/activity');
   await expect(ben.page).toHaveURL('/');
   await open(ben, 'Members');
@@ -55,7 +55,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await page.getByRole('button', { name: 'Save role' }).click();
   await expect(page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
   await ben.page.reload();
-  await expect(menu).toHaveText(['Home', 'Members', 'Activity log', 'Settings']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Members', 'Activity log', 'Settings']);
   await open(ben, 'Settings');
   await expect(ben.page.getByLabel('Country')).toHaveCount(0);
   await ben.page.getByLabel('Business name').fill('Berg & Co');
@@ -210,7 +210,7 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   const check = async (name) => {
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${name} is too wide`).toBeLessThanOrEqual(0);
-    const unnamed = await page.evaluate(() => [...document.querySelectorAll('input, select')].filter((c) => !c.labels.length && !c.getAttribute('aria-label')).length
+    const unnamed = await page.evaluate(() => [...document.querySelectorAll('input:not([type=hidden]), select, textarea')].filter((c) => !c.labels.length && !c.getAttribute('aria-label')).length
       + [...document.querySelectorAll('button, a')].filter((c) => !c.textContent.trim()).length);
     expect(unnamed, `${name} has controls without a name`).toBe(0);
     for (const colorScheme of ['light', 'dark']) {
@@ -225,6 +225,34 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await check('first-business');
   await createBusiness(zoe, 'The Extraordinarily Long-Named International Trading Company', 'United Kingdom', 'British Pound (GBP)');
   await check('home');
+  const long = 'Rechtsschutzversicherungsgesellschaften-International-Trading-and-Logistics';
+  await page.goto('/customers?show=companies');
+  await page.getByRole('button', { name: 'Add company' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(long);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('add-company');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: long })).toBeVisible();
+  await page.getByLabel('New task').fill(`Call ${long}`);
+  await page.getByRole('button', { name: 'Add task' }).click();
+  await expect(page.getByLabel(`Call ${long}`)).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('company');
+  await page.goto('/deals');
+  await page.getByRole('button', { name: 'Add deal' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(`${long} 2027`);
+  await page.getByLabel('Amount').fill('999999999999.99');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: `${long} 2027` })).toBeVisible();
+  await check('deal');
+  for (const name of ['deals', 'tasks', 'customers', 'import']) {
+    await page.goto(`/${name}`);
+    if (name === 'deals' || name === 'tasks') await expect(page.getByRole('main')).toContainText(long);
+    await check(name);
+  }
+  await page.goto('/');
+  await expect(page.getByRole('main')).toContainText('999,999,999,999.99');
+  await check('home-with-deals');
   await open(zoe, 'Members');
   await page.getByLabel('Their email').fill('a.very.long.address.for.someone@subdomain.example.test');
   await page.keyboard.press('Enter');

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { newPassword } from '../tools/postgres.js';
 import { createApp } from '../dist/app.js';
 import { asMember, connect } from '../dist/database.js';
+import { APP, browser as connectBrowser, ok, refused } from './support/browser.js';
 import { createTestDatabase } from './support/database.js';
 
-const APP = 'http://localhost:3001';
 const FOREIGN = { origin: 'https://evil.example' };
 const password = newPassword();
 const sent = [];
@@ -15,7 +15,6 @@ let app;
 let url;
 let reader; // the login account, to look at what was stored
 let business; // the business account, to read the log
-let visitor = 0;
 
 const start = async (settings) => {
   const server = await createApp({
@@ -26,44 +25,10 @@ const start = async (settings) => {
   return [server, `http://127.0.0.1:${server.getHttpServer().address().port}`];
 };
 
-/** Someone's browser: it keeps cookies. Every request has its own address, so only the test about limits meets them. */
-function browser(cookies = new Map()) {
-  const go = async (method, path, body, headers = {}, server = url) => {
-    const response = await fetch(server + path, {
-      method,
-      redirect: 'manual',
-      headers: {
-        origin: APP,
-        cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
-        'x-forwarded-for': `10.0.${visitor >> 8}.${visitor++ & 255}`,
-        ...(body ? { 'content-type': 'application/json' } : {}),
-        ...headers
-      },
-      body: body && JSON.stringify(body)
-    });
-    for (const cookie of response.headers.getSetCookie()) {
-      const [name, value] = cookie.split(';')[0].split(/=(.*)/s);
-      if (/max-age=0/i.test(cookie)) cookies.delete(name);
-      else cookies.set(name, value);
-    }
-    const text = await response.text();
-    let json;
-    try { json = JSON.parse(text); } catch { json = text; }
-    return { status: response.status, json, headers: response.headers };
-  };
-  return {
-    cookies,
-    go,
-    get: (path) => go('GET', path),
-    auth: (path, body = {}, headers) => go('POST', `/api/auth${path}`, body, headers),
-    org: (path, body = {}, headers) => go('POST', `/api/auth/organization/${path}`, body, headers)
-  };
-}
+const browser = (cookies) => connectBrowser(() => url, cookies);
 
 const lastMessage = (to, subject) => sent.findLast((m) => m.to === to && m.subject.includes(subject))?.text;
 const linkIn = (text) => { const link = new URL(text.match(/http\S+/)[0]); return link.pathname + link.search; };
-const ok = (result) => { assert.equal(result.status, 200, JSON.stringify(result.json)); return result.json; };
-const refused = (result, status) => { assert.equal(result.status, status, JSON.stringify(result.json)); };
 
 async function register(name) {
   const person = browser();
@@ -329,7 +294,7 @@ test('people cannot delete their account or change their email yet', async () =>
 });
 
 test('repeated login attempts are slowed down, and a made-up address does not help', async () => {
-  const attempt = (address, server) => browser().go('POST', '/api/auth/sign-in/email', { email: ada.email, password: 'wrong-password' }, { 'x-forwarded-for': address, 'x-ai4smes-visitor': `10.9.9.${visitor++ & 255}` }, server);
+  const attempt = (address, server) => browser().go('POST', '/api/auth/sign-in/email', { email: ada.email, password: 'wrong-password' }, { 'x-forwarded-for': address, 'x-ai4smes-visitor': `10.9.9.${Math.floor(Math.random() * 256)}` }, server);
   const statuses = [];
   for (let i = 0; i < 5; i++) statuses.push((await attempt('10.8.8.8')).status);
   assert.deepEqual(statuses, [401, 401, 401, 429, 429]);

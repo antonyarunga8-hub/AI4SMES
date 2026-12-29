@@ -43,8 +43,8 @@ All data can be downloaded as one file from Settings.
 
 ### Folders
 - `apps/web`: the demo
-- `apps/api`: the start of the server, with accounts, businesses, roles and invitations. It sends no real email and is not online yet
-- `apps/app`: the screens for that server. It holds no business tools yet and is separate from the demo
+- `apps/api`: the server, with accounts, businesses, roles, invitations and customer records. It is not online yet
+- `apps/app`: the screens for that server. It is separate from the demo
 
 ---
 
@@ -81,6 +81,32 @@ npm run dev:app
 ```
 
 This starts the same server together with its screens. Open http://localhost:3002, and find the links from emails in the window where you ran the command.
+
+#### What works there now
+
+- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and the roles owner, admin and member
+- **Customers**: contacts and companies with search, a warning about duplicates, and CSV export
+- **Deals**: five stages from Discovery to Won or Lost. Amounts are exact, and each keeps its own currency
+- **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
+- **Leads from the demo**: reads the file from "Download my data" and shows everything before saving. Sample leads stay out unless chosen, and the person chooses the currency
+- **Activity log** of every change. Records are archived, never deleted
+
+Invoices, marketing, content, suppliers, AI, automation, integrations and mobile apps are not built yet.
+
+#### Addresses for other programs
+
+Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, where the kind is `companies`, `contacts`, `deals`, `tasks` or `notes`.
+
+| Request | Result |
+|---|---|
+| `GET …/<kind>?search=&page=&archived=1` | 50 records per page, with the total |
+| `GET …/<kind>/<id>` | One record with what belongs to it |
+| `POST …/<kind>` | Adds a record. A likely duplicate answers 409 unless `allowDuplicate` is `true` |
+| `PATCH …/<kind>/<id>` | Changes the fields sent. `updatedAt` must be the version you read, or the answer is 409 |
+| `GET …/pipeline` | Deals and exact totals per stage and currency |
+| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners and admins |
+
+Amounts are text such as `"1250.50"` with a `currency`. Errors have a `code` and, for wrong input, the `field`.
 
 ### Settings for a live server
 

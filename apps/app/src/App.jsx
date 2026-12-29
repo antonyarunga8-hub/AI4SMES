@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { History, House, LogOut, Settings as Gear, Users } from 'lucide-react';
+import { Contact, Handshake, History, House, ListChecks, LogOut, Settings as Gear, Users } from 'lucide-react';
 import { api } from './api.js';
 import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx';
-import { Activity, Choose, Home, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
+import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
+import { Customers, Home, Pipeline, Record, Tasks } from './pages/Crm.jsx';
+import { Import } from './pages/Import.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
 import { Link, Loading, Notice, TestNotice, useAction } from './ui.jsx';
@@ -29,9 +31,17 @@ async function loadState() {
 
 const pages = [
   { path: '/', label: 'Home', icon: House, Page: Home },
+  { path: '/customers', label: 'Customers', icon: Contact, Page: Customers },
+  { path: '/deals', label: 'Deals', icon: Handshake, Page: Pipeline, wide: true },
+  { path: '/tasks', label: 'Tasks', icon: ListChecks, Page: Tasks },
   { path: '/members', label: 'Members', icon: Users, Page: Members },
   { path: '/activity', label: 'Activity log', icon: History, Page: Activity, managers: true },
-  { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, managers: true }
+  { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, managers: true },
+  // Screens of one record belong to a list in the menu.
+  { path: '/contact', under: '/customers', Page: Record, kind: 'contacts' },
+  { path: '/import', under: '/customers', Page: Import, managers: true },
+  { path: '/company', under: '/customers', Page: Record, kind: 'companies' },
+  { path: '/deal', under: '/deals', Page: Record, kind: 'deals' }
 ];
 
 function Workspace({ user, businesses, business, onChange, onSwitch }) {
@@ -39,6 +49,7 @@ function Workspace({ user, businesses, business, onChange, onSwitch }) {
   const { busy, error, run } = useAction();
   const visible = pages.filter((page) => !page.managers || business.role !== 'member');
   const page = visible.find((p) => p.path === path);
+  const place = page?.under ?? path;
   useEffect(() => { if (!page) navigate('/', { replace: true }); }, [page]);
   return (
     <div className="min-h-screen md:flex">
@@ -53,9 +64,9 @@ function Workspace({ user, businesses, business, onChange, onSwitch }) {
           </select>
           {error && <div className="mt-3"><Notice kind="error">{errorText(error)}</Notice></div>}
         </div>
-        <nav aria-label="Main" className="order-1 grid w-full auto-cols-fr grid-flow-col gap-1 md:order-none md:flex-1 md:grid-flow-row md:auto-rows-min md:grid-cols-1">
-          {visible.map(({ path: to, label, icon: Icon }) => (
-            <Link key={to} to={to} aria-current={to === path ? 'page' : undefined} className={`flex min-h-11 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-semibold md:flex-row md:gap-2.5 md:px-3 md:text-left md:text-sm ${to === path ? 'bg-emerald-700 text-white dark:bg-emerald-500 dark:text-slate-950' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
+        <nav aria-label="Main" className="order-1 grid w-full grid-cols-4 gap-1 md:order-none md:flex-1 md:auto-rows-min md:grid-cols-1">
+          {visible.filter((p) => p.label).map(({ path: to, label, icon: Icon }) => (
+            <Link key={to} to={to} aria-current={to === place ? 'page' : undefined} className={`flex min-h-11 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-semibold md:flex-row md:gap-2.5 md:px-3 md:text-left md:text-sm ${to === place ? 'bg-emerald-700 text-white dark:bg-emerald-500 dark:text-slate-950' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>
               <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />{label}
             </Link>
           ))}
@@ -66,7 +77,7 @@ function Workspace({ user, businesses, business, onChange, onSwitch }) {
         </div>
       </header>
       <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 focus:outline-none md:px-10">
-        <div className="mx-auto max-w-4xl"><TestNotice />{page && <page.Page key={business.id} {...{ user, business, onChange }} />}</div>
+        <div className={`mx-auto ${page?.wide ? 'max-w-7xl' : 'max-w-4xl'}`}><TestNotice />{page && <page.Page key={business.id} kind={page.kind} {...{ user, business, onChange }} />}</div>
       </main>
     </div>
   );

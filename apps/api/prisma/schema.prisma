@@ -74,6 +74,12 @@ model organization {
   members     member[]
   invitations invitation[]
   auditEvents auditEvent[]
+  companies   company[]
+  contacts    contact[]
+  deals       deal[]
+  tasks       task[]
+  notes       note[]
+  moneyLock   moneyLock?
 }
 
 model member {
@@ -122,4 +128,143 @@ model auditEvent {
 enum actorType {
   user
   system
+}
+
+// Customers and sales. Each link names the business too, so a record can never point into another business.
+// People are kept as plain ids, so a record outlives a membership. Nothing is deleted, only archived.
+
+model company {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
+  website        String?
+  email          String?
+  phone          String?
+  city           String?
+  countryCode    String?
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  contacts       contact[]
+  deals          deal[]
+  tasks          task[]
+  notes          note[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, name])
+}
+
+model contact {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
+  jobTitle       String?
+  email          String?
+  phone          String?
+  source         String? // where they came from, in the user's words
+  companyId      String?      @db.Uuid
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  deals          deal[]
+  tasks          task[]
+  notes          note[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, name])
+  @@index([organizationId, companyId])
+}
+
+model deal {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
+  stage          String       @default("discovery")
+  amountMinor    BigInt? // in the currency's smallest unit, for example cents
+  currency       String?      @db.Char(3) // each amount keeps its own currency
+  expectedClose  DateTime?    @db.Date
+  closedAt       DateTime?    @db.Timestamptz
+  lostReason     String?
+  source         String?
+  ownerId        String?
+  importKey      String? // which record of an imported file this was, so it is never added twice
+  companyId      String?      @db.Uuid
+  contactId      String?      @db.Uuid
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact        contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  tasks          task[]
+  notes          note[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, importKey])
+  @@index([organizationId, stage])
+  @@index([organizationId, companyId])
+  @@index([organizationId, contactId])
+}
+
+model task {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
+  dueOn          DateTime?    @db.Date
+  doneAt         DateTime?    @db.Timestamptz
+  assigneeId     String?
+  companyId      String?      @db.Uuid
+  contactId      String?      @db.Uuid
+  dealId         String?      @db.Uuid
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact        contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  deal           deal?        @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Restrict)
+
+  @@index([organizationId, dueOn])
+  @@index([organizationId, companyId])
+  @@index([organizationId, contactId])
+  @@index([organizationId, dealId])
+}
+
+// Something a person wrote down. A noted call or email was not made or sent by this app.
+model note {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  kind           String
+  text           String
+  companyId      String?      @db.Uuid
+  contactId      String?      @db.Uuid
+  dealId         String?      @db.Uuid
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact        contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  deal           deal?        @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Restrict)
+
+  @@index([organizationId, companyId])
+  @@index([organizationId, contactId])
+  @@index([organizationId, dealId])
+}
+
+// A business listed here has saved an amount, so its currency is fixed.
+model moneyLock {
+  organizationId String       @id
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("money_lock")
 }
