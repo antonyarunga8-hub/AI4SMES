@@ -7,7 +7,7 @@ import { ACCOUNTS, newPassword, prepareDatabase, prisma, startPostgres } from '.
 
 // TEST_DATABASE_URL points to an empty, disposable PostgreSQL 18 (GitHub's checks use one).
 // Without it, a private PostgreSQL starts in a temporary folder and is deleted afterwards.
-async function startServer() {
+export async function startServer() {
   if (process.env.TEST_DATABASE_URL) return { url: process.env.TEST_DATABASE_URL, stop: async () => {} };
   const folder = await mkdtemp(join(tmpdir(), 'ai4smes-test-'));
   const remove = () => rm(folder, { recursive: true, force: true, maxRetries: 5 });

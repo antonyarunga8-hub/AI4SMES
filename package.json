@@ -11,6 +11,7 @@
     "dev": "npm run dev --workspace apps/web",
     "dev:api": "npm run dev --workspace apps/api",
     "dev:app": "npm run dev:app --workspace apps/api",
+    "db:setup": "npm run db:setup --workspace apps/api",
     "build": "npm run build --workspaces",
     "preview": "npm run preview --workspace apps/web",
     "test": "npm test --workspaces --if-present",
