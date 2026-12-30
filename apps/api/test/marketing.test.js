@@ -200,6 +200,71 @@ test('campaigns from the demo become drafts, once', async () => {
   assert.deepEqual([second.name, second.channel], ['😀'.repeat(80), 'other']);
 });
 
+test('results are typed in, and only for what was posted', async () => {
+  const measure = (item, values, person = ada) => person.go('POST', at(`posts/${item.id}/results`), { updatedAt: item.updatedAt, ...values });
+  const ready = await approved({ channel: 'tiktok' });
+  refused(await measure(ready, { reach: '10', measuredOn: today() }), 409, 'NOT_POSTED');
+  const posted = ok(await step(ready, 'posted', { postedOn: today() }), 201);
+  for (const [values, field] of [[{ reach: '1.5' }, 'reach'], [{ clicks: '-1' }, 'clicks'], [{ reach: '10' }, 'measuredOn'], [{ reach: '10', measuredOn: '2020-01-01' }, 'measuredOn'], [{ reach: '10', measuredOn: '2099-01-01' }, 'measuredOn'], [{ revenue: '5' }, 'revenue']]) assert.equal(refused(await measure(posted, values), 400).field, field);
+  const first = ok(await measure(posted, { reach: '1200', enquiries: '0', measuredOn: today() }, ben), 201);
+  assert.deepEqual([first.reach, first.reactions, first.enquiries, first.measuredOn, first.measuredById], [1200, null, 0, today(), ben.id]);
+  assert.equal((await actions())[0], 'post.measured');
+  refused(await measure(posted, { reach: '1', measuredOn: today() }), 409, 'CHANGED_MEANWHILE');
+  refused(await step(first, 'unposted'), 409, 'HAS_RESULTS');
+  // A second one without numbers stays unknown, and does not count as zero.
+  const second = ok(await step(await approved({ name: 'No numbers', channel: 'tiktok' }), 'posted', { postedOn: today() }), 201);
+  const view = ok(await ada.get(at(`marketing/results?from=${today()}&to=${today()}`)));
+  assert.deepEqual(view.channels.find((one) => one.channel === 'tiktok'), { channel: 'tiktok', posted: 2, measured: 1, reach: 1200, reactions: null, clicks: null, enquiries: 0 });
+  assert.ok(view.waiting.some((one) => one.id === second.id) && !view.waiting.some((one) => one.id === first.id));
+  refused(await ada.get(at('marketing/results?from=2030-01-02&to=2030-01-01')), 400);
+  const cleared = ok(await measure(first, {}), 201);
+  assert.deepEqual([cleared.reach, cleared.measuredOn, cleared.measuredById], [null, null, null]);
+  ok(await step(cleared, 'unposted'), 201);
+  assert.deepEqual(ok(await cleo.get(at(`marketing/results?from=${today()}&to=${today()}`, cleo))).channels, []);
+});
+
+test('a campaign is compared with its deals and expenses, without guessing', async () => {
+  refused(await add('campaigns', { name: 'x', budget: '10', currency: 'EUR' }, ben), 403, 'NOT_ALLOWED');
+  for (const [values, field] of [[{ budget: '10' }, 'currency'], [{ currency: 'EUR' }, 'budget'], [{ budget: '0', currency: 'EUR' }, 'budget'], [{ budget: '1.5', currency: 'JPY' }, 'budget']]) assert.equal(refused(await add('campaigns', { name: 'x', ...values }), 400).field, field);
+  let campaign = ok(await add('campaigns', { name: 'Spring', budget: '100.50', currency: 'EUR' }), 201);
+  assert.deepEqual([campaign.budget, campaign.currency], ['100.50', 'EUR']);
+  campaign = ok(await change('campaigns', campaign, { objective: 'More rye' }, ben));
+  assert.equal(campaign.budget, '100.50');
+  refused(await change('campaigns', campaign, { budget: null, currency: null }, ben), 403, 'NOT_ALLOWED');
+  await assert.rejects(as(ben, (t) => t.campaign.updateMany({ where: { id: campaign.id }, data: { budgetMinor: 1n } }), ada), /cannot decide about budgets|budget_needs_a_role/);
+  await assert.rejects(as(ada, (t) => t.campaign.updateMany({ where: { id: campaign.id }, data: { currency: null } })), /campaign_budget|check constraint/);
+
+  const results = async (person = ada) => ok(await person.get(at(`campaigns/${campaign.id}/results`)));
+  const none = await results();
+  assert.deepEqual([none.deals, none.won, none.posts.reach, none.money], [0, [], null, { spent: [], budgetLeft: { currency: 'EUR', amount: '100.50' }, perDeal: null, perEnquiry: null, difference: null, returned: null }]);
+  const link = { campaignId: campaign.id };
+  ok(await add('deals', { name: 'Hotel', stage: 'won', amount: '300', currency: 'EUR', ...link }), 201);
+  ok(await add('deals', { name: 'Cafe', ...link }), 201);
+  ok(await add('deals', { name: 'Shop', ...link }), 201);
+  const expense = ok(await add('expenses', { name: 'Flyers', amount: '120', currency: 'EUR', spentOn: today(), category: 'marketing', ...link }), 201);
+  const item = ok(await step(ok(await step(await post(link), 'approve'), 201), 'posted', { postedOn: today() }), 201);
+  ok(await ada.go('POST', at(`posts/${item.id}/results`), { updatedAt: item.updatedAt, enquiries: '7', measuredOn: today() }), 201);
+  const full = await results();
+  assert.deepEqual([full.deals, full.wonDeals, full.won], [3, 1, [{ currency: 'EUR', amount: '300.00' }]]);
+  assert.deepEqual(full.money, { spent: [{ currency: 'EUR', amount: '120.00' }], budgetLeft: { currency: 'EUR', amount: '-19.50' }, perDeal: { currency: 'EUR', amount: '40.00' }, perEnquiry: { currency: 'EUR', amount: '17.14' }, difference: { currency: 'EUR', amount: '180.00' }, returned: 150 });
+  // Whoever may not see finance learns that, and sees no amounts from it.
+  assert.equal((await results(ben)).money, null);
+  assert.deepEqual(ok(await ben.get(at(`campaigns/${campaign.id}`))).deals.length, 3);
+
+  // A second currency cannot be compared, so nothing is.
+  const yen = ok(await add('expenses', { name: 'Print', amount: '5000', currency: 'JPY', spentOn: today(), category: 'marketing', ...link }), 201);
+  const mixed = (await results()).money;
+  assert.deepEqual([mixed.spent.length, mixed.budgetLeft, mixed.perDeal, mixed.difference, mixed.returned], [2, null, null, null, null]);
+  ok(await change('expenses', yen, { archived: true }));
+  ok(await change('expenses', expense, { campaignId: null }));
+  assert.deepEqual((await results()).money.spent, []);
+
+  const hers = ok(await cleo.go('POST', at('campaigns', cleo), { name: 'Hers' }), 201);
+  for (const [kind, values] of [['deals', { name: 'x' }], ['expenses', { name: 'x', amount: '1', currency: 'EUR', spentOn: today(), category: 'other' }]]) assert.equal(refused(await add(kind, { ...values, campaignId: hers.id }), 400).field, 'campaignId');
+  refused(await cleo.get(at(`campaigns/${campaign.id}/results`, cleo)), 404);
+  assert.match((await ada.get(at('export/deals.csv'))).json, /,Spring\r\n/);
+});
+
 test('the database keeps the same rules without the server', async () => {
   const item = await post();
   const set = (person, data) => as(person, (t) => t.post.updateMany({ where: { id: item.id }, data }), ada);

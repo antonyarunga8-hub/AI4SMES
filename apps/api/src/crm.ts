@@ -47,11 +47,11 @@ const KINDS: Record<string, Kind> = {
     model: 'deal',
     rules: {
       name, stage: { check: oneOf(...STAGES), required: true }, amount: { check: amount }, currency: { check: currency }, expectedClose: { check: day },
-      lostReason: { check: line(200) }, source: { check: line(100) }, ownerId: { check: line(100) }, companyId: { check: id }, contactId: { check: id }
+      lostReason: { check: line(200) }, source: { check: line(100) }, ownerId: { check: line(100) }, companyId: { check: id }, contactId: { check: id }, campaignId: { check: id }
     },
     search: (words) => [{ name: contains(words) }, { company: { name: contains(words) } }, { contact: { name: contains(words) } }],
     order: [{ id: 'desc' }],
-    include: { company: named, contact: named },
+    include: { company: named, contact: named, campaign: named },
     related: { tasks, notes }
   },
   tasks: {
@@ -72,18 +72,19 @@ const KINDS: Record<string, Kind> = {
     ability: 'finance.manage',
     rules: {
       name, amount: { check: amount, required: true }, currency: { check: currency, required: true }, tax: { check: amount }, spentOn: { check: day, required: true },
-      category: { check: oneOf('goods', 'rent', 'pay', 'supplies', 'travel', 'marketing', 'software', 'utilities', 'fees', 'taxes', 'other'), required: true }, paidTo: { check: line(200) }, reference: { check: line(100) }
+      category: { check: oneOf('goods', 'rent', 'pay', 'supplies', 'travel', 'marketing', 'software', 'utilities', 'fees', 'taxes', 'other'), required: true }, paidTo: { check: line(200) }, reference: { check: line(100) }, campaignId: { check: id }
     },
     search: (words) => [{ name: contains(words) }, { paidTo: contains(words) }, { reference: contains(words) }],
-    order: [{ spentOn: 'desc' }, { id: 'desc' }]
+    order: [{ spentOn: 'desc' }, { id: 'desc' }],
+    include: { campaign: named }
   },
   campaigns: {
     model: 'campaign',
     manage: 'content.manage',
-    rules: { name, objective: { check: text(1000) }, audience: { check: text(1000) }, startsOn: { check: day }, endsOn: { check: day }, ownerId: { check: line(100) } },
+    rules: { name, objective: { check: text(1000) }, audience: { check: text(1000) }, startsOn: { check: day }, endsOn: { check: day }, ownerId: { check: line(100) }, budget: { check: amount }, currency: { check: currency } },
     search: (words) => [{ name: contains(words) }, { objective: contains(words) }, { audience: contains(words) }],
     order: [{ startsOn: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
-    related: { posts: { ...current, orderBy: byPlan } }
+    related: { posts: { ...current, orderBy: byPlan }, deals }
   },
   posts: {
     model: 'post',
@@ -100,7 +101,7 @@ const KINDS: Record<string, Kind> = {
 };
 const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign' };
 
-const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn'];
+const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn', 'measuredOn'];
 const MINOR = /Minor$/;
 
 /** Amounts leave the server as exact text with their currency, and days without a time. */
@@ -140,6 +141,12 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
   if (kind.model === 'campaign') {
     const [start, end] = ['startsOn', 'endsOn'].map((field) => (field in values ? values[field] : before?.[field]));
     if (start && end && end < start) refuse('INVALID_FIELD', 'endsOn', 'A campaign cannot end before it starts.');
+    if ('budget' in values || 'currency' in values) {
+      need(work, 'content.manage', 'Your role cannot decide about budgets.');
+      const { budget, currency: unit, ...rest } = values;
+      if (Boolean(budget) !== Boolean(unit)) refuse('MISSING_FIELD', budget ? 'currency' : 'budget', 'Send the budget and its currency together.');
+      values = { ...rest, currency: unit ?? null, budgetMinor: budget ? toMinor(budget, unit) || refuse('INVALID_FIELD', 'budget', 'Send an amount above zero, with no more decimals than the currency has.') : null };
+    }
   }
   if (kind.model === 'post') {
     if ('text' in values) values.text = values.text?.replaceAll('\r\n', '\n') ?? '';
@@ -297,7 +304,7 @@ class SalesController {
   @Header('content-type', 'text/csv; charset=utf-8')
   export(@Session() session: CurrentSession, @Param('business') business: string, @Param('file') file: string) {
     return this.workspace.run(session, business, async (work) => {
-      const columns = { 'companies.csv': ['name', 'website', 'email', 'phone', 'city', 'countryCode', 'createdAt'], 'contacts.csv': ['name', 'jobTitle', 'email', 'phone', 'source', 'company', 'createdAt'], 'deals.csv': ['name', 'stage', 'amount', 'currency', 'expectedClose', 'closedAt', 'lostReason', 'source', 'company', 'contact', 'createdAt'], 'expenses.csv': ['spentOn', 'name', 'category', 'paidTo', 'amount', 'tax', 'currency', 'reference', 'createdAt'] }[file];
+      const columns = { 'companies.csv': ['name', 'website', 'email', 'phone', 'city', 'countryCode', 'createdAt'], 'contacts.csv': ['name', 'jobTitle', 'email', 'phone', 'source', 'company', 'createdAt'], 'deals.csv': ['name', 'stage', 'amount', 'currency', 'expectedClose', 'closedAt', 'lostReason', 'source', 'company', 'contact', 'createdAt', 'campaign'], 'expenses.csv': ['spentOn', 'name', 'category', 'paidTo', 'amount', 'tax', 'currency', 'reference', 'createdAt', 'campaign'] }[file];
       if (!columns) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This file does not exist.' });
       const kind = KINDS[file.slice(0, -4)];
       need(work, kind.ability ?? 'records.manage');

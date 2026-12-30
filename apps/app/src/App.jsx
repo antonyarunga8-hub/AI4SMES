@@ -8,7 +8,7 @@ import { Customers, Home, Pipeline, Record, Tasks } from './pages/Crm.jsx';
 import { Files, OneFile } from './pages/Files.jsx';
 import { EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
-import { Calendar, Campaign, Campaigns, EditPost, MarketingPlan, OnePost, Posts } from './pages/Marketing.jsx';
+import { Calendar, Campaign, Campaigns, EditPost, MarketingPlan, OnePost, Posts, Results } from './pages/Marketing.jsx';
 import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -66,6 +66,7 @@ const pages = [
   { path: '/edit-post', under: '/marketing', Page: EditPost },
   { path: '/campaigns', under: '/marketing', Page: Campaigns },
   { path: '/campaign', under: '/marketing', Page: Campaign },
+  { path: '/marketing-results', under: '/marketing', Page: Results },
   { path: '/marketing-plan', under: '/marketing', Page: MarketingPlan },
   { path: '/import-campaigns', under: '/marketing', Page: Import, needs: 'content.manage', kind: 'campaigns' },
   { path: '/expense', under: '/expenses', Page: Expense, needs: 'finance.manage' }

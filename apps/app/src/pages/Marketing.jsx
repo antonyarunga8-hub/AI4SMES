@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { recordsOf } from '../api.js';
-import { Columns, Pages, Problem, Section, choices, dayText, people, personName, timeText, today, useSearch, userId } from '../records.jsx';
+import { Columns, Pages, Picker, Problem, Section, choices, dayText, money, people, personName, timeText, today, useSearch, userId } from '../records.jsx';
+import { currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
-import { channels, formats, postStates } from '../texts.js';
+import { channels, formats, postStates, stages } from '../texts.js';
 import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useLoaded } from '../ui.jsx';
 
 const DAY = 86400000;
@@ -17,7 +18,7 @@ const ofPost = (id) => `/post?id=${id}`;
 const ofCampaign = (id) => `/campaign?id=${id}`;
 const plannedText = ({ plannedOn, plannedTime }) => (plannedOn ? `${dayText(plannedOn)}${plannedTime ? `, ${plannedTime}` : ''}` : 'No day yet');
 
-const TABS = [['/marketing', 'Calendar'], ['/posts', 'Posts'], ['/campaigns', 'Campaigns'], ['/marketing-plan', '90-day plan']];
+const TABS = [['/marketing', 'Calendar'], ['/posts', 'Posts'], ['/campaigns', 'Campaigns'], ['/marketing-results', 'Results'], ['/marketing-plan', '90-day plan']];
 const Tabs = ({ here }) => <nav aria-label="Marketing" className="mb-6 flex flex-wrap gap-2">{TABS.map(([to, label]) => <Link key={to} to={to} aria-current={to === here ? 'page' : undefined} className={`button ${to === here ? 'button-main' : 'button-plain'}`}>{label}</Link>)}</nav>;
 const writes = (business) => business.can.includes('records.write');
 const manages = (business) => business.can.includes('content.manage');
@@ -167,8 +168,8 @@ export function EditPost({ business, user }) {
   const records = recordsOf(business);
   const { data, error } = useLoaded(async () => {
     const linked = !id && value('campaign');
-    const [post, campaigns, campaign] = await Promise.all([id ? records.one('posts', id) : null, records.list('campaigns', {}), linked ? records.one('campaigns', linked) : null]);
-    return { id, post: post ?? { plannedOn: isDay(value('day')) ? value('day') : '', campaign, campaignId: campaign?.id ?? '', assigneeId: userId(business, user), channel: 'instagram', format: 'image' }, campaigns: campaigns.items };
+    const [post, campaign] = await Promise.all([id ? records.one('posts', id) : null, linked ? records.one('campaigns', linked) : null]);
+    return { id, post: post ?? { plannedOn: isDay(value('day')) ? value('day') : '', campaign, assigneeId: userId(business, user), channel: 'instagram', format: 'image' } };
   }, id);
   if (error) return <><Title>Not available</Title><Problem error={error} /></>;
   if (!data || data.id !== id) return <Loading />;
@@ -177,8 +178,6 @@ export function EditPost({ business, user }) {
   const save = async (values) => navigate(ofPost((id ? await records.change('posts', post, values) : await records.add('posts', values)).id));
   const area = (name, label, rest) => <Field label={label} name={name} multiline defaultValue={post[name] ?? ''} dir="auto" {...rest} />;
   const input = (name, label, rest) => <Field label={label} name={name} defaultValue={post[name] ?? ''} autoComplete="off" {...rest} />;
-  const campaigns = data.campaigns.map((one) => ({ value: one.id, label: one.name }));
-  if (post.campaign && !campaigns.some((one) => one.value === post.campaign.id)) campaigns.push({ value: post.campaign.id, label: post.campaign.name });
   const posted = post.status === 'posted';
   return (
     <>
@@ -206,7 +205,7 @@ export function EditPost({ business, user }) {
             {input('dueOn', 'Ready by', { type: 'date' })}
             <Field label="Responsible" name="assigneeId" options={members(business, post.assigneeId)} choose="Nobody" defaultValue={post.assigneeId ?? ''} />
           </Columns>
-          <Field label="Campaign" name="campaignId" options={campaigns} choose="No campaign" defaultValue={post.campaignId ?? ''} />
+          <Picker label="Campaign" name="campaignId" kind="campaigns" business={business} chosen={post.campaign} />
           {area('audience', 'Who it is for', { rows: 2, maxLength: 1000 })}
           {area('direction', 'How it should look', { rows: 3, maxLength: 2000, hint: 'For the people who make the picture or video.' })}
         </Form>
@@ -216,6 +215,38 @@ export function EditPost({ business, user }) {
 }
 
 const Facts = ({ items }) => { const known = items.filter(([, value]) => value); return known.length > 0 && <dl className="grid gap-5 sm:grid-cols-2">{known.map(([label, value]) => <div key={label} className="min-w-0"><dt className="muted text-sm">{label}</dt><dd className="mt-0.5 whitespace-pre-line break-words" dir="auto">{value}</dd></div>)}</dl>; };
+
+const NUMBERS = { reach: 'People reached', reactions: 'Reactions', clicks: 'Clicks', enquiries: 'Enquiries' };
+const whole = (number) => (number === null ? 'Not entered' : number.toLocaleString('en-GB'));
+
+function PostResults({ post, business, may, send }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <Section title="Results">
+      {!editing && (post.measuredOn
+        ? <><Facts items={Object.entries(NUMBERS).map(([name, label]) => [label, whole(post[name])])} /><p className="muted mt-4 text-sm">Entered by {personName(business, post.measuredById)}, from {dayText(post.measuredOn)}. The app does not check these numbers.</p></>
+        : <p className="muted">No results entered yet.</p>)}
+      {may && !editing && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="button button-plain" onClick={() => setEditing(true)}>{post.measuredOn ? 'Change results' : 'Enter results'}</button>
+          {post.measuredOn && <Confirm label="Remove results" question={`Remove the results of ${post.name}? The numbers cannot be brought back.`} yes="Yes, remove them" onYes={() => send({})} />}
+        </div>
+      )}
+      {editing && (
+        <>
+          <Form button="Save results" onSend={send}>
+            <p className="text-sm">Copy the numbers from {channels[post.channel] === channels.other ? 'the channel' : channels[post.channel]}. Leave out what you do not know: an empty field is not counted as zero.</p>
+            <Columns>
+              {Object.entries(NUMBERS).map(([name, label]) => <Field key={name} label={label} name={name} inputMode="numeric" maxLength={9} autoComplete="off" defaultValue={post[name] ?? ''} hint={{ reactions: 'Likes, comments and shares together.', enquiries: 'People who asked about buying because of it.' }[name]} />)}
+              <Field label="Numbers from" name="measuredOn" type="date" min={post.postedOn} max={today()} defaultValue={today()} required />
+            </Columns>
+          </Form>
+          <button type="button" className="button button-plain mt-3" onClick={() => setEditing(false)}>Cancel</button>
+        </>
+      )}
+    </Section>
+  );
+}
 
 export function OnePost({ business, user }) {
   const id = useAddress().value('id') ?? '';
@@ -247,7 +278,7 @@ export function OnePost({ business, user }) {
           {may && post.status === 'draft' && post.text && <Step label="Ask for a review" main={!manages(business)} run={act('submit')} />}
           {may && manages(business) && ['draft', 'review'].includes(post.status) && post.text && <Step label="Approve" main run={act('approve')} />}
           {may && post.status === 'approved' && asking !== 'posted' && <button type="button" className="button button-main" onClick={() => setAsking('posted')}>I posted it</button>}
-          {may && post.status === 'posted' && <Confirm key="unposted" label="It was not posted" question={`Take back that ${post.name} was posted? It is approved again.`} yes="Yes, take it back" onYes={act('unposted')} />}
+          {may && post.status === 'posted' && !post.measuredOn && <Confirm key="unposted" label="It was not posted" question={`Take back that ${post.name} was posted? It is approved again.`} yes="Yes, take it back" onYes={act('unposted')} />}
           {may && manages(business) && ['review', 'approved'].includes(post.status) && asking !== 'return' && <button type="button" className="button button-plain" onClick={() => setAsking('return')}>Send back</button>}
           {may && !manages(business) && mine && post.status === 'review' && <Step label="Take back" run={act('return')} />}
           {(manages(business) || (mine && writes(business))) && (post.archivedAt
@@ -270,6 +301,7 @@ export function OnePost({ business, user }) {
           <button type="button" className="button button-plain mt-3" onClick={() => setAsking('')}>Cancel</button>
         </Section>
       )}
+      {post.status === 'posted' && <PostResults key={post.updatedAt} post={post} business={business} may={may} send={(values) => act('results', values)()} />}
       <Section title="Text">
         {complete ? <p className="whitespace-pre-line break-words" dir="auto">{complete}</p> : <p className="muted">No text yet.</p>}
         {complete && <button type="button" className="button button-plain mt-4" onClick={copy}>Copy text</button>}
@@ -283,6 +315,8 @@ export function OnePost({ business, user }) {
   );
 }
 
+// A currency without a budget says nothing. Whoever may not decide about budgets does not send one.
+const cleanCampaign = (values) => ({ ...values, ...('budget' in values && !values.budget ? { currency: '' } : {}) });
 const CampaignFields = ({ business, campaign = {} }) => (
   <>
     <Field label="Name" name="name" maxLength={200} defaultValue={campaign.name ?? ''} autoComplete="off" dir="auto" required />
@@ -293,6 +327,12 @@ const CampaignFields = ({ business, campaign = {} }) => (
       <Field label="Last day" name="endsOn" type="date" defaultValue={campaign.endsOn ?? ''} />
       <Field label="Responsible" name="ownerId" options={members(business, campaign.ownerId)} choose="Nobody" defaultValue={campaign.ownerId ?? ''} />
     </Columns>
+    {manages(business) && (
+      <Columns>
+        <Field label="Budget" name="budget" inputMode="decimal" maxLength={18} autoComplete="off" defaultValue={campaign.budget ?? ''} hint="What it may cost, for example 1250.50. Everyone in the business can see it." />
+        <Field label="Currency" name="currency" options={currencies} defaultValue={campaign.currency ?? business.currency} />
+      </Columns>
+    )}
   </>
 );
 const span = ({ startsOn, endsOn }) => (startsOn && endsOn ? `${dayText(startsOn)} to ${dayText(endsOn)}` : startsOn ? `From ${dayText(startsOn)}` : endsOn ? `Until ${dayText(endsOn)}` : 'No days yet');
@@ -310,7 +350,7 @@ export function Campaigns({ business, user }) {
       {!adding && writes(business) && <button type="button" className="button button-main" onClick={() => setAdding(true)}>Add campaign</button>}
       {adding && (
         <Section title="Add campaign">
-          <Form button="Save" onSend={async (values) => navigate(ofCampaign((await recordsOf(business).add('campaigns', values)).id))}><CampaignFields business={business} campaign={{ ownerId: userId(business, user) }} /></Form>
+          <Form button="Save" onSend={async (values) => navigate(ofCampaign((await recordsOf(business).add('campaigns', cleanCampaign(values))).id))}><CampaignFields business={business} campaign={{ ownerId: userId(business, user) }} /></Form>
           <button type="button" className="button button-plain mt-3" onClick={() => setAdding(false)}>Cancel</button>
         </Section>
       )}
@@ -329,6 +369,83 @@ export function Campaigns({ business, user }) {
           </ul>
           <Pages {...data} onPage={setPage} />
         </>
+      )}
+    </>
+  );
+}
+
+const amounts = (items) => (items.length ? items.map(money).join('\n') : 'None');
+/** Only facts that exist. The others say why they are missing. */
+const Figures = ({ items }) => <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{items.map(([label, value, note]) => <div key={label} className="min-w-0"><dt className="muted text-sm">{label}</dt><dd className="mt-0.5 whitespace-pre-line break-words font-semibold">{value}</dd>{note && <dd className="muted text-sm">{note}</dd>}</div>)}</dl>;
+
+function CampaignResults({ campaign, business }) {
+  const { data, error } = useLoaded(() => recordsOf(business).campaignResults(campaign.id), campaign.id);
+  if (!data) return <Section title="Results"><Problem error={error} />{!error && <Loading />}</Section>;
+  const { posts, money: spending } = data;
+  const compared = spending?.spent.length > 0;
+  return (
+    <Section title="Results">
+      <Figures items={[
+        ['Posts that went out', whole(posts.posted), posts.posted > 0 && `${whole(posts.measured)} with results`],
+        ...Object.entries(NUMBERS).map(([name, label]) => [label, whole(posts[name]), name === 'reach' && posts.reach !== null && 'Someone who saw two posts counts twice.']),
+        ['Deals it brought', whole(data.deals), `${whole(data.wonDeals)} won`],
+        ['Value of the won deals', amounts(data.won), 'As written in the deals, not what was paid.'],
+        ...(campaign.budget ? [['Budget', money({ amount: campaign.budget, currency: campaign.currency })]] : []),
+        ...(spending ? [['Spent', amounts(spending.spent), 'From your expenses.']] : []),
+        ...(spending?.budgetLeft ? [[spending.budgetLeft.amount.startsWith('-') ? 'Over the budget' : 'Left of the budget', money({ ...spending.budgetLeft, amount: spending.budgetLeft.amount.replace('-', '') })]] : []),
+        ...(spending?.perDeal ? [['Spent for each deal', money(spending.perDeal)]] : []),
+        ...(spending?.perEnquiry ? [['Spent for each enquiry', money(spending.perEnquiry)]] : []),
+        ...(spending?.difference ? [['Won deals minus spending', money(spending.difference), `${spending.returned}% of what was spent. It leaves out what your goods or work cost.`]] : [])
+      ]} />
+      <div className="muted mt-5 space-y-2 text-sm">
+        {!spending && <p>Your role does not see expenses, so what was spent is not shown.</p>}
+        {compared && !spending.difference && <p>Won deals and spending are compared only when all amounts have the same currency. Nothing is converted.</p>}
+        <p>These figures come only from what your team wrote down. To count a deal{spending ? ' or an expense' : ''}, choose this campaign in it.</p>
+      </div>
+      {campaign.deals.length > 0 && <ul className="mt-5 space-y-2" aria-label="Deals it brought">{campaign.deals.map((deal) => <li key={deal.id} className="break-words"><Link to={`/deal?id=${deal.id}`}>{deal.name}</Link><span className="muted text-sm"> · {stages[deal.stage]}{deal.amount && ` · ${money(deal)}`}</span></li>)}</ul>}
+    </Section>
+  );
+}
+
+export function Results({ business }) {
+  const [from, setFrom] = useState(shift(today(), -89));
+  const [to, setTo] = useState(today());
+  const ready = isDay(from) && isDay(to) && from <= to;
+  const { data, error } = useLoaded(() => (ready ? recordsOf(business).results(from, to) : Promise.resolve(null)), `${from}|${to}`);
+  const heads = ['Channel', 'Posts', 'With results', ...Object.values(NUMBERS)];
+  const row = (one) => [whole(one.posted), whole(one.measured), ...Object.keys(NUMBERS).map((name) => whole(one[name]))];
+  return (
+    <>
+      <Title intro="Numbers your team typed in. The app does not read them from any network and does not check them.">Results</Title>
+      <Tabs here="/marketing-results" />
+      <Columns>
+        <Field label="Posted from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+        <Field label="Until" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+      </Columns>
+      <div className="mt-4"><Problem error={error} />{!ready && <Notice kind="error">Choose a first day that is not after the last one.</Notice>}</div>
+      {ready && !data && !error && <Loading />}
+      {data && !data.channels.length && <p className="muted mt-4">No posts went out in this time.</p>}
+      {data?.channels.length > 0 && (
+        <Section title="By channel">
+          <table className="w-full text-left text-sm">
+            <thead className="sr-only sm:not-sr-only sm:table-header-group"><tr>{heads.map((head, n) => <th key={head} scope="col" className={`muted pb-2 font-normal ${n ? 'sm:text-right' : ''}`}>{head}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {[...data.channels.map((one) => [channels[one.channel], one]), ...(data.channels.length > 1 ? [['Together', data.all]] : [])].map(([name, one]) => (
+                <tr key={name} className="block py-3 sm:table-row">
+                  <th scope="row" className="block font-semibold sm:table-cell sm:py-3">{name}</th>
+                  {row(one).map((value, n) => <td key={heads[n + 1]} className={`flex justify-between gap-4 sm:table-cell sm:py-3 sm:text-right ${value === 'Not entered' ? 'muted' : ''}`}><span aria-hidden="true" className="muted sm:hidden">{heads[n + 1]}</span>{value}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted mt-4 text-sm">Someone who saw two posts counts twice. Networks count differently, so compare a channel best with itself.</p>
+        </Section>
+      )}
+      {data?.waiting.length > 0 && (
+        <Section title="Still without results">
+          <ul className="space-y-2">{data.waiting.map((post) => <li key={post.id} className="break-words"><Link to={ofPost(post.id)}>{post.name}</Link><span className="muted text-sm"> · {channels[post.channel]} · {dayText(post.postedOn)}</span></li>)}</ul>
+          {data.waiting.length === 20 && <p className="muted mt-3 text-sm">The oldest 20 are shown.</p>}
+        </Section>
       )}
     </>
   );
@@ -354,9 +471,10 @@ export function Campaign({ business, user }) {
         {data.posts.length === 200 && <p className="muted mt-2 text-sm">The first 200 are shown.</p>}
         {may && <Link to={`/edit-post?campaign=${id}`} className="button button-main mt-4">Write a post</Link>}
       </Section>
+      <CampaignResults key={`results ${data.updatedAt}`} campaign={data} business={business} />
       <Section title="Details">
-        {may ? <Form key={data.updatedAt} button="Save changes" onSend={async (values) => { setSaved(false); await records.change('campaigns', data, values); setSaved(true); reload(); }}><CampaignFields business={business} campaign={data} /></Form>
-          : <Facts items={[['Objective', data.objective], ['Who it is for', data.audience], ['Responsible', personName(business, data.ownerId)]]} />}
+        {may ? <Form key={data.updatedAt} button="Save changes" onSend={async (values) => { setSaved(false); await records.change('campaigns', data, cleanCampaign(values)); setSaved(true); reload(); }}><CampaignFields business={business} campaign={data} /></Form>
+          : <Facts items={[['Objective', data.objective], ['Who it is for', data.audience], ['Responsible', personName(business, data.ownerId)], ['Budget', data.budget && money({ amount: data.budget, currency: data.currency })]]} />}
         {saved && <div className="mt-4"><Notice>Saved.</Notice></div>}
       </Section>
       {(manages(business) || (writes(business) && data.createdById === userId(business, user))) && (
