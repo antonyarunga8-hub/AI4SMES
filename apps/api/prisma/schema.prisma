@@ -284,7 +284,7 @@ model invoice {
   number            String? // given when it is issued, without gaps
   currency          String       @db.Char(3)
   issuedOn          DateTime     @db.Date
-  dueOn             DateTime     @db.Date
+  dueOn             DateTime?    @db.Date // unknown only for some imported invoices
   lines             Json // description, quantity, unitPrice, taxRate and net, as exact text
   taxes             Json // for each rate: rate, net and tax, as exact text
   netMinor          BigInt
@@ -305,6 +305,7 @@ model invoice {
   issuedAt          DateTime?    @db.Timestamptz
   voidedAt          DateTime?    @db.Timestamptz
   voidReason        String?
+  importKey         String? // which record of an imported file this was, so it is never added twice
   createdById       String
   createdAt         DateTime     @default(now()) @db.Timestamptz
   updatedAt         DateTime     @updatedAt @db.Timestamptz
@@ -315,6 +316,7 @@ model invoice {
 
   @@unique([organizationId, id])
   @@unique([organizationId, number])
+  @@unique([organizationId, importKey])
   @@index([organizationId, issuedOn])
   @@index([organizationId, companyId])
   @@index([organizationId, contactId])

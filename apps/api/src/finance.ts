@@ -118,14 +118,14 @@ async function draft({ t, organizationId }: Work, body: unknown) {
   } as unknown as Omit<Prisma.invoiceUncheckedCreateInput, 'organizationId' | 'createdById'>;
 }
 
-async function settingsOf({ t, organizationId }: Work) {
+export async function settingsOf({ t, organizationId }: Work) {
   // Two people may open finance for the first time at the same moment.
   await t.$executeRaw`INSERT INTO "finance_settings" ("organizationId") VALUES (${organizationId}) ON CONFLICT DO NOTHING`;
   return t.financeSettings.findUniqueOrThrow({ where: { organizationId } });
 }
 
 const dayOr = (value: unknown, otherwise: Date) => (typeof value === 'string' && (day(value) as Date | undefined)) || otherwise;
-const utcToday = () => new Date(new Date().toISOString().slice(0, 10));
+export const utcToday = () => new Date(new Date().toISOString().slice(0, 10));
 
 @Controller('api/v1/businesses/:business/invoices')
 class InvoiceController {
@@ -212,7 +212,7 @@ class InvoiceController {
       mustBe(!before.voidedAt, 'ALREADY_VOID', 'This invoice is already void.');
       mustBe(!before.paidMinor, 'HAS_PAYMENTS', 'Cancel its payments first.');
       const { reason } = read(fields, { reason: { check: line(300), required: Boolean(before.issuedAt) } }, true);
-      await change(work, before, updatedAt, { voidedAt: new Date(), voidReason: reason ?? null });
+      await change(work, before, updatedAt, { voidedAt: new Date(), voidReason: reason ?? null, importKey: null });
       return show(await find(work, invoiceId));
     });
   }

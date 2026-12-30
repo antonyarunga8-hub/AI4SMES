@@ -42,7 +42,8 @@ const pages = [
   { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, needs: 'business.manage' },
   // Screens of one record belong to a list in the menu.
   { path: '/contact', under: '/customers', Page: Record, kind: 'contacts' },
-  { path: '/import', under: '/customers', Page: Import, needs: 'records.manage' },
+  { path: '/import', under: '/customers', Page: Import, needs: 'records.manage', kind: 'leads' },
+  { path: '/import-invoices', under: '/invoices', Page: Import, needs: 'finance.manage', kind: 'invoices' },
   { path: '/company', under: '/customers', Page: Record, kind: 'companies' },
   { path: '/deal', under: '/deals', Page: Record, kind: 'deals' },
   { path: '/invoice', under: '/invoices', Page: Invoice, needs: 'finance.manage' },
@@ -84,7 +85,7 @@ function Workspace({ user, businesses, business, onChange, onSwitch }) {
         </div>
       </header>
       <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 focus:outline-none md:px-10 print:p-0">
-        <div className={`mx-auto ${page?.wide ? 'max-w-7xl' : 'max-w-4xl'}`}><div className="print:hidden"><TestNotice /></div>{page && <page.Page key={business.id} kind={page.kind} {...{ user, business, onChange }} />}</div>
+        <div className={`mx-auto ${page?.wide ? 'max-w-7xl' : 'max-w-4xl'}`}><div className="print:hidden"><TestNotice /></div>{page && <page.Page key={business.id + page.path} kind={page.kind} {...{ user, business, onChange }} />}</div>
       </main>
     </div>
   );

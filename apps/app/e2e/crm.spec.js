@@ -190,13 +190,13 @@ test('leads from the demo come over, with a currency the person chose', async ({
   const data = {
     ai4smes_leads: JSON.stringify([mine, { ...mine, id: 1790000000001, name: 'Accra Foods', val: 90 }, sample, { ...sample, id: 2, name: 'Kilifi Organics Store', stage: 'Closed Won' }]),
     ai4smes_profile: JSON.stringify({ currency: 'KES' }),
-    ai4smes_invoices: JSON.stringify([{ id: 'INV-2026-084' }, { id: 'INV-2026-090' }])
+    ai4smes_invoices: JSON.stringify([{ id: 'INV-2026-084', client: 'Westlands Electronics' }, { id: 'INV-2026-090', client: 'Tola' }])
   };
   await choose({ format: 'ai4smes-browser-export', version: 1, data });
   await expect(page.getByRole('region', { name: 'Your leads' }).getByRole('checkbox', { checked: true })).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Unchanged sample leads' }).getByRole('checkbox', { checked: false })).toHaveCount(1);
-  await expect(page.getByRole('region', { name: 'Sample leads that were changed' }).getByRole('checkbox', { checked: false })).toHaveCount(1);
-  await expect(page.getByText('1 invoices of yours')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Changed sample leads', exact: true }).getByRole('checkbox', { checked: false })).toHaveCount(1);
+  await expect(page.getByText('The file also has 1 invoice of yours.')).toBeVisible();
 
   // No currency is assumed, not even the one from the demo's settings.
   const button = page.getByRole('button', { name: 'Add 2 leads to Berg Bakery' });

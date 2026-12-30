@@ -44,7 +44,8 @@ export function recordsOf({ id }) {
     /** Issues, voids or pays an invoice, or cancels one of its payments. */
     act: (invoice, action, values) => post(`${base}/invoices/${invoice.id}/${action}`, { ...values, updatedAt: invoice.updatedAt }),
     pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
-    importLeads: (leads) => post(`${base}/import/demo-leads`, { leads }),
+    /** `kind` is leads or invoices. */
+    importDemo: (kind, items) => post(`${base}/import/demo-${kind}`, { [kind]: items }),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`
   };
 }
