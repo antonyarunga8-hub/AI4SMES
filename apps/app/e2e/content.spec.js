@@ -171,6 +171,49 @@ test('an approved text is published, read by a visitor and taken offline', async
   for (const line of ['set up the website', 'opened the website', 'published a text on the website', 'took a text off the website']) await expect(page.getByText(`Ada Berg ${line}`)).toBeVisible();
 });
 
+test('an approved text goes online by itself at the planned time', async ({ person }, info) => {
+  test.slow();
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await start(ada);
+  await page.goto('/website');
+  const address = `plan-${Date.now()}`;
+  await fill(page, { Address: address });
+  await page.getByLabel('Language').selectOption('English');
+  await press(page, 'Set up the website');
+  await press(page, 'Open the website');
+  await press(page, 'Yes, open it');
+  await expect(page.getByText('Your website is open:')).toBeVisible();
+  await page.goto('/edit-content?kind=article');
+  await fill(page, { Title: 'Summer sale', Text: 'It starts now.' });
+  await press(page, 'Save draft');
+  await press(page, 'Approve');
+  const plan = async (minutes) => {
+    // The field wants the time of the device, in full minutes.
+    const value = await page.evaluate((more) => { const d = new Date(Date.now() + more * 60000); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }, minutes);
+    await page.getByLabel('Date and time').fill(value);
+    await press(page, 'Save the time');
+  };
+  await press(page, 'Publish later');
+  await plan(60 * 24);
+  await expect(page.getByText('Planned to go online on')).toBeVisible();
+  await picture(page, info, 'content-planned');
+  await press(page, 'Cancel the plan');
+  await expect(page.getByText('It is not online.')).toBeVisible();
+  await press(page, 'Publish later');
+  await plan(2);
+  await expect(page.getByText('Planned to go online on')).toBeVisible();
+  await page.goto(`/site/${address}/summer-sale`);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText('It starts now.')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 170000, intervals: [5000] });
+  await page.goto('/');
+  await open(ada, 'Activity log');
+  for (const line of ['planned when a text goes online', 'cancelled a planned time for a text', 'published a text on the website']) await expect(page.getByText(`Ada Berg ${line}`).first()).toBeVisible();
+});
+
 test('questions from the demo come over as drafts', async ({ person }, info) => {
   const ada = await person('Ada Berg');
   const { page } = ada;

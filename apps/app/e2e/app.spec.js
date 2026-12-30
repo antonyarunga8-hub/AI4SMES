@@ -303,7 +303,11 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await check('website');
   await page.goto('/content');
   await page.getByRole('link', { name: long }).click();
-  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('button', { name: 'Publish later' }).click();
+  await expect(page.getByLabel('Date and time')).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('publish-later');
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByRole('button', { name: 'Yes, publish' }).click();
   await expect(page.getByText('On the website, since')).toBeVisible();
   await page.goto(`/site/${address}/${long.toLowerCase()}`);

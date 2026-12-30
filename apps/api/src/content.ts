@@ -1,6 +1,7 @@
 import { Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
 import { Session } from '@thallesp/nestjs-better-auth';
 import { present } from './crm.js';
+import { NotAMember, asMember, type Database } from './database.js';
 import type { content, Prisma } from './generated/client.js';
 import { asObject, isId, line, oneOf, read, refuse, text, type Rules } from './input.js';
 import { Workspace, can, need, type CurrentSession, type Work } from './workspace.js';
@@ -13,6 +14,9 @@ const publication = { select: { number: true, slug: true, publishedAt: true, fir
 export const LONGEST_TEXT = 30_000;
 const MOST_TAGS = 20;
 const LONGEST_SLUG = 100;
+const LONGEST_PLAN = 2 * 365 * 24 * 60 * 60 * 1000;
+const MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/;
+const DUE_AT_ONCE = 100;
 
 /** Letters and digits of any language, with single hyphens between them. */
 const SLUG = /^[\p{L}\p{M}\p{N}]+(-[\p{L}\p{M}\p{N}]+)*$/u;
@@ -54,6 +58,72 @@ async function change(work: Work, before: Found, seen: unknown, data: Prisma.con
   const { count } = await t.content.updateMany({ where: { organizationId, id: before.id, updatedAt }, data: { ...data, updatedAt: new Date(Math.max(Date.now(), +before.updatedAt + 1)) } });
   if (!count) stop('CHANGED_MEANWHILE', 'Someone else changed this.');
   return present(await find(work, before.id));
+}
+
+/** The text, if it can go online now. */
+async function ready(work: Work, contentId: string) {
+  const { t, organizationId } = work;
+  const before = await find(work, contentId);
+  if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
+  if (before.status !== 'approved') stop('NOT_APPROVED', 'Only an approved text can be published.');
+  // On a closed website nobody could read it, so it would not really be published.
+  if (!(await t.site.findUnique({ where: { organizationId } }))?.online) stop('NO_WEBSITE', 'Open the website first.');
+  if (before.publication?.number === before.version) stop('ALREADY_DONE', 'This is already online.');
+  return before;
+}
+
+/** Puts a text online. The database copies the text itself, and ends its plan. */
+async function put(work: Work, before: Found, seen: unknown) {
+  // Nobody can change the text between this and the copy.
+  await change(work, before, seen, {});
+  const empty = { number: 0, kind: '', title: '', body: '' };
+  if (before.publication) await work.t.publication.update({ where: { contentId: before.id }, data: empty });
+  else await work.t.publication.create({ data: { ...empty, organizationId: work.organizationId, contentId: before.id } });
+  return present(await find(work, before.id));
+}
+
+/**
+ * Publishes every text whose time has come, with the rights of the person who planned it.
+ * What cannot go online yet stays planned, for example while that person has no right to publish.
+ */
+export async function publishDue(database: Database) {
+  let last: string | undefined;
+  for (;;) {
+    const due = await database.content.findMany({
+      where: { publishAt: { lte: new Date() }, publishById: { not: null }, ...(last && { id: { gt: last } }) },
+      select: { id: true, organizationId: true, publishById: true }, orderBy: { id: 'asc' }, take: DUE_AT_ONCE
+    });
+    for (const { id, organizationId, publishById } of due) {
+      const userId = publishById!;
+      try {
+        await asMember(database, { organizationId, userId }, async (t, role) => {
+          const work = { t, role, organizationId, userId };
+          if (!can(work, 'content.manage')) return;
+          const before = await ready(work, id);
+          // Someone may just have chosen another time.
+          if (before.publishAt && +before.publishAt <= Date.now()) await put(work, before, before.updatedAt.toISOString());
+        });
+      } catch (error) {
+        // Someone was faster, or the person has left. Neither is a fault.
+        if (!(error instanceof NotAMember || error instanceof ConflictException)) console.error(`A planned text could not go online: ${(error as Error).message}`);
+      }
+    }
+    if (due.length < DUE_AT_ONCE) return;
+    last = due.at(-1)!.id;
+  }
+}
+
+/** Looks for due texts now and then. The returned function stops that, after finishing what has begun. */
+export function startClock(database: Database, every = 15_000) {
+  let running: Promise<void> | null = null;
+  const look = () => {
+    running ??= publishDue(database)
+      .catch((error: Error) => console.error(`Planned texts could not be checked: ${error.message}`))
+      .finally(() => { running = null; });
+  };
+  const timer = setInterval(look, every);
+  look();
+  return async () => { clearInterval(timer); await running; };
 }
 
 /** Turns the fields a person sent into what is saved. */
@@ -167,19 +237,24 @@ class ContentController {
   publish(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Body() body: unknown) {
     return this.workspace.run(session, business, async (work) => {
       need(work, 'content.manage');
-      const { t, organizationId } = work;
-      const before = await find(work, contentId);
-      if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
-      if (before.status !== 'approved') stop('NOT_APPROVED', 'Only an approved text can be published.');
-      // On a closed website nobody could read it, so it would not really be published.
-      if (!(await t.site.findUnique({ where: { organizationId } }))?.online) stop('NO_WEBSITE', 'Open the website first.');
-      if (before.publication?.number === before.version) stop('ALREADY_DONE', 'This is already online.');
-      // Nobody can change the text between this and the copy.
-      await change(work, before, asObject(body).updatedAt, {});
-      const empty = { number: 0, kind: '', title: '', body: '' };
-      if (before.publication) await t.publication.update({ where: { contentId: before.id }, data: empty });
-      else await t.publication.create({ data: { ...empty, organizationId, contentId: before.id } });
-      return present(await find(work, contentId));
+      return put(work, await ready(work, contentId), asObject(body).updatedAt);
+    });
+  }
+
+  /** Plans when the approved text goes online by itself. Without `publishAt`, the plan is cancelled. */
+  @Post(':id/schedule')
+  schedule(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'content.manage');
+      const { publishAt = null, updatedAt } = asObject(body);
+      if (publishAt === null) {
+        const planned = await find(work, contentId);
+        if (!planned.publishAt) stop('ALREADY_DONE', 'Nothing is planned.');
+        return change(work, planned, updatedAt, { publishAt: null });
+      }
+      const at = typeof publishAt === 'string' && MOMENT.test(publishAt) ? new Date(publishAt) : new Date(NaN);
+      if (!(+at > Date.now() && +at < Date.now() + LONGEST_PLAN)) refuse('INVALID_FIELD', 'publishAt', 'Send a time in the next two years, such as 2030-01-31T09:00:00Z.');
+      return change(work, await ready(work, contentId), updatedAt, { publishAt: at });
     });
   }
 
@@ -189,7 +264,8 @@ class ContentController {
       need(work, 'content.manage');
       const before = await find(work, contentId);
       if (!before.publication) stop('ALREADY_DONE', 'This is not online.');
-      await change(work, before, asObject(body).updatedAt, {});
+      // It would be a surprise if it came back by itself.
+      await change(work, before, asObject(body).updatedAt, { publishAt: null });
       await work.t.publication.delete({ where: { contentId: before.id } });
       return present(await find(work, contentId));
     });

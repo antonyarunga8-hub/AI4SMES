@@ -6,7 +6,7 @@ import { AllowAnonymous, AuthModule, Session } from '@thallesp/nestjs-better-aut
 import { abilitiesOf } from './access.js';
 import { createAuth } from './auth.js';
 import type { Config } from './config.js';
-import { contentControllers } from './content.js';
+import { contentControllers, startClock } from './content.js';
 import { crmControllers } from './crm.js';
 import { connect } from './database.js';
 import { financeControllers } from './finance.js';
@@ -62,6 +62,7 @@ export async function createApp(config: Config) {
 
   // Emails on their way. The server finishes them before it stops.
   const underway = new Set<Promise<void>>();
+  let stopClock = async () => {};
   const send: Config['send'] = (message) => {
     const sending = config.send(message);
     underway.add(sending);
@@ -75,7 +76,7 @@ export async function createApp(config: Config) {
   })
   class AppModule implements OnApplicationShutdown {
     async onApplicationShutdown() {
-      await Promise.allSettled(underway);
+      await Promise.allSettled([...underway, stopClock()]);
       await Promise.all([loginDatabase.$disconnect(), appDatabase.$disconnect()]);
     }
   }
@@ -84,6 +85,7 @@ export async function createApp(config: Config) {
   protect(app, config);
   deliverSites(app, appDatabase);
   if (config.screens) deliverScreens(app, config.screens);
+  stopClock = startClock(appDatabase);
   app.enableShutdownHooks();
   return app;
 }
