@@ -94,11 +94,12 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
 - **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. Approved texts can be published at once or at a planned time
 - **Public website**: each business can open one at `/site/<address>`, with pages, articles and questions. Visitors see only published copies, so a new draft changes nothing for them. It is plain HTML without scripts or cookies. Until the app has a host, it is reachable only from your computer, and search engines are asked to stay away
+- **Images and files**: JPEG and PNG images and PDFs in texts, up to 5 MB each and 100 MB for each business. They are kept in the database, so no other storage is needed. The app makes images smaller, and the server removes what cameras hide in them, such as the place. A PDF stays as it is, and nothing is checked for viruses. Visitors can open a file only while a published text shows it
 - **Questions from the demo**: arrive as drafts, so someone can check them first
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
-- **Activity log** of every change. Records are archived, never deleted
+- **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
 
-The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are images and other files, own domains, marketing, suppliers, AI, automation, integrations and mobile apps.
+The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, marketing, suppliers, AI, automation, integrations and mobile apps.
 
 `apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces all three.
 
@@ -128,6 +129,10 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/content/<id>/schedule` | Plans when an approved text goes online (`publishAt`), or cancels that with `null`. The running server looks for due texts every 15 seconds and publishes them with the rights of the person who planned it. After a pause, it catches up |
 | `GET` or `PUT …/site` | The settings of the website |
 | `GET …/content/<id>/versions`, `GET …/versions/<number>` | Every text that was saved |
+| `GET …/files?search=&page=`, `GET …/files/<id>` | Images and PDFs, 24 per page, and the texts that show one |
+| `GET …/files/<id>/data` | The file itself |
+| `POST …/files?name=&description=` | Adds a file. The body is the file itself |
+| `DELETE …/files/<id>` | Deletes a file for good. While a text shows it, the answer is 409. Send `{}` as the body |
 | `POST …/content/<id>/restore` | Puts the version with this `number` back as a new draft |
 
 Every change to an invoice or content also needs the `updatedAt` you read, so the same payment sent twice counts once.

@@ -10,6 +10,7 @@ import { contentControllers, startClock } from './content.js';
 import { crmControllers } from './crm.js';
 import { connect } from './database.js';
 import { financeControllers } from './finance.js';
+import { FileController } from './files.js';
 import { ImportController } from './import.js';
 import { RequestLimit } from './limit.js';
 import { SiteController, deliverSites } from './site.js';
@@ -71,7 +72,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, SiteController, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, SiteController, FileController, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {

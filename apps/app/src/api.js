@@ -10,12 +10,14 @@ export class ApiError extends Error {
 }
 
 async function request(method, path, body) {
+  // A file is sent as it is, everything else as JSON.
+  const isFile = body instanceof Blob;
   let response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { 'content-type': 'application/json' } : undefined,
-      body: body && JSON.stringify(body)
+      headers: body ? { 'content-type': isFile ? 'application/octet-stream' : 'application/json' } : undefined,
+      body: isFile ? body : body && JSON.stringify(body)
     });
   } catch {
     throw new ApiError(0, 'OFFLINE');
@@ -51,6 +53,9 @@ export function recordsOf({ id }) {
     saveSite: (values) => request('PUT', `${base}/site`, values),
     versions: (contentId) => get(`${base}/content/${encodeURIComponent(contentId)}/versions`),
     version: (contentId, number) => get(`${base}/content/${encodeURIComponent(contentId)}/versions/${number}`),
+    addFile: (data, about) => request('POST', `${base}/files?${new URLSearchParams(about)}`, data),
+    removeFile: (fileId) => request('DELETE', `${base}/files/${fileId}`, {}),
+    fileAddress: (fileId) => `/api${base}/files/${fileId}/data`,
     /** `kind` is leads, invoices or faqs. */
     importDemo: (kind, items) => post(`${base}/import/demo-${kind}`, { [kind]: items }),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`

@@ -16,7 +16,7 @@ export function browser(server, cookies = new Map()) {
         ...(body ? { 'content-type': 'application/json' } : {}),
         ...headers
       },
-      body: body && JSON.stringify(body)
+      body: body instanceof Uint8Array ? body : body && JSON.stringify(body)
     });
     for (const cookie of response.headers.getSetCookie()) {
       const [name, value] = cookie.split(';')[0].split(/=(.*)/s);

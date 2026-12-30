@@ -4,8 +4,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Session } from '@thallesp/nestjs-better-auth';
 import { present } from './crm.js';
 import type { Database } from './database.js';
+import { filesIn, sendFile, type Sendable } from './files.js';
 import type { publication, site } from './generated/client.js';
-import { asObject, id, line, read, refuse, text, type Rules } from './input.js';
+import { asObject, id, isId, line, read, refuse, text, type Rules } from './input.js';
 import { Count } from './limit.js';
 import { Workspace, need, type CurrentSession } from './workspace.js';
 
@@ -71,32 +72,49 @@ const code = (part: Part): string => {
 };
 const html = (texts: TemplateStringsArray, ...parts: Part[]) => new Html(texts.reduce((all, text, n) => all + code(parts[n - 1]) + text));
 
-const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s()]+)\)/g;
-/** Links are written as [words](https://address). */
-function words(given: string): Part[] {
+const LINK = /\[([^\]\n]+)\]\((https?:\/\/[^\s()]+|[0-9a-f-]{36})\)/g;
+const IMAGE = /^!\[([^\]\n]*)\]\(([0-9a-f-]{36})\)\s*$/;
+
+/** The files of the texts on one page. `at` is where visitors find them. */
+type Files = { at: string; found: Map<string, { type: string; size: number; width: number | null; height: number | null }> };
+const sizeOf = (bytes: number) => (bytes < 1_000_000 ? `${Math.ceil(bytes / 1000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+
+/** Links are written as [words](https://address), or as [words](id) for a file. */
+function words(given: string, files: Files): Part[] {
   const parts: Part[] = [];
   let end = 0;
   for (const match of given.matchAll(LINK)) {
-    parts.push(given.slice(end, match.index), html`<a href="${match[2]}" rel="noopener noreferrer nofollow">${match[1]}</a>`);
+    const file = files.found.get(match[2]);
+    parts.push(given.slice(end, match.index));
+    if (file) parts.push(html`<a href="${files.at}${match[2]}">${match[1]}</a> (${file.type === 'application/pdf' ? 'PDF' : 'image'}, ${sizeOf(file.size)})`);
+    else if (match[2].startsWith('http')) parts.push(html`<a href="${match[2]}" rel="noopener noreferrer nofollow">${match[1]}</a>`);
+    else parts.push(match[1]);
     end = match.index + match[0].length;
   }
   return [...parts, given.slice(end)];
 }
 
 /** The same rules as the preview in apps/app/src/blocks.jsx. */
-function blocks(given: string): Html[] {
+function blocks(given: string, files: Files): Html[] {
   const found: { kind: string; lines: string[] }[] = [];
   let last = '';
   for (const row of given.split('\n')) {
-    const kind = !row.trim() ? '' : row.startsWith('## ') ? 'heading' : row.startsWith('- ') ? 'list' : 'paragraph';
-    if (kind && (kind === 'heading' || kind !== last)) found.push({ kind, lines: [] });
+    const kind = !row.trim() ? '' : row.startsWith('## ') ? 'heading' : row.startsWith('- ') ? 'list' : IMAGE.test(row) ? 'image' : 'paragraph';
+    if (kind && (kind === 'heading' || kind === 'image' || kind !== last)) found.push({ kind, lines: [] });
     if (kind) found.at(-1)!.lines.push(kind === 'heading' ? row.slice(3) : kind === 'list' ? row.slice(2) : row);
     last = kind;
   }
   return found.map(({ kind, lines }) => {
-    if (kind === 'heading') return html`<h2 dir="auto">${words(lines[0])}</h2>`;
-    if (kind === 'list') return html`<ul dir="auto">${lines.map((item) => html`<li>${words(item)}</li>`)}</ul>`;
-    return html`<p dir="auto">${words(lines.join('\n'))}</p>`;
+    if (kind === 'heading') return html`<h2 dir="auto">${words(lines[0], files)}</h2>`;
+    if (kind === 'image') {
+      const [, description, fileId] = lines[0].match(IMAGE)!;
+      const file = files.found.get(fileId);
+      if (!file) return html``;
+      if (!file.width) return html`<p dir="auto">${words(`[${description || 'PDF'}](${fileId})`, files)}</p>`;
+      return html`<p><img src="${files.at}${fileId}" alt="${description}" width="${file.width}" height="${file.height}" loading="lazy"></p>`;
+    }
+    if (kind === 'list') return html`<ul dir="auto">${lines.map((item) => html`<li>${words(item, files)}</li>`)}</ul>`;
+    return html`<p dir="auto">${words(lines.join('\n'), files)}</p>`;
   });
 }
 
@@ -115,6 +133,7 @@ a:focus-visible{outline:2px solid var(--link);outline-offset:3px}
 h1{font-size:2rem;line-height:1.2;margin:1.5rem 0 .75rem}
 h2{font-size:1.375rem;line-height:1.3;margin:2rem 0 .5rem}
 p,main li{white-space:pre-line}
+img{display:block;max-width:100%;height:auto;border-radius:.75rem}
 .lead{font-size:1.25rem;color:var(--muted)}
 .muted,footer{color:var(--muted);font-size:.9375rem}
 .list{list-style:none;padding:0}
@@ -154,18 +173,29 @@ ${shop && html`<footer dir="auto">${shop.name}</footer>
 const missing: Page = { title: 'Page not found', status: 404, content: html`<h1>Page not found</h1><p>This page does not exist, or it is not online any more.</p>` };
 
 /** Finds what a visitor asked for. The database shows visitors only what open websites have published. */
-async function visit(database: Database, path: string, query: Record<string, unknown>): Promise<{ status: number; body: string }> {
+async function visit(database: Database, path: string, query: Record<string, unknown>): Promise<{ status: number; body: string; file?: Sendable }> {
   const [address = '', slug = '', ...more] = path.split('/').slice(2).filter((part, n, all) => part || n < all.length - 1);
   const shop = /^[a-z0-9-]{3,50}$/.test(address) ? await database.site.findFirst({ where: { address, online: true } }) : null;
   const answer = (page: Page, menu: { title: string; slug: string | null }[] = []) => ({ status: page.status ?? 200, body: layout(shop, menu, page) });
   if (!shop) return answer(missing);
 
   const { organizationId, language } = shop;
+  // No text can have this address.
+  if (slug === '-' && more.length === 1 && isId(more[0])) {
+    const where = { organizationId, id: more[0] };
+    const file = await database.file.findFirst({ where, select: { id: true, name: true, type: true } });
+    return { status: 404, body: '', ...(file && { file: { ...file, load: async () => (await database.file.findFirst({ where, select: { data: true } }))?.data } }) };
+  }
+  const filesOf = async (...texts: string[]): Promise<Files> => {
+    const ids = filesIn(texts.join('\n'));
+    const found = ids.length ? await database.file.findMany({ where: { organizationId, id: { in: ids } }, select: { id: true, type: true, size: true, width: true, height: true } }) : [];
+    return { at: `/site/${address}/-/`, found: new Map(found.map((file) => [file.id, file])) };
+  };
   const menu = await database.publication.findMany({ where: { organizationId, kind: 'page', contentId: { not: shop.homeId ?? undefined } }, select: { title: true, slug: true }, orderBy: { firstPublishedAt: 'asc' }, take: 20 });
   if (more.length) return answer(missing, menu);
-  const show = (item: publication, here: string): Page => ({
+  const show = async (item: publication, here: string): Promise<Page> => ({
     title: item.searchTitle ?? item.title, description: item.searchDescription ?? item.summary, here,
-    content: html`<article lang="${language}"><h1 dir="auto">${item.title}</h1>${item.kind === 'article' && html`<p class="muted">${day(item.firstPublishedAt, language)}</p>`}${item.summary && html`<p class="lead" dir="auto">${item.summary}</p>`}${blocks(item.body)}</article>`
+    content: html`<article lang="${language}"><h1 dir="auto">${item.title}</h1>${item.kind === 'article' && html`<p class="muted">${day(item.firstPublishedAt, language)}</p>`}${item.summary && html`<p class="lead" dir="auto">${item.summary}</p>`}${blocks(item.body, await filesOf(item.body))}</article>`
   });
   const articles = async (page: number, size: number) => {
     const where = { organizationId, kind: 'article' };
@@ -179,7 +209,7 @@ async function visit(database: Database, path: string, query: Record<string, unk
   if (!slug) {
     const home = shop.homeId && await database.publication.findFirst({ where: { organizationId, contentId: shop.homeId } });
     const { list } = await articles(1, 5);
-    const start: Page = home ? show(home, '') : { title: shop.name, description: shop.description, here: '', content: html`<h1 dir="auto">${shop.name}</h1>${shop.description && html`<p class="lead" dir="auto" lang="${language}">${shop.description}</p>`}` };
+    const start: Page = home ? await show(home, '') : { title: shop.name, description: shop.description, here: '', content: html`<h1 dir="auto">${shop.name}</h1>${shop.description && html`<p class="lead" dir="auto" lang="${language}">${shop.description}</p>`}` };
     return answer({ ...start, content: html`${start.content}${list && html`<h2>New articles</h2>${list}`}${!home && !list && !menu.length && html`<p>Nothing is published here yet.</p>`}` }, menu);
   }
   if (slug === 'articles') {
@@ -189,10 +219,11 @@ async function visit(database: Database, path: string, query: Record<string, unk
   }
   if (slug === 'questions') {
     const found = await database.publication.findMany({ where: { organizationId, kind: 'question' }, orderBy: [{ category: { sort: 'asc', nulls: 'first' } }, { firstPublishedAt: 'asc' }], take: 200 });
-    return answer({ title: 'Questions', here: '/questions', content: html`<h1>Questions</h1>${found.length ? html`<div lang="${language}">${found.map((item) => html`<section><h2 dir="auto">${item.title}</h2>${item.category && html`<p class="muted" dir="auto">${item.category}</p>`}${blocks(item.body)}</section>`)}</div>` : html`<p>No questions yet.</p>`}` }, menu);
+    const files = await filesOf(...found.map((item) => item.body));
+    return answer({ title: 'Questions', here: '/questions', content: html`<h1>Questions</h1>${found.length ? html`<div lang="${language}">${found.map((item) => html`<section><h2 dir="auto">${item.title}</h2>${item.category && html`<p class="muted" dir="auto">${item.category}</p>`}${blocks(item.body, files)}</section>`)}</div>` : html`<p>No questions yet.</p>`}` }, menu);
   }
   const item = slug.length <= 100 && !slug.includes('\0') && await database.publication.findFirst({ where: { organizationId, slug: slug.normalize() } });
-  return answer(item ? show(item, `/${encodeURIComponent(item.slug!)}`) : missing, menu);
+  return answer(item ? await show(item, `/${encodeURIComponent(item.slug!)}`) : missing, menu);
 }
 
 /** The public websites. They are plain pages without scripts, cookies or requests to anyone else. */
@@ -214,7 +245,7 @@ export function deliverSites(app: NestExpressApplication, database: Database) {
     } catch {
       return send(404, 'text/html', layout(null, [], missing));
     }
-    visit(database, path, request.query).then(({ status, body }) => send(status, 'text/html', body)).catch((error: Error) => {
+    visit(database, path, request.query).then(({ status, body, file }) => (file ? sendFile(request, response, file) : body ? send(status, 'text/html', body) : send(status, 'text/plain', 'This file does not exist.'))).catch((error: Error) => {
       console.error(`A website page failed: ${error.message}`);
       if (!response.headersSent) send(500, 'text/plain', 'Something went wrong on our side. Please try again.');
     });

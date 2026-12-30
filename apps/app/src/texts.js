@@ -38,6 +38,11 @@ const errors = {
   NUMBER_TOO_LOW: 'The next number can only go up. Reload the page to see the current one.',
   ALREADY_DONE: 'This was already done. Reload the page to see it.',
   SLUG_TAKEN: 'Another page or article already has this web address. Choose a different one.',
+  NOT_A_FILE: 'This file cannot be used. Choose a complete JPEG, PNG or WebP image, or a PDF.',
+  TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
+  STORAGE_FULL: 'The storage of this business is full. Delete files that no text shows.',
+  FILE_IN_USE: 'A text still shows this file. Reload the page to see which one.',
+  FILE_MISSING: 'This text shows an image or file that was deleted. Change the text and take it out.',
   NO_WEBSITE: 'Your website is not open, so nobody could read this. Open it first, then publish.',
   NOT_APPROVED: 'Only an approved text can be published. Reload the page to see its status.',
   PUBLISHED: 'This text is on your website. Take it offline first.',
@@ -85,6 +90,7 @@ function describeRecord(action) {
   const [thing, verb] = action.split('.');
   if (action === 'finance_settings.created') return 'opened the invoice settings for the first time';
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
+  if (thing === 'file') return { created: 'added an image or file', deleted: 'deleted an image or file' }[verb];
   if (thing === 'publication') return { published: 'published a text on the website', withdrawn: 'took a text off the website' }[verb];
   if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];
   if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', scheduled: 'planned when a text goes online', unscheduled: 'cancelled a planned time for a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];

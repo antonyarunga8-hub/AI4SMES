@@ -2,6 +2,7 @@ import { Body, ConflictException, Controller, Get, Inject, NotFoundException, Pa
 import { Session } from '@thallesp/nestjs-better-auth';
 import { present } from './crm.js';
 import { NotAMember, asMember, type Database } from './database.js';
+import { filesIn } from './files.js';
 import type { content, Prisma } from './generated/client.js';
 import { asObject, isId, line, oneOf, read, refuse, text, type Rules } from './input.js';
 import { Workspace, can, need, type CurrentSession, type Work } from './workspace.js';
@@ -69,6 +70,9 @@ async function ready(work: Work, contentId: string) {
   // On a closed website nobody could read it, so it would not really be published.
   if (!(await t.site.findUnique({ where: { organizationId } }))?.online) stop('NO_WEBSITE', 'Open the website first.');
   if (before.publication?.number === before.version) stop('ALREADY_DONE', 'This is already online.');
+  // An earlier version that was put back can show a file that was deleted since.
+  const files = filesIn(before.body);
+  if (files.length && await t.file.count({ where: { organizationId, id: { in: files } } }) < files.length) stop('FILE_MISSING', 'This text shows a file that does not exist.');
   return before;
 }
 

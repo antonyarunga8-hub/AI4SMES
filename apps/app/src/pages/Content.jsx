@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { recordsOf } from '../api.js';
 import { Blocks } from '../blocks.jsx';
 import { Columns, Pages, Problem, Section, choices, personName, timeText, useSearch, userId } from '../records.jsx';
 import { navigate, useAddress } from '../router.js';
 import { contentStates } from '../texts.js';
 import { Confirm, Field, Form, Link, Loading, Notice, Title, useAction, useLoaded } from '../ui.jsx';
+import { FilePicker } from './Files.jsx';
 
 const KINDS = {
   page: { many: 'Pages', one: 'page', write: 'Write a page', body: 'Text' },
@@ -50,6 +51,7 @@ function List({ kind, business }) {
       <div className="flex flex-wrap items-center gap-2">
         {Object.entries(KINDS).map(([other, { many: label }]) => <Link key={other} to={listOf(other)} aria-current={other === kind ? 'true' : undefined} className={`button ${other === kind ? 'button-main' : 'button-plain'}`}>{label}</Link>)}
         <span className="flex-1" />
+        <Link to="/files" className="button button-plain">Images and files</Link>
         {business.can.includes('records.write') && <Link to={`/edit-content?kind=${kind}`} className="button button-main">{write}</Link>}
       </div>
       <div className="mt-6 flex flex-wrap items-end gap-4">
@@ -83,11 +85,11 @@ function List({ kind, business }) {
 }
 
 /** A text as its reader will see it. */
-const Preview = ({ title, summary, body }) => (
+const Preview = ({ title, summary, body, business }) => (
   <div className="space-y-4">
     <h2 dir="auto" className="text-2xl font-bold">{title || 'No title yet'}</h2>
     {summary && <p dir="auto" className="muted whitespace-pre-line text-lg">{summary}</p>}
-    {body ? <Blocks text={body} /> : <p className="muted">No text yet.</p>}
+    {body ? <Blocks text={body} addressOf={recordsOf(business).fileAddress} /> : <p className="muted">No text yet.</p>}
   </div>
 );
 
@@ -107,6 +109,19 @@ function Editor({ item, business }) {
   const question = item.kind === 'question';
   const [draft, setDraft] = useState({ title: item.title ?? '', summary: item.summary ?? '', body: item.body ?? '' });
   const typed = (name) => ({ name, value: draft[name], onChange: (event) => setDraft({ ...draft, [name]: event.target.value }) });
+  // Where the writer left the text, so that an image lands there. At first, that is its end.
+  const cursor = useRef(draft.body.length);
+  // Someone may go on writing while a file is on its way.
+  const latest = useRef(draft);
+  useEffect(() => { latest.current = draft; });
+  const addLine = (line) => {
+    const { body } = latest.current;
+    const start = body.slice(0, cursor.current).trimEnd();
+    const end = body.slice(cursor.current).trimStart();
+    const upTo = `${start}${start && '\n\n'}${line}`;
+    cursor.current = upTo.length;
+    setDraft({ ...latest.current, body: `${upTo}${end && '\n\n'}${end}` });
+  };
   const save = async (values) => {
     const records = recordsOf(business);
     const saved = item.id ? await records.change('content', item, values) : await records.add('content', { kind: item.kind, ...values });
@@ -122,7 +137,8 @@ function Editor({ item, business }) {
           <Form button="Save draft" onSend={save}>
             <Field label={question ? 'Question' : 'Title'} maxLength={200} autoComplete="off" dir="auto" required {...typed('title')} />
             {!question && <Field label="Summary" multiline rows={2} maxLength={500} dir="auto" hint="One or two sentences for lists of pages." {...typed('summary')} />}
-            <Field label={label} multiline rows={question ? 6 : 16} maxLength={30000} dir="auto" hint="Leave an empty line between paragraphs. Start a line with “## ” for a heading, or “- ” for a list. Write a link as [words](https://example.com)." {...typed('body')} />
+            <Field label={label} multiline rows={question ? 6 : 16} maxLength={30000} dir="auto" hint="Leave an empty line between paragraphs. Start a line with “## ” for a heading, or “- ” for a list. Write a link as [words](https://example.com)." {...typed('body')} onBlur={(event) => { cursor.current = event.target.selectionStart; }} />
+            <FilePicker business={business} onChoose={addLine} />
             <Columns>
               <Field label="Category" name="category" maxLength={100} defaultValue={item.category ?? ''} autoComplete="off" />
               <Field label="Tags" name="tags" maxLength={1000} defaultValue={item.tags?.join(', ') ?? ''} autoComplete="off" hint="Separated by commas." />
@@ -139,7 +155,7 @@ function Editor({ item, business }) {
         </section>
         <section className="card lg:sticky lg:top-6 lg:max-h-[90vh] lg:overflow-y-auto" aria-label="Preview" tabIndex={0}>
           <p className="muted mb-4 text-sm">Preview</p>
-          <Preview {...draft} />
+          <Preview {...draft} business={business} />
         </section>
       </div>
     </>
@@ -214,7 +230,7 @@ export function ContentItem({ business, user }) {
           <button type="button" className="button button-plain mt-3" onClick={() => setAsking('')}>Cancel</button>
         </Section>
       )}
-      <section className="card mt-6" aria-label="Preview"><Preview {...item} /></section>
+      <section className="card mt-6" aria-label="Preview"><Preview {...item} business={business} /></section>
       {facts.length > 0 && <Section title="Details"><dl className="grid gap-5 sm:grid-cols-2">{facts.map(([label, value]) => <div key={label}><dt className="muted text-sm">{label}</dt><dd className="mt-0.5 break-words" dir="auto">{value}</dd></div>)}</dl></Section>}
       <Section title="Versions">
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -243,7 +259,7 @@ function Version({ version, item, business, writes, onRestore }) {
       <Problem error={error} />
       {text && (
         <div className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-          <Preview {...text} />
+          <Preview {...text} business={business} />
           {writes && <Confirm label="Put this text back" question={`Put version ${version.number} back? It is added as a new draft, so the current text stays in this list.`} yes="Yes, put it back" onYes={onRestore} />}
         </div>
       )}
