@@ -88,6 +88,7 @@ model organization {
   versions     contentVersion[]
   site         site?
   publications publication[]
+  files        file[]
 }
 
 model member {
@@ -479,4 +480,22 @@ model publication {
   @@unique([organizationId, contentId])
   @@unique([organizationId, slug])
   @@index([organizationId, kind, firstPublishedAt])
+}
+
+/// An image or PDF. Its bytes never change. A text shows it by writing its id, and only then can visitors see it.
+model file {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
+  description    String? // what an image shows, for people who cannot see it
+  type           String // image/jpeg, image/png or application/pdf, found in the bytes themselves
+  size           Int // the database counts the bytes
+  width          Int? // of an image, in pixels
+  height         Int?
+  data           Bytes
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, id])
 }

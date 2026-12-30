@@ -214,6 +214,98 @@ test('an approved text goes online by itself at the planned time', async ({ pers
   for (const line of ['planned when a text goes online', 'cancelled a planned time for a text', 'published a text on the website']) await expect(page.getByText(`Ada Berg ${line}`).first()).toBeVisible();
 });
 
+test('an image and a PDF are added, shown to visitors and deleted', async ({ person }, info) => {
+  const [ada, visitor] = [await person('Ada Berg'), await person('Visitor')];
+  const { page } = ada;
+  await start(ada);
+  await page.goto('/website');
+  const address = `files-${Date.now()}`;
+  await fill(page, { Address: address });
+  await page.getByLabel('Language').selectOption('English');
+  await press(page, 'Set up the website');
+  await press(page, 'Open the website');
+  await press(page, 'Yes, open it');
+  await expect(page.getByText('Your website is open:')).toBeVisible();
+
+  // A real photo that says where it was taken, and that has to be turned.
+  const shot = await page.screenshot({ type: 'jpeg' });
+  const turned = Buffer.from('4d4d002a00000008000101120003000000010006000000000000', 'hex');
+  const hidden = Buffer.concat([Buffer.from('Exif\0\0'), turned, Buffer.from('GPS-53.07-8.80')]);
+  const photo = Buffer.concat([shot.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, hidden.length + 2]), hidden, shot.subarray(2)]);
+  await page.goto('/edit-content?kind=page');
+  await fill(page, { Title: 'Our bakery', Text: 'First line.\n\nLast line.' });
+  await page.getByLabel('Text', { exact: true }).evaluate((field) => { field.focus(); field.setSelectionRange(11, 11); });
+  await press(page, 'Add an image or PDF');
+  const picker = page.getByRole('group', { name: 'Images and files' });
+  await picker.getByLabel('Search files').press('Enter');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Our bakery');
+  const choose = (name, mimeType, buffer) => page.getByLabel('New image or PDF').setInputFiles({ name, mimeType, buffer });
+  await choose('notes.txt', 'text/plain', Buffer.from('hello'));
+  await press(page, 'Add file');
+  await expect(picker.getByRole('alert')).toContainText('This file cannot be used.');
+  await choose('shop.jpg', 'image/jpeg', photo);
+  await page.getByLabel('Description of the file').fill('The [new] shop');
+  await press(page, 'Add file');
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByLabel('Text', { exact: true })).toHaveValue(/^First line\.\n\n!\[The new shop\]\([0-9a-f-]{36}\)\n\nLast line\.$/);
+  const image = preview(page).getByRole('img', { name: 'The new shop' });
+  const width = (img) => img.evaluate((element) => element.decode().then(() => [element.naturalWidth, element.naturalHeight]));
+  const [w, h] = await width(image);
+  expect(Math.max(w, h)).toBeLessThanOrEqual(1600);
+  expect(h / w, 'it was turned').toBeCloseTo(await page.evaluate(() => window.innerWidth / window.innerHeight), 1);
+
+  await press(page, 'Add an image or PDF');
+  await choose('prices.pdf', 'application/pdf', Buffer.from('%PDF-1.7\n1 0 obj\nendobj\n%%EOF\n'));
+  await page.getByLabel('Description of the file').fill('Our prices');
+  // What is written while a file is on its way stays.
+  await page.route('**/files?*name=*', async (route) => { await fill(page, { Summary: 'Written meanwhile' }); await route.continue(); });
+  await press(page, 'Add file');
+  await expect(preview(page).getByRole('link', { name: 'Our prices' })).toBeVisible();
+  await expect(page.getByLabel('Summary')).toHaveValue('Written meanwhile');
+  await press(page, 'Add an image or PDF');
+  await expect(picker.getByRole('listitem')).toHaveCount(2);
+  await picture(page, info, 'file-picker');
+  await press(page, 'Close');
+  await press(page, 'Save draft');
+  await press(page, 'Approve');
+  await press(page, 'Publish');
+  await press(page, 'Yes, publish');
+  await expect(page.getByText('On the website, since')).toBeVisible();
+
+  await visitor.page.goto(`/site/${address}/our-bakery`);
+  const seen = visitor.page.getByRole('img', { name: 'The new shop' });
+  expect(await width(seen)).toEqual([w, h]);
+  const received = await (await visitor.page.request.get(await seen.getAttribute('src'))).body();
+  expect(received.includes('GPS-53') || received.includes('Exif')).toBe(false);
+  expect(await visitor.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'too wide').toBeLessThanOrEqual(0);
+  await picture(visitor.page, info, 'public-image');
+  const download = visitor.page.waitForEvent('download');
+  await visitor.page.getByRole('link', { name: 'Our prices' }).click();
+  expect((await download).suggestedFilename()).toBe('prices.pdf');
+
+  // A file in use stays. Once no text shows it, it can go.
+  const text = page.url();
+  await page.goto('/files');
+  await page.getByRole('link', { name: 'shop.jpg' }).click();
+  await expect(page.getByRole('region', { name: 'Used in' }).getByRole('link', { name: 'Our bakery' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await page.goto(text);
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await fill(page, { Text: 'Without a photo.' });
+  await press(page, 'Save draft');
+  await press(page, 'Take offline');
+  await press(page, 'Yes, take it offline');
+  await expect.poll(async () => (await visitor.page.request.get(`/site/${address}/our-bakery`)).status()).toBe(404);
+  await page.goto('/files');
+  await page.getByRole('link', { name: 'shop.jpg' }).click();
+  await press(page, 'Delete');
+  await press(page, 'Yes, delete it');
+  await expect(page.getByRole('heading', { name: 'Images and files', level: 1 })).toBeVisible();
+  await expect(page.getByText('1 file.')).toBeVisible();
+  await open(ada, 'Activity log');
+  for (const line of ['added an image or file', 'deleted an image or file']) await expect(page.getByText(`Ada Berg ${line}`).first()).toBeVisible();
+});
+
 test('questions from the demo come over as drafts', async ({ person }, info) => {
   const ada = await person('Ada Berg');
   const { page } = ada;

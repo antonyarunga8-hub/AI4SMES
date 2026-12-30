@@ -70,6 +70,7 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app content_version': 'SELECT', // and INSERT of the current version
     'ai4smes_app deal': work,
     'ai4smes_app expense': work,
+    'ai4smes_app file': 'DELETE,INSERT,SELECT',
     'ai4smes_app finance_settings': work,
     'ai4smes_app invoice': work,
     'ai4smes_app member': 'SELECT',

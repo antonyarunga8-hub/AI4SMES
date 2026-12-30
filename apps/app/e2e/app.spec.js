@@ -282,6 +282,13 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   }
   await page.goto('/edit-content?kind=page');
   for (const [label, value] of Object.entries({ Title: long, Summary: long, Text: `## ${long}\n- ${long}\n[${long}](https://example.com/${long})`, Category: long, Tags: long.slice(0, 50), 'Title for search engines': long })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('button', { name: 'Add an image or PDF' }).click();
+  await page.getByLabel('New image or PDF').setInputFiles({ name: `${long}.png`, mimeType: 'image/png', buffer: await page.screenshot() });
+  await page.getByLabel('Description of the file').fill(long);
+  await page.getByRole('button', { name: 'Add file' }).click();
+  await expect(page.getByRole('region', { name: 'Preview' }).getByRole('img')).toBeVisible();
+  await page.getByRole('button', { name: 'Add an image or PDF' }).click();
+  await expect(page.getByText('1 file.')).toBeVisible();
   await page.getByRole('heading', { level: 1 }).focus();
   await check('edit-content');
   await page.getByRole('button', { name: 'Save draft' }).click();
@@ -313,6 +320,12 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await page.goto(`/site/${address}/${long.toLowerCase()}`);
   await expect(page.getByRole('heading', { name: long, level: 1 })).toBeVisible();
   await check('public-page', { plain: true });
+  await page.goto('/files');
+  await expect(page.getByText('1 file.')).toBeVisible();
+  await check('files');
+  await page.getByRole('link', { name: `${long}.png` }).click();
+  await expect(page.getByRole('region', { name: 'Used in' })).toContainText(long);
+  await check('file');
   for (const name of ['content', 'import-questions']) {
     await page.goto(`/${name}`);
     if (name === 'content') await expect(page.getByRole('main')).toContainText(long);
