@@ -245,6 +245,46 @@ test('expenses, lists, and exact sums for a month', async () => {
   assert.match((await cleo.get(`${cleo.base}/export/expenses.csv`)).json, /\r\n2026-10-03,Flour,goods,Mill,10\.70,0\.70,EUR,R-1,20/);
 });
 
+test('invoices from the demo keep their number, date and amount, and nothing is made up', async () => {
+  const id = ok(await ada.org('create', { name: 'imported', slug: 'imported', countryCode: 'KE', currency: 'KES' })).id;
+  const base = `/api/v1/businesses/${id}`;
+  const send = (invoices, person = ada) => person.go('POST', `${base}/import/demo-invoices`, { invoices });
+  const one = (n, values) => ({ key: `demo|INV-2026-0${n}|x`, number: `INV-2026-0${n}`, client: 'Mia Ltd', phone: '+254 700 000 001', category: 'Consulting', issuedOn: '2026-08-10', paidOn: '', amount: '1500.5', currency: 'KES', ...values });
+  const all = async (query = '') => ok(await ada.get(`${base}/invoices?today=2026-12-30&${query}`)).items.map((i) => [i.number, i.status, i.total, i.due, i.currency, i.issuedOn, i.dueOn]).sort();
+
+  refused(await send([one(85)], cleo), 403);
+  refused(await send([]), 400, 'INVALID_BODY');
+  // One wrong invoice stops its whole batch.
+  for (const [values, field] of [[{ currency: '' }, 'currency'], [{ amount: '0' }, 'amount'], [{ amount: '1.5', currency: 'UGX' }, 'amount'], [{ issuedOn: 'Today' }, 'issuedOn'], [{ paidOn: '2099-01-01' }, 'paidOn']]) assert.equal(refused(await send([one(85), one(86, values)]), 400).field, field);
+  assert.deepEqual(await all(), []);
+  assert.equal(ok(await ada.get(`${base}/companies`)).total, 0);
+
+  const file = [one(85), one(86, { client: 'mia ltd', paidOn: '2026-08-12', currency: 'UGX', amount: '700', phone: 'ask Mia' }), one(86, { key: 'demo|INV-2026-086|y', client: 'Other', category: '' })];
+  assert.deepEqual(ok(await send(file), 201), { added: 3, skipped: 0, renumbered: [{ from: 'INV-2026-086', to: 'INV-2026-086 (2)' }] });
+  assert.deepEqual(ok(await send(file), 201), { added: 0, skipped: 3, renumbered: [] });
+  assert.deepEqual(await all(), [
+    ['INV-2026-085', 'open', '1500.50', '1500.50', 'KES', '2026-08-10', null],
+    ['INV-2026-086 (2)', 'open', '1500.50', '1500.50', 'KES', '2026-08-10', null],
+    ['INV-2026-086', 'paid', '700', '0', 'UGX', '2026-08-10', null]
+  ]);
+  assert.deepEqual(await all('status=overdue'), [], 'without a due date nothing is overdue');
+  assert.deepEqual(ok(await ada.get(`${base}/finance/summary?today=2026-12-30&from=2026-08-01&to=2026-08-31`)).map((s) => [s.currency, s.unpaid, s.overdue, s.invoicedTax, s.received]), [['KES', '3001.00', '0.00', '0.00', '0.00'], ['UGX', '0', '0', '0', '700']]);
+  const companies = ok(await ada.get(`${base}/companies`)).items;
+  assert.deepEqual(companies.map((c) => [c.name, c.phone]), [['Mia Ltd', '+254 700 000 001'], ['Other', '+254 700 000 001']]);
+  assert.match(ok(await ada.get(`${base}/companies/${companies[0].id}`)).notes[0].text, /INV-2026-086: ask Mia/);
+  assert.equal(ok(await ada.get(`${base}/finance/settings`)).nextNumber, 1);
+
+  // Brought over with the wrong currency, it can be made void and brought over again.
+  const wrong = ok(await ada.get(`${base}/invoices?search=INV-2026-085`)).items[0];
+  const act = (action, values) => ada.go('POST', `${base}/invoices/${wrong.id}/${action}`, { updatedAt: wrong.updatedAt, ...values });
+  const opened = ok(await ada.get(`${base}/invoices/${wrong.id}`));
+  assert.deepEqual([opened.lines[0].taxRate, opened.taxes, opened.lines[0].description], [null, [], 'Consulting']);
+  assert.match(opened.message, /no tax and no due date/);
+  ok(await act('void', { reason: 'Wrong currency' }), 201);
+  assert.deepEqual(ok(await send([one(85, { currency: 'USD' })]), 201), { added: 1, skipped: 0, renumbered: [{ from: 'INV-2026-085', to: 'INV-2026-085 (2)' }] });
+  ok(await ada.org('set-active', { organizationId: ada.organizationId }));
+});
+
 test('finance is closed to other businesses and other roles, even without the server', async () => {
   const invoice = await ada.issued({ customerName: 'Secret' });
   const paths = ['invoices', `invoices/${invoice.id}`, 'expenses', 'finance/summary', 'finance/settings', 'export/invoices.csv', 'export/expenses.csv'];
@@ -262,6 +302,7 @@ test('finance is closed to other businesses and other roles, even without the se
     for (const path of paths) refused(await ben.get(`${ada.base}/${path}`), 403, 'NOT_ALLOWED');
     refused(await ben.send('invoices', bill()), 403, 'NOT_ALLOWED');
     refused(await ben.send('expenses', { name: 'x' }), 403, 'NOT_ALLOWED');
+    refused(await ben.send('import/demo-invoices', { invoices: [] }), 403, 'NOT_ALLOWED');
     for (const action of ['issue', 'void', 'payments']) refused(await ben.act(invoice, action, {}), 403, 'NOT_ALLOWED');
     refused(await ben.go('PATCH', `${ada.base}/finance/settings`, { taxName: 'x' }), 403, 'NOT_ALLOWED');
     const who = { organizationId: ada.organizationId, userId: ben.id };

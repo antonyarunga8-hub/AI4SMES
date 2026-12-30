@@ -8,7 +8,7 @@ import { Confirm, Field, Form, Link, Loading, Notice, Title, useLoaded } from '.
 
 const addressOf = (id) => `/invoice?id=${id}`;
 /** The server knows what is paid. What is overdue depends on the day where the person is. */
-const stateOf = ({ status, dueOn }) => (status === 'open' && dueOn < today() ? 'overdue' : status);
+const stateOf = ({ status, dueOn }) => (status === 'open' && dueOn && dueOn < today() ? 'overdue' : status);
 const Figure = ({ label, amount, currency, alarm }) => (
   <div><dt className="muted text-sm">{label}</dt><dd className={`mt-0.5 font-semibold ${alarm ? 'text-red-700 dark:text-red-300' : ''}`}>{money({ amount, currency })}</dd></div>
 );
@@ -95,7 +95,7 @@ export function Invoices({ business }) {
                 <li key={invoice.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:justify-between sm:gap-6">
                   <div className="min-w-0">
                     <Link to={addressOf(invoice.id)} className="link break-words">{invoice.number ?? 'Draft'} · {invoice.customerName}</Link>
-                    <p className="muted text-sm">{dayText(invoice.issuedOn)}{state !== 'paid' && <>, due {dayText(invoice.dueOn)}</>}</p>
+                    <p className="muted text-sm">{dayText(invoice.issuedOn)}{state !== 'paid' && invoice.dueOn && <>, due {dayText(invoice.dueOn)}</>}</p>
                   </div>
                   <div className="shrink-0 text-sm sm:text-right">
                     <p className="font-semibold">{money({ amount: invoice.total, currency: invoice.currency })}</p>
@@ -109,7 +109,8 @@ export function Invoices({ business }) {
         </>
       )}
       <Month business={business} />
-      <p className="mt-6 text-sm"><a className="link" href={records.exportAddress('invoices')} download>Download all issued invoices as CSV</a></p>
+      <p className="mt-6 text-sm"><Link to="/import-invoices">Bring invoices over from the demo</Link></p>
+      <p className="mt-3 text-sm"><a className="link" href={records.exportAddress('invoices')} download>Download all issued invoices as CSV</a></p>
     </>
   );
 }
@@ -195,6 +196,8 @@ export function EditInvoice({ business }) {
 /** The invoice as the customer sees it. A draft shows today's settings. */
 function Sheet({ invoice, seller }) {
   const { currency } = invoice;
+  // An imported invoice may not say whether tax was in it.
+  const knowsTax = invoice.taxes.length > 0;
   const amount = (value) => money({ amount: value, currency });
   const heading = { draft: 'Draft, not an invoice yet', discarded: 'Discarded draft', void: 'Invoice, void' }[invoice.status] ?? 'Invoice';
   const sum = (label, value, strong) => <div className={`flex flex-wrap justify-between gap-x-4 ${strong ? 'text-lg font-bold' : ''}`}><dt>{label}</dt><dd className="ml-auto">{amount(value)}</dd></div>;
@@ -209,7 +212,7 @@ function Sheet({ invoice, seller }) {
         <div>
           <p className="text-lg font-bold">{heading}</p>
           <dl className="text-sm">
-            {[['Number', invoice.number], ['Date', dayText(invoice.issuedOn)], ['Due', dayText(invoice.dueOn)]].filter(([, value]) => value).map(([label, value]) => <div key={label} className="flex gap-2"><dt className="muted">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+            {[['Number', invoice.number], ['Date', dayText(invoice.issuedOn)], ['Due', invoice.dueOn && dayText(invoice.dueOn)]].filter(([, value]) => value).map(([label, value]) => <div key={label} className="flex gap-2"><dt className="muted">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
           </dl>
         </div>
       </div>
@@ -220,18 +223,18 @@ function Sheet({ invoice, seller }) {
         {invoice.customerTaxNumber && <p className="text-sm">Tax number: {invoice.customerTaxNumber}</p>}
       </div>
       <table className="mt-6 w-full text-left">
-        <thead><tr className="muted border-b border-slate-300 text-sm dark:border-slate-700"><th scope="col" className="py-2 font-semibold">Item</th><th scope="col" className="py-2 text-right font-semibold">Without tax</th></tr></thead>
+        <thead><tr className="muted border-b border-slate-300 text-sm dark:border-slate-700"><th scope="col" className="py-2 font-semibold">Item</th><th scope="col" className="py-2 text-right font-semibold">{knowsTax ? 'Without tax' : 'Amount'}</th></tr></thead>
         <tbody>
           {invoice.lines.map((line, index) => (
             <tr key={index} className="break-inside-avoid border-b border-slate-200 align-top dark:border-slate-800">
-              <td className="py-2 pr-4 [overflow-wrap:anywhere]">{line.description}<span className="muted block text-sm">{line.quantity} × {amount(line.unitPrice)}, {seller.taxName} {line.taxRate}%</span></td>
+              <td className="py-2 pr-4 [overflow-wrap:anywhere]">{line.description}<span className="muted block text-sm">{line.quantity} × {amount(line.unitPrice)}{line.taxRate !== null && `, ${seller.taxName} ${line.taxRate}%`}</span></td>
               <td className="whitespace-nowrap py-2 text-right">{amount(line.net)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <dl className="ml-auto mt-4 max-w-sm break-inside-avoid space-y-1">
-        {sum('Without tax', invoice.net)}
+        {knowsTax && sum('Without tax', invoice.net)}
         {invoice.taxes.map(({ rate, net, tax }) => <React.Fragment key={rate}>{sum(`${seller.taxName} ${rate}% on ${amount(net)}`, tax)}</React.Fragment>)}
         {sum('Total', invoice.total, true)}
         {isMore(invoice.paid) && <>{sum('Paid', invoice.paid)}{sum('Left to pay', invoice.due, true)}</>}

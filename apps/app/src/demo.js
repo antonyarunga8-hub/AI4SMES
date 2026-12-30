@@ -8,10 +8,18 @@ const SAMPLES = [
   { id: 4, name: 'Uganda Agro Trade', contact: 'Josephine Musisi', location: 'Kampala', stage: 'Qualified', val: 210000, source: 'LinkedIn AI Agent', phone: '+256 701 234 567' },
   { id: 5, name: 'Kigali Logistics Hub', contact: 'Paul Nkurunziza', location: 'Kigali', stage: 'Closed Won', val: 150000, source: 'Direct Referral', phone: '+250 788 123 456' }
 ];
+const SAMPLE_INVOICES = [
+  { id: 'INV-2026-084', client: 'Westlands Electronics', amount: 25000, status: 'Paid', date: '2026-08-02', category: 'Retail Supply', phone: '+254 712 345 678' },
+  { id: 'INV-2026-083', client: 'Kazi Tech Solutions', amount: 45000, status: 'Overdue', date: '2026-07-28', category: 'IT Consulting', phone: '+254 722 987 654' },
+  { id: 'INV-2026-082', client: 'Safari Supplies Ltd', amount: 18500, status: 'Pending', date: '2026-08-03', category: 'Hardware', phone: '+254 733 112 233' },
+  { id: 'INV-2026-081', client: 'Amani Retailers', amount: 32000, status: 'Pending', date: '2026-08-01', category: 'Wholesale', phone: '+254 701 445 566' },
+  { id: 'INV-2026-080', client: 'Kilimani Medical Center', amount: 88000, status: 'Paid', date: '2026-07-25', category: 'Equipment', phone: '+254 788 990 011' }
+];
+// Without a phone number for the customer, the demo saved the number of the business itself, or one of these.
+const NOT_THEIRS = ['+254 712 000 111', '+254 700 000 000'];
 const STAGES = { Discovery: 'discovery', Qualified: 'qualified', Negotiation: 'negotiation', 'Closed Won': 'won' };
-// Other records in the file, and the ids of the demo's own samples.
+// Records that cannot be brought over yet, and the ids of the demo's own samples.
 const OTHERS = {
-  invoices: ['INV-2026-080', 'INV-2026-081', 'INV-2026-082', 'INV-2026-083', 'INV-2026-084'],
   campaigns: [1, 2],
   faqs: [1, 2, 3]
 };
@@ -26,15 +34,21 @@ const list = (data, name) => {
 };
 const text = (value) => (typeof value === 'string' || typeof value === 'number' ? String(value).replace(/\s+/g, ' ').trim() : '');
 
+/** Whether the person added a record, or it came with the demo and was changed or not. */
+function kindOf(item, samples) {
+  const sample = samples.find((s) => s.id === item.id);
+  if (!sample) return 'own';
+  return Object.entries(sample).every(([field, value]) => item[field] === value) ? 'sample' : 'changed';
+}
+/** Anything but a plain amount is shown, never guessed. */
+const isPlain = (value) => typeof value === 'number' && value >= 0 && /^\d{1,12}(\.\d{1,4})?$/.test(String(value));
+
 function readLead(lead) {
-  const sample = SAMPLES.find((s) => s.id === lead.id);
-  const same = sample && Object.entries(sample).every(([field, value]) => lead[field] === value);
   const value = lead.val;
-  // The demo saved 0 when the field was empty. Anything but a plain amount is shown, never guessed.
-  const plain = typeof value === 'number' && value >= 0 && /^\d{1,12}(\.\d{1,4})?$/.test(String(value));
+  const plain = isPlain(value); // The demo saved 0 when the field was empty.
   const phone = text(lead.phone);
   return {
-    kind: !sample ? 'own' : same ? 'sample' : 'changed',
+    kind: kindOf(lead, SAMPLES),
     // The stage may change in the demo later, so it is not part of the key.
     key: `demo|${text(lead.id)}|${text(lead.name)}`.slice(0, 300),
     company: text(lead.name),
@@ -50,6 +64,28 @@ function readLead(lead) {
   };
 }
 
+const unusable = (what, value) => (text(value) ? `Its ${what} “${text(value)}” cannot be used.` : `It has no ${what}.`);
+
+function readInvoice(invoice, ownPhone) {
+  const phone = text(invoice.phone);
+  const usable = isPlain(invoice.amount) && invoice.amount > 0;
+  const day = /^20\d\d-\d\d-\d\d$/.test(invoice.date) ? invoice.date : '';
+  return {
+    kind: kindOf(invoice, SAMPLE_INVOICES),
+    // It may be marked as paid in the demo later, so that is not part of the key.
+    key: `demo|${text(invoice.id)}|${text(invoice.date)}|${text(invoice.amount)}|${text(invoice.client)}`.slice(0, 300),
+    number: text(invoice.id),
+    client: text(invoice.client),
+    phone: phone === ownPhone || NOT_THEIRS.includes(phone) ? '' : phone,
+    category: text(invoice.category),
+    issuedOn: day,
+    paid: invoice.status === 'Paid',
+    amount: usable ? String(invoice.amount) : '',
+    // Without these there is no invoice to bring over.
+    problem: !usable ? unusable('amount', invoice.amount) : !day ? unusable('date', invoice.date) : !text(invoice.id) ? 'It has no number.' : ''
+  };
+}
+
 /** What the file contains, or null if it is not such a file. */
 export function readDemoFile(contents) {
   let file;
@@ -59,13 +95,19 @@ export function readDemoFile(contents) {
     return null;
   }
   if (file?.format !== 'ai4smes-browser-export' || file.version !== 1 || !file.data || typeof file.data !== 'object') return null;
-  const leads = list(file.data, 'leads');
-  let currency = '';
-  try { currency = text(JSON.parse(file.data.ai4smes_profile).currency); } catch { /* Only a hint for the person. */ }
+  let profile = {};
+  try { profile = JSON.parse(file.data.ai4smes_profile) ?? {}; } catch { /* Only a hint for the person. */ }
+  const kinds = {};
+  for (const [name, readOne, named] of [['leads', readLead, 'company'], ['invoices', (item) => readInvoice(item, text(profile.phone)), 'client']]) {
+    const items = list(file.data, name);
+    kinds[name] = {
+      items: (items ?? []).map(readOne).filter((item) => item[named]),
+      damaged: items === null || Object.keys(file.data).some((key) => key.startsWith(`ai4smes_${name}_damaged_`))
+    };
+  }
   return {
-    leads: (leads ?? []).map(readLead).filter((lead) => lead.company),
-    unreadable: leads === null || Object.keys(file.data).some((key) => key.startsWith('ai4smes_leads_damaged_')),
-    currency,
+    ...kinds,
+    currency: text(profile.currency),
     others: Object.entries(OTHERS).map(([name, samples]) => ({ name, count: (list(file.data, name) ?? []).filter((item) => !samples.includes(item.id)).length })).filter(({ count }) => count)
   };
 }

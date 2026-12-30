@@ -171,3 +171,57 @@ test('expenses, and who may see finance', async ({ person }, info) => {
   await expect(ben.page.getByLabel('Reference')).toHaveValue('R-1');
   await expect(ben.page.getByRole('link', { name: 'Activity log' })).toHaveCount(0);
 });
+
+test('invoices from the demo come over as they were, with what the person adds', async ({ person }, info) => {
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await start(ada);
+  await open(ada, 'Invoices');
+  await page.getByRole('link', { name: 'Bring invoices over from the demo' }).click();
+  const sample = { id: 'INV-2026-084', client: 'Westlands Electronics', amount: 25000, status: 'Paid', date: '2026-08-02', category: 'Retail Supply', phone: '+254 712 345 678' };
+  const mine = { id: 'INV-2026-090', date: '2026-08-10', status: 'Pending', client: 'Lagos Prints', amount: 750.5, category: 'Consulting', phone: '+234 1 555' };
+  const invoices = [
+    { ...mine, id: 'INV-2026-092', client: 'Broken Ltd', amount: null }, { ...mine, id: 'INV-2026-091', client: 'Accra Foods', amount: 90, status: 'Paid' }, mine,
+    sample, { ...sample, id: 'INV-2026-083', client: 'Kazi Tech Solutions', status: 'Paid' }
+  ];
+  const file = { format: 'ai4smes-browser-export', version: 1, data: { ai4smes_invoices: JSON.stringify(invoices), ai4smes_leads: '[]', ai4smes_profile: JSON.stringify({ currency: 'KES', phone: '+234 1 555' }) } };
+  const choose = () => page.getByLabel('Data file from the demo').setInputFiles({ name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await choose();
+  const yours = page.getByRole('region', { name: 'Your invoices' });
+  await expect(yours.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await expect(yours).toContainText('It has no amount. It cannot be brought over.');
+  // The demo filled in the number of the business itself.
+  await expect(yours).not.toContainText('+234 1 555');
+  await expect(page.getByRole('region', { name: 'Unchanged sample invoices' }).getByRole('checkbox', { checked: false })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Changed sample invoices', exact: true }).getByRole('checkbox', { checked: false })).toHaveCount(1);
+
+  const button = page.getByRole('button', { name: 'Add 2 invoices to Berg Bakery' });
+  await page.getByLabel('Currency of the amounts').selectOption('NGN');
+  await expect(page.getByText('Choose the payment day of 1 paid invoice first.')).toBeVisible();
+  await expect(button).toBeDisabled();
+  await page.getByLabel('Currency of INV-2026-091 · Accra Foods').selectOption('GHS');
+  await page.getByLabel('Day the paid ones were paid').fill('2026-08-20');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'too wide').toBeLessThanOrEqual(0);
+  await picture(page, info, 'import-invoices');
+  await button.click();
+  await expect(page.getByText('2 invoices were added.')).toBeVisible();
+  await page.getByRole('link', { name: 'See your invoices' }).click();
+  await expect(page.getByRole('link', { name: 'INV-2026-091 · Accra Foods' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Owed to you today' })).toContainText('NGN 750.50');
+  await expect(page.getByRole('main')).not.toContainText('Westlands');
+  await page.getByRole('link', { name: 'INV-2026-090 · Lagos Prints' }).click();
+  await expect(page.getByText('Unpaid. Added by Ada Berg')).toBeVisible();
+  const sheet = page.getByRole('region', { name: 'Invoice', exact: true });
+  await expect(sheet).toContainText('recorded no tax and no due date');
+  await expect(sheet).not.toContainText('%');
+  await expect(sheet).not.toContainText('Without tax');
+  await picture(page, info, 'imported-invoice');
+
+  // Again: nothing is added twice.
+  await page.goto('/import-invoices');
+  await choose();
+  await page.getByLabel('Currency of the amounts').selectOption('NGN');
+  await page.getByLabel('Day the paid ones were paid').fill('2026-08-20');
+  await button.click();
+  await expect(page.getByText('0 invoices were added. 2 had been added before')).toBeVisible();
+});
