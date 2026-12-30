@@ -1,8 +1,8 @@
-import { Body, Controller, ForbiddenException, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Inject, Param, Post } from '@nestjs/common';
 import { Session } from '@thallesp/nestjs-better-auth';
 import { amount, asObject, currency, line, oneOf, phone, read, refuse, type Rules } from './input.js';
 import { toMinor } from './money.js';
-import { Workspace, isManager, type CurrentSession } from './workspace.js';
+import { Workspace, need, type CurrentSession } from './workspace.js';
 
 const LARGEST_BATCH = 50;
 const lead: Rules = {
@@ -28,7 +28,7 @@ export class ImportController {
   @Post('demo-leads')
   leads(@Session() session: CurrentSession, @Param('business') business: string, @Body() body: unknown) {
     return this.workspace.run(session, business, async ({ t, role, organizationId, userId }) => {
-      if (!isManager(role)) throw new ForbiddenException({ code: 'NOT_ALLOWED', message: 'Only owners and admins can import.' });
+      need({ role }, 'records.manage');
       const { leads } = asObject(body);
       if (!Array.isArray(leads) || !leads.length || leads.length > LARGEST_BATCH) return refuse('INVALID_BODY', 'leads', `Send 1 to ${LARGEST_BATCH} leads.`);
       const owned = { organizationId, createdById: userId };

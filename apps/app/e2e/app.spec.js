@@ -63,7 +63,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await expect(ben.page.getByText('Saved.')).toBeVisible();
   await open(ben, 'Members');
   await expect(ben.page.getByLabel('Role of Ada Berg')).toHaveCount(0);
-  await expect(ben.page.getByLabel('Role', { exact: true }).getByRole('option')).toHaveText(['Admin', 'Member']);
+  await expect(ben.page.getByLabel('Role', { exact: true }).getByRole('option')).toHaveText(['Admin', 'Sales manager', 'Member', 'Viewer']);
 
   // Ada corrects the currency, and the log says who did what.
   await page.reload();

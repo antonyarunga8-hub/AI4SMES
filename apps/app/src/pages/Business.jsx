@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { countries, countryName, currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
@@ -147,6 +147,8 @@ function Invitations({ business }) {
 }
 
 export function Members({ user, business, onChange }) {
+  // Someone may have joined since the app was opened.
+  useEffect(() => { onChange().catch(() => {}); }, [onChange]);
   return (
     <>
       <Title>Members</Title>
@@ -155,7 +157,7 @@ export function Members({ user, business, onChange }) {
           {business.members.map((member) => <Member key={member.id + member.role} {...{ member, user, business, onChange }} />)}
         </ul>
       </section>
-      {business.role !== 'member' && <Invitations business={business} />}
+      {business.can.includes('business.manage') && <Invitations business={business} />}
     </>
   );
 }

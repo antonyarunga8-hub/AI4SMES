@@ -84,7 +84,7 @@ This starts the same server together with its screens. Open http://localhost:300
 
 #### What works there now
 
-- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and the roles owner, admin and member
+- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and five roles: owner, admin, sales manager, member and viewer
 - **Customers**: contacts and companies with search, a warning about duplicates, and CSV export
 - **Deals**: five stages from Discovery to Won or Lost. Amounts are exact, and each keeps its own currency
 - **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
@@ -92,6 +92,8 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Activity log** of every change. Records are archived, never deleted
 
 Invoices, marketing, content, suppliers, AI, automation, integrations and mobile apps are not built yet.
+
+`apps/api/src/access.ts` lists what each role may do. A viewer sees records but changes nothing, and the database refuses it too.
 
 #### Addresses for other programs
 
@@ -104,7 +106,7 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/<kind>` | Adds a record. A likely duplicate answers 409 unless `allowDuplicate` is `true` |
 | `PATCH …/<kind>/<id>` | Changes the fields sent. `updatedAt` must be the version you read, or the answer is 409 |
 | `GET …/pipeline` | Deals and exact totals per stage and currency |
-| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners and admins |
+| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers |
 
 Amounts are text such as `"1250.50"` with a `currency`. Errors have a `code` and, for wrong input, the `field`.
 

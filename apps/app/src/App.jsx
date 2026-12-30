@@ -35,11 +35,11 @@ const pages = [
   { path: '/deals', label: 'Deals', icon: Handshake, Page: Pipeline, wide: true },
   { path: '/tasks', label: 'Tasks', icon: ListChecks, Page: Tasks },
   { path: '/members', label: 'Members', icon: Users, Page: Members },
-  { path: '/activity', label: 'Activity log', icon: History, Page: Activity, managers: true },
-  { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, managers: true },
+  { path: '/activity', label: 'Activity log', icon: History, Page: Activity, needs: 'business.manage' },
+  { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, needs: 'business.manage' },
   // Screens of one record belong to a list in the menu.
   { path: '/contact', under: '/customers', Page: Record, kind: 'contacts' },
-  { path: '/import', under: '/customers', Page: Import, managers: true },
+  { path: '/import', under: '/customers', Page: Import, needs: 'records.manage' },
   { path: '/company', under: '/customers', Page: Record, kind: 'companies' },
   { path: '/deal', under: '/deals', Page: Record, kind: 'deals' }
 ];
@@ -47,7 +47,7 @@ const pages = [
 function Workspace({ user, businesses, business, onChange, onSwitch }) {
   const { path } = useAddress();
   const { busy, error, run } = useAction();
-  const visible = pages.filter((page) => !page.managers || business.role !== 'member');
+  const visible = pages.filter((page) => !page.needs || business.can.includes(page.needs));
   const page = visible.find((p) => p.path === path);
   const place = page?.under ?? path;
   useEffect(() => { if (!page) navigate('/', { replace: true }); }, [page]);

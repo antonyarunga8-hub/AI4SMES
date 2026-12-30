@@ -117,6 +117,20 @@ function Fields({ kind, business, record = {}, me }) {
   );
 }
 
+/** The same details for someone who cannot change them. */
+function Facts({ kind, business, record }) {
+  const link = (to, item) => item && <Link to={addressOf(to, item.id)}>{item.name}</Link>;
+  const facts = {
+    companies: () => [['Website', record.website], ['Email', record.email], ['Phone', record.phone], ['City', record.city], ['Country', record.countryCode && countryName(record.countryCode)]],
+    contacts: () => [['Job title', record.jobTitle], ['Email', record.email], ['Phone', record.phone], ['Source', record.source], ['Company', link('companies', record.company)]],
+    deals: () => [['Amount', record.amount && money(record)], ['Stage', stages[record.stage]], ['Why it was lost', record.lostReason], ['Expected close', record.expectedClose && dayText(record.expectedClose)], ['Source', record.source],
+      ['Responsible', personName(business, record.ownerId)], ['Company', link('companies', record.company)], ['Contact', link('contacts', record.contact)]]
+  }[kind]().filter(([, value]) => value);
+  return facts.length
+    ? <dl className="grid gap-5 sm:grid-cols-2">{facts.map(([label, value]) => <div key={label}><dt className="muted text-sm">{label}</dt><dd className="mt-0.5 break-words">{value}</dd></div>)}</dl>
+    : <p className="muted text-sm">Nothing more is saved.</p>;
+}
+
 const userId = (business, user) => business.members.find((m) => m.email === user.email)?.userId;
 // A currency without an amount says nothing.
 const clean = ({ allowDuplicate, ...values }) => ({ ...values, ...('amount' in values && !values.amount ? { currency: '' } : {}), ...(allowDuplicate ? { allowDuplicate: true } : {}) });
@@ -157,7 +171,7 @@ function CustomerList({ kind, business, user }) {
       <div className="flex flex-wrap items-center gap-2">
         {['contacts', 'companies'].map((other) => <Link key={other} to={`/customers?show=${other}`} aria-current={other === kind ? 'true' : undefined} className={`button ${other === kind ? 'button-main' : 'button-plain'}`}>{other === 'contacts' ? 'Contacts' : 'Companies'}</Link>)}
         <span className="flex-1" />
-        {!adding && <button type="button" className="button button-main" onClick={() => setAdding(true)}>{KINDS[kind].add}</button>}
+        {!adding && business.can.includes('records.write') && <button type="button" className="button button-main" onClick={() => setAdding(true)}>{KINDS[kind].add}</button>}
       </div>
       {adding && <AddRecord {...{ kind, business, user }} onCancel={() => setAdding(false)} />}
       <div className="mt-6 flex flex-wrap items-end gap-4">
@@ -187,8 +201,8 @@ function CustomerList({ kind, business, user }) {
           )}
         </>
       )}
-      {business.role !== 'member' && <p className="mt-6 text-sm"><Link to="/import">Bring leads over from the demo</Link></p>}
-      {business.role !== 'member' && !archived && data?.total > 0 && <p className="mt-3 text-sm"><a className="link" href={recordsOf(business).exportAddress(kind)} download>Download all {kind} as CSV</a></p>}
+      {business.can.includes('records.manage') && <p className="mt-6 text-sm"><Link to="/import">Bring leads over from the demo</Link></p>}
+      {business.can.includes('records.manage') && !archived && data?.total > 0 && <p className="mt-3 text-sm"><a className="link" href={recordsOf(business).exportAddress(kind)} download>Download all {kind} as CSV</a></p>}
     </>
   );
 }
@@ -200,7 +214,7 @@ function Task({ task, business, onChange }) {
   return (
     <li className="py-3">
       <label className="flex items-start gap-3">
-        <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={Boolean(task.doneAt)} disabled={busy} onChange={(event) => { const done = event.target.checked; run(async () => { await recordsOf(business).change('tasks', task, { done }); onChange(); }); }} />
+        <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={Boolean(task.doneAt)} disabled={busy || !business.can.includes('records.write')} onChange={(event) => { const done = event.target.checked; run(async () => { await recordsOf(business).change('tasks', task, { done }); onChange(); }); }} />
         <span className="min-w-0 break-words font-semibold">{task.name}</span>
       </label>
       <p className="muted ml-8 text-sm">
@@ -241,7 +255,7 @@ export function Tasks({ business, user }) {
       {data && !data.total && <p className="muted mt-2">{done ? 'No completed tasks.' : 'No open tasks.'}</p>}
       {data?.total > 0 && <div className="card mt-2 py-1 sm:py-2"><TaskList tasks={data.items} business={business} onChange={reload} /></div>}
       {data?.total > data?.items.length && <p className="muted mt-2 text-sm">The first {data.items.length} of {data.total} are shown.</p>}
-      <Section title="Add a task"><AddTask {...{ business, user }} onChange={reload} /></Section>
+      {business.can.includes('records.write') && <Section title="Add a task"><AddTask {...{ business, user }} onChange={reload} /></Section>}
     </>
   );
 }
@@ -254,9 +268,9 @@ function DealCard({ deal, business, onChange }) {
       <p className="muted break-words text-sm">{[deal.company?.name, deal.contact?.name].filter(Boolean).join(' · ')}</p>
       {deal.amount && <p className="mt-1 text-sm font-semibold">{money(deal)}</p>}
       {deal.expectedClose && !deal.closedAt && <p className="muted text-sm">Expected {dayText(deal.expectedClose)}</p>}
-      <select aria-label={`Stage of ${deal.name}`} className="input mt-2 text-sm" value={deal.stage} disabled={busy} onChange={(event) => { const stage = event.target.value; run(async () => { await recordsOf(business).change('deals', deal, { stage }); onChange(); }); }}>
+      {business.can.includes('records.write') && <select aria-label={`Stage of ${deal.name}`} className="input mt-2 text-sm" value={deal.stage} disabled={busy} onChange={(event) => { const stage = event.target.value; run(async () => { await recordsOf(business).change('deals', deal, { stage }); onChange(); }); }}>
         {choices(stages).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      </select>}
       <Problem error={error} />
     </li>
   );
@@ -270,7 +284,7 @@ export function Pipeline({ business, user }) {
   return (
     <>
       <Title>Deals</Title>
-      {!adding && <button type="button" className="button button-main" onClick={() => setAdding(true)}>Add deal</button>}
+      {!adding && business.can.includes('records.write') && <button type="button" className="button button-main" onClick={() => setAdding(true)}>Add deal</button>}
       {adding && <AddRecord kind="deals" {...{ business, user }} onCancel={() => setAdding(false)} />}
       <div className="mt-4"><Problem error={error} /></div>
       {!data && !error && <Loading />}
@@ -286,7 +300,7 @@ export function Pipeline({ business, user }) {
         </div>
       )}
       {more && (limit < 500 ? <button type="button" className="button button-plain mt-4" onClick={() => setLimit(limit + 50)}>Show more</button> : <p className="muted mt-4 text-sm">The newest 500 deals of each stage are shown.</p>)}
-      {business.role !== 'member' && data?.some((s) => s.count) && <p className="mt-6 text-sm"><a className="link" href={recordsOf(business).exportAddress('deals')} download>Download all deals as CSV</a></p>}
+      {business.can.includes('records.manage') && data?.some((s) => s.count) && <p className="mt-6 text-sm"><a className="link" href={recordsOf(business).exportAddress('deals')} download>Download all deals as CSV</a></p>}
     </>
   );
 }
@@ -305,30 +319,33 @@ export function Record({ kind, business, user }) {
   if (error) return <>{back}<Title>Not available</Title><Problem error={error} /></>;
   if (data?.id !== id) return <Loading />;
   const subject = { [KINDS[kind].field]: id };
-  const mayArchive = business.role !== 'member' || data.createdById === userId(business, user);
+  const mayChange = business.can.includes('records.write');
+  const mayArchive = business.can.includes('records.manage') || (mayChange && data.createdById === userId(business, user));
+  const mayAdd = mayChange && !data.archivedAt;
   const archive = (archived) => async () => { await records.change(kind, data, { archived }); setSaved(null); reload(); };
   return (
     <>
       {back}
       <Title intro={`Added by ${personName(business, data.createdById)}, ${timeText(data.createdAt)}`}>{data.name}</Title>
-      {data.archivedAt ? (
+      {data.archivedAt && (
         <div className="space-y-4"><Notice>This {KINDS[kind].one} is archived. It is hidden from lists, and nothing was deleted.</Notice>{mayArchive && <Confirm label="Restore" question={`Restore ${data.name}?`} yes="Yes, restore" onYes={archive(false)} />}</div>
-      ) : (
+      )}
+      {mayAdd ? (
         <Section title="Details">
           <Form key={data.updatedAt} button="Save changes" onSend={async (values) => { setSaved(null); await records.change(kind, data, clean(values)); setSaved(id); reload(); }}>
             <Fields kind={kind} business={business} record={data} />
           </Form>
           {saved === id && <div className="mt-4"><Notice>Saved.</Notice></div>}
         </Section>
-      )}
+      ) : <Section title="Details"><Facts kind={kind} business={business} record={data} /></Section>}
       {data.contacts && <Section title="Contacts"><Related kind="contacts" items={data.contacts} /></Section>}
       {data.deals && <Section title="Deals"><Related kind="deals" items={data.deals} /></Section>}
       <Section title="Open tasks">
         {data.tasks.length ? <TaskList tasks={data.tasks} business={business} onChange={reload} /> : <p className="muted text-sm">None.</p>}
-        {!data.archivedAt && <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800"><AddTask {...{ business, user, subject }} onChange={reload} /></div>}
+        {mayAdd && <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800"><AddTask {...{ business, user, subject }} onChange={reload} /></div>}
       </Section>
       <Section title="History">
-        {!data.archivedAt && (
+        {mayAdd && (
           <Form button="Add to history" onSend={async (values, form) => { await records.add('notes', { ...values, ...subject }); form.reset(); reload(); }}>
             <Field label="Type" name="kind" options={choices(noteKinds)} hint="This writes down what happened. It does not call or send anything." />
             <Field label="What happened" name="text" multiline maxLength={5000} required />
@@ -372,7 +389,7 @@ export function Home({ user, business }) {
               </div>
             ))}
           </dl>
-        ) : <p className="muted text-sm">No deals yet. <Link to="/deals">Add the first one</Link>.</p>)}
+        ) : <p className="muted text-sm">No deals yet.{business.can.includes('records.write') && <> <Link to="/deals">Add the first one</Link>.</>}</p>)}
       </Section>
       <Section title="Your next tasks">
         <Problem error={tasks.error} />
@@ -380,7 +397,7 @@ export function Home({ user, business }) {
         {tasks.data?.total > 5 && <p className="mt-3 text-sm"><Link to="/tasks">All {tasks.data.total} tasks</Link></p>}
       </Section>
       <p className="muted mt-6 max-w-prose text-sm">Invoices, marketing and the other tools are not here yet.</p>
-      {business.role !== 'member' && business.members.length === 1 && <Link to="/members" className="button button-main mt-5">Invite someone</Link>}
+      {business.can.includes('business.manage') && business.members.length === 1 && <Link to="/members" className="button button-main mt-5">Invite someone</Link>}
     </>
   );
 }

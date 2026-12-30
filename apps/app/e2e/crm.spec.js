@@ -121,7 +121,7 @@ test('search, change, archive and restore', async ({ person }) => {
   expect(await readFile(await (await download).path(), 'utf8')).toContain('Omar Said');
 });
 
-test('colleagues share records, and a change made meanwhile is not overwritten', async ({ person }) => {
+test('colleagues share records, and a change made meanwhile is not overwritten', async ({ person }, info) => {
   const [ada, ben] = [await person('Ada Berg'), await person('Ben Mori')];
   await start(ada, 'Berg Bakery');
   await open(ada, 'Members');
@@ -148,6 +148,26 @@ test('colleagues share records, and a change made meanwhile is not overwritten',
   await ada.page.getByLabel('Phone').fill('+49 30 9999');
   await ada.page.getByRole('button', { name: 'Save changes' }).click();
   await expect(ada.page.getByRole('alert')).toContainText('nothing was saved');
+
+  // As a viewer, Ben sees everything and is offered nothing he cannot do.
+  await open(ada, 'Members');
+  await ada.page.getByLabel('Role of Ben Mori').selectOption({ label: 'Viewer' });
+  await ada.page.getByRole('button', { name: 'Save role' }).click();
+  await expect(ada.page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
+  await ben.page.goto(address);
+  await expect(ben.page.getByRole('region', { name: 'Details' })).toContainText('+49 421 1234');
+  const main = ben.page.getByRole('main');
+  for (const path of [new URL(address).pathname + new URL(address).search, '/tasks', '/deals', '/customers']) {
+    await ben.page.goto(path);
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(main.getByText('Loading…')).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /add|save|archive/i })).toHaveCount(0);
+  }
+  await expect(main.getByRole('link', { name: /CSV|demo/ })).toHaveCount(0);
+  await expect(main.getByRole('link', { name: 'Eva Lang' })).toBeVisible();
+  await ben.page.goto(address);
+  await expect(ben.page.getByRole('region', { name: 'Details' })).toContainText('+49 421 1234');
+  await ben.page.screenshot({ path: `node_modules/.e2e-pictures/${info.project.name}-viewer.png`, fullPage: true });
 
   // In a business of his own, Ben cannot open it.
   await ben.page.getByLabel('Business').selectOption('new');

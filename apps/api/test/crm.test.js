@@ -274,6 +274,54 @@ test('owners and admins can export, and a spreadsheet runs nothing', async () =>
   assert.match((await ada.get(`${ada.base}/export/deals.csv`)).json, /\r\nDaily bread,negotiation,1200\.50,EUR,2027-02-28,/);
 });
 
+test('each role can do exactly what it should', async () => {
+  const members = async () => ok(await ada.get('/api/business')).members;
+  const become = async (role) => {
+    const { id } = (await members()).find((m) => m.userId === ben.id);
+    ok(await ada.org('update-member-role', { organizationId: ada.organizationId, memberId: id, role }));
+  };
+  const company = await ada.add('companies', { name: 'Role test' });
+  const mine = await ben.add('companies', { name: 'Added by Ben' });
+  const tries = {
+    see: () => ben.get(`${ada.base}/companies/${company.id}`),
+    add: () => ben.try('notes', { kind: 'note', text: 'Hello', companyId: company.id }),
+    change: async () => ben.change('companies', await ada.list(`companies/${company.id}`), { city: 'Kiel' }),
+    archiveOwn: async () => ben.change('companies', await ada.list(`companies/${mine.id}`), { archived: false }),
+    archive: async () => ben.change('companies', await ada.list(`companies/${company.id}`), { archived: false }),
+    export: () => ben.get(`${ada.base}/export/companies.csv`),
+    // An empty list is refused as wrong input only if the role is allowed to import.
+    import: () => ben.go('POST', `${ada.base}/import/demo-leads`, { leads: [] }),
+    log: () => ben.get('/api/business/activity'),
+    invite: () => ben.org('invite-member', { organizationId: ada.organizationId, email: 'guest@example.test', role: 'viewer' }),
+    promote: async () => ben.org('update-member-role', { organizationId: ada.organizationId, memberId: (await members()).find((m) => m.userId === ben.id).id, role: 'owner' }),
+    rename: () => ben.org('update', { organizationId: ada.organizationId, data: { name: 'bakery' } })
+  };
+  const sells = ['see', 'add', 'change', 'archiveOwn', 'archive', 'export', 'import'];
+  const expected = { viewer: ['see'], member: ['see', 'add', 'change', 'archiveOwn'], sales_manager: sells, admin: [...sells, 'log', 'invite', 'rename'] };
+  ok(await ben.org('set-active', { organizationId: ada.organizationId }));
+  for (const [role, allowed] of Object.entries(expected)) {
+    await become(role);
+    const done = [];
+    for (const [name, attempt] of Object.entries(tries)) {
+      const { status, json } = await attempt();
+      if (status < 300 || json.code === 'INVALID_BODY') done.push(name);
+      else assert.ok([400, 403].includes(status), `${role} ${name}: ${status} ${JSON.stringify(json)}`);
+    }
+    assert.deepEqual(done, allowed, role);
+  }
+  refused(await ada.org('update-member-role', { organizationId: ada.organizationId, memberId: (await members()).find((m) => m.userId === ben.id).id, role: 'boss' }), 400);
+
+  // Even without the server's own check, the database refuses a viewer.
+  await become('viewer');
+  assert.deepEqual(ok(await ben.get('/api/business')).can, []);
+  const viewer = { organizationId: ada.organizationId, userId: ben.id };
+  const row = { organizationId: ada.organizationId, createdById: ben.id, name: 'Sneaky' };
+  for (const model of ['company', 'contact', 'deal', 'task']) await assert.rejects(asMember(direct, viewer, (t) => t[model].create({ data: row })), /row-level security/, model);
+  await assert.rejects(asMember(direct, viewer, (t) => t.note.create({ data: { organizationId: row.organizationId, createdById: ben.id, kind: 'note', text: 'x', companyId: company.id } })), /row-level security/);
+  for (const model of ['company', 'contact', 'deal', 'task']) await assert.rejects(asMember(direct, viewer, (t) => t[model].updateMany({ data: { name: 'Sneaky' } })), /row-level security/, model);
+  await become('member');
+});
+
 test('someone who is removed loses access at once', async () => {
   const member = ok(await ada.get('/api/business')).members.find((m) => m.userId === ben.id);
   ok(await ada.org('remove-member', { organizationId: ada.organizationId, memberIdOrEmail: member.id }));
