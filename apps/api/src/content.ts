@@ -1,0 +1,184 @@
+import { Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
+import { Session } from '@thallesp/nestjs-better-auth';
+import { present } from './crm.js';
+import type { content, Prisma } from './generated/client.js';
+import { asObject, isId, line, oneOf, read, refuse, text, type Rules } from './input.js';
+import { Workspace, can, need, type CurrentSession, type Work } from './workspace.js';
+
+const PAGE = 50;
+/** About 5,000 words. */
+export const LONGEST_TEXT = 30_000;
+const MOST_TAGS = 20;
+const LONGEST_SLUG = 100;
+
+/** Letters and digits of any language, with single hyphens between them. */
+const SLUG = /^[\p{L}\p{M}\p{N}]+(-[\p{L}\p{M}\p{N}]+)*$/u;
+const slug = (value: string) => (value.length <= LONGEST_SLUG && value === value.toLowerCase().normalize() && SLUG.test(value) ? value : undefined);
+const tags = (value: string) => {
+  const found = [...new Set(value.split(',').map((tag) => tag.trim()).filter(Boolean))];
+  return found.length <= MOST_TAGS && found.every((tag) => line(50)(tag)) ? found : undefined;
+};
+const rules: Rules = {
+  title: { check: line(200), required: true },
+  slug: { check: slug },
+  summary: { check: text(500) },
+  body: { check: text(LONGEST_TEXT) },
+  category: { check: line(100) },
+  tags: { check: tags },
+  searchTitle: { check: line(200) },
+  searchDescription: { check: line(500) }
+};
+
+/** A web address made from a title: "Über uns!" becomes "uber-uns". Other alphabets keep their letters. */
+export const slugFrom = (title: string) =>
+  title.normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize().toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^[-\p{M}]+/u, '').slice(0, LONGEST_SLUG - 10).replace(/[\uD800-\uDBFF]$/, '').replace(/-+$/, '') || 'page';
+
+const stop = (code: string, message: string): never => { throw new ConflictException({ code, message }); };
+
+async function find({ t, organizationId }: Work, contentId: string): Promise<content> {
+  const found = isId(contentId) && await t.content.findFirst({ where: { organizationId, id: contentId } });
+  if (!found) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This record does not exist.' });
+  return found;
+}
+
+/** Saves over exactly the version the person was looking at. */
+async function change({ t, organizationId }: Work, before: content, seen: unknown, data: Prisma.contentUncheckedUpdateManyInput) {
+  const updatedAt = new Date(typeof seen === 'string' ? seen : NaN);
+  if (Number.isNaN(+updatedAt)) refuse('MISSING_FIELD', 'updatedAt', 'Say which version you are changing.');
+  const [saved] = await t.content.updateManyAndReturn({ where: { organizationId, id: before.id, updatedAt }, data: { ...data, updatedAt: new Date(Math.max(Date.now(), +before.updatedAt + 1)) } });
+  return saved ? present(saved) : stop('CHANGED_MEANWHILE', 'Someone else changed this.');
+}
+
+/** Turns the fields a person sent into what is saved. */
+async function prepare({ t, organizationId }: Work, kind: string, fields: Record<string, unknown>, before?: content) {
+  const values = read(fields, rules, !before);
+  if ('body' in values) values.body = values.body?.replaceAll('\r\n', '\n') ?? '';
+  if (values.summary) values.summary = values.summary.replaceAll('\r\n', '\n');
+  if ('tags' in values) values.tags ??= [];
+  if (kind === 'question') {
+    if (values.slug) refuse('INVALID_FIELD', 'slug', 'A question has no address of its own.');
+    delete values.slug;
+    return values;
+  }
+  const taken = (address: string) => t.content.findFirst({ where: { organizationId, slug: address, ...(before && { id: { not: before.id } }) }, select: { id: true } });
+  if (values.slug) {
+    if (await taken(values.slug)) refuse('SLUG_TAKEN', 'slug', 'Another page or article has this address.');
+  } else if (!before) {
+    const start = slugFrom(values.title);
+    values.slug = start;
+    for (let n = 2; await taken(values.slug); n += 1) values.slug = `${start}-${n}`;
+  } else delete values.slug; // An address is never empty, so it stays.
+  return values;
+}
+
+@Controller('api/v1/businesses/:business/content')
+class ContentController {
+  constructor(@Inject(Workspace) private readonly workspace: Workspace) {}
+
+  @Get()
+  list(@Session() session: CurrentSession, @Param('business') business: string, @Query() query: Record<string, unknown>) {
+    return this.workspace.run(session, business, async ({ t, organizationId }) => {
+      const page = Math.min(Math.max(Number.parseInt(String(query.page ?? 1), 10) || 1, 1), 10_000);
+      const where: Prisma.contentWhereInput = { organizationId, archivedAt: query.archived === '1' ? { not: null } : null };
+      if (typeof query.kind === 'string') where.kind = query.kind.slice(0, 20).replaceAll('\0', '');
+      if (typeof query.status === 'string') where.status = query.status.slice(0, 20).replaceAll('\0', '');
+      const words = typeof query.search === 'string' ? query.search.trim().slice(0, 100).replaceAll('\0', '') : '';
+      if (words) {
+        const has = { contains: words.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
+        where.OR = [{ title: has }, { category: has }, { body: has }, { tags: { has: words } }];
+      }
+      const items = await t.content.findMany({ where, omit: { body: true }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * PAGE, take: PAGE });
+      return { items: present(items), total: await t.content.count({ where }), page, pageSize: PAGE };
+    });
+  }
+
+  @Get(':id')
+  one(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string) {
+    return this.workspace.run(session, business, async (work) => present(await find(work, contentId)));
+  }
+
+  /** The newest 200 versions, without their text. */
+  @Get(':id/versions')
+  versions(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string) {
+    return this.workspace.run(session, business, async (work) => {
+      const { id } = await find(work, contentId);
+      return work.t.contentVersion.findMany({ where: { organizationId: work.organizationId, contentId: id }, select: { number: true, title: true, savedById: true, createdAt: true }, orderBy: { number: 'desc' }, take: 200 });
+    });
+  }
+
+  @Get(':id/versions/:number')
+  version(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Param('number') number: string) {
+    return this.workspace.run(session, business, async (work) => present(await versionOf(work, await find(work, contentId), number)));
+  }
+
+  @Post()
+  create(@Session() session: CurrentSession, @Param('business') business: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'records.write');
+      const { kind, ...fields } = asObject(body);
+      if (typeof kind !== 'string' || !oneOf('page', 'article', 'question')(kind)) return refuse('INVALID_FIELD', 'kind', 'Send page, article or question.');
+      const { title, ...values } = await prepare(work, kind, fields);
+      return present(await work.t.content.create({ data: { ...values, title, kind, organizationId: work.organizationId, createdById: work.userId } }));
+    });
+  }
+
+  /** Changes the fields sent. A changed text is a draft again, and the database keeps the text before it. */
+  @Patch(':id')
+  save(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'records.write');
+      const { updatedAt, archived, ...fields } = asObject(body);
+      const before = await find(work, contentId);
+      const data: Prisma.contentUncheckedUpdateManyInput = await prepare(work, before.kind, fields, before);
+      if (typeof archived === 'boolean') {
+        if (before.createdById !== work.userId) need(work, 'content.manage', 'Your role lets you archive or restore only what you wrote.');
+        data.archivedAt = archived ? before.archivedAt ?? new Date() : null;
+      } else if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
+      return change(work, before, updatedAt, data);
+    });
+  }
+
+  /** Puts an earlier text back as a new version. The web address stays as it is. */
+  @Post(':id/restore')
+  restore(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'records.write');
+      const { updatedAt, number } = asObject(body);
+      const before = await find(work, contentId);
+      if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
+      const { title, summary, body: words, category, tags: labels, searchTitle, searchDescription } = await versionOf(work, before, number);
+      return change(work, before, updatedAt, { title, summary, body: words, category, tags: labels, searchTitle, searchDescription });
+    });
+  }
+
+  /** `submit` asks for a review, `approve` accepts the text, and `return` makes it a draft again, with a `note`. */
+  @Post(':id/:step')
+  decide(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Param('step') step: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      const status = { submit: 'review', approve: 'approved', return: 'draft' }[step];
+      if (!status) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This step does not exist.' });
+      need(work, step === 'approve' ? 'content.manage' : 'records.write');
+      const { updatedAt, ...fields } = asObject(body);
+      const { note } = read(fields, step === 'return' ? { note: { check: text(1000) } } : {}, true);
+      const before = await find(work, contentId);
+      if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
+      // A second click changes nothing.
+      if (before.status === status || (step === 'submit' && before.status === 'approved')) stop('ALREADY_DONE', 'This was already done.');
+      if (step !== 'return' && !before.body) refuse('MISSING_FIELD', 'body', 'There is no text yet.');
+      const manages = can(work, 'content.manage');
+      // The author may take back what is waiting for a review.
+      if (step === 'return' && !manages && (before.status === 'approved' || before.createdById !== work.userId)) need(work, 'content.manage');
+      return change(work, before, updatedAt, { status, statusNote: note ?? null, decidedById: step === 'submit' ? null : work.userId });
+    });
+  }
+}
+
+async function versionOf({ t, organizationId }: Work, { id }: content, number: unknown) {
+  const wanted = /^\d{1,9}$/.test(String(number)) ? Number(number) : 0;
+  const found = await t.contentVersion.findFirst({ where: { organizationId, contentId: id, number: wanted } });
+  if (!found) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This version does not exist.' });
+  return found;
+}
+
+export const contentControllers = [ContentController];

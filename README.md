@@ -84,7 +84,7 @@ This starts the same server together with its screens. Open http://localhost:300
 
 #### What works there now
 
-- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and six roles: owner, admin, sales manager, finance manager, member and viewer
+- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and seven roles: owner, admin, sales manager, finance manager, marketing manager, member and viewer
 - **Customers**: contacts and companies with search, a warning about duplicates, and CSV export
 - **Deals**: five stages from Discovery to Won or Lost. Amounts are exact, and each keeps its own currency
 - **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
@@ -92,12 +92,14 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
 - **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
+- **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. **Nothing is published yet**: there is no public website so far
+- **Questions from the demo**: arrive as drafts, so someone can check them first
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted
 
-The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are marketing, content, suppliers, AI, automation, integrations and mobile apps.
+The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are a public website, images and other files, marketing, suppliers, AI, automation, integrations and mobile apps.
 
-`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records but changes nothing. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces both.
+`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve content. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces all three.
 
 #### Addresses for other programs
 
@@ -118,8 +120,13 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/invoices/<id>/payments` | Writes down a payment. `…/payments/<id>/cancel` cancels one entered by mistake |
 | `GET …/finance/summary?today=&from=&to=` | What is owed, invoiced, received and spent, for each currency |
 | `GET` or `PATCH …/finance/settings` | What appears on invoices, and the next number |
+| `GET …/content?kind=&status=&search=&archived=1` | `kind` is `page`, `article` or `question`. `status` is `draft`, `review` or `approved` |
+| `POST …/content`, `PATCH …/content/<id>` | Saves a text. Changing it makes it a draft again |
+| `POST …/content/<id>/submit`, `approve` or `return` | Asks for a review, approves, or makes it a draft again with a `note` |
+| `GET …/content/<id>/versions`, `GET …/versions/<number>` | Every text that was saved |
+| `POST …/content/<id>/restore` | Puts the version with this `number` back as a new draft |
 
-Every change to an invoice also needs the `updatedAt` you read, so the same payment sent twice counts once.
+Every change to an invoice or content also needs the `updatedAt` you read, so the same payment sent twice counts once.
 
 Amounts are text such as `"1250.50"` with a `currency`. Errors have a `code` and, for wrong input, the `field`.
 

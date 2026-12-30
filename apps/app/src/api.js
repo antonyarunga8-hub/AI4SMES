@@ -29,7 +29,7 @@ const get = (path) => request('GET', path);
 const post = (path, body = {}) => request('POST', path, body);
 const business = (path, body) => post(`/auth/organization/${path}`, body);
 
-/** The records of one business: companies, contacts, deals, tasks, notes, invoices and expenses. */
+/** The records of one business: companies, contacts, deals, tasks, notes, invoices, expenses and content. */
 export function recordsOf({ id }) {
   const base = `/v1/businesses/${encodeURIComponent(id)}`;
   return {
@@ -44,7 +44,11 @@ export function recordsOf({ id }) {
     /** Issues, voids or pays an invoice, or cancels one of its payments. */
     act: (invoice, action, values) => post(`${base}/invoices/${invoice.id}/${action}`, { ...values, updatedAt: invoice.updatedAt }),
     pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
-    /** `kind` is leads or invoices. */
+    /** Submits, approves or returns content, or restores one of its versions. */
+    decide: (item, step, values) => post(`${base}/content/${item.id}/${step}`, { ...values, updatedAt: item.updatedAt }),
+    versions: (contentId) => get(`${base}/content/${encodeURIComponent(contentId)}/versions`),
+    version: (contentId, number) => get(`${base}/content/${encodeURIComponent(contentId)}/versions/${number}`),
+    /** `kind` is leads, invoices or faqs. */
     importDemo: (kind, items) => post(`${base}/import/demo-${kind}`, { [kind]: items }),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`
   };
