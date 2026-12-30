@@ -207,8 +207,9 @@ test('a lost connection loses nothing that was typed', async ({ person }) => {
 test('every screen fits, can be used with a keyboard and has names for its controls', async ({ person }, info) => {
   const zoe = await person('Zoe-Alexandra Featherstonehaugh-Papadopoulos');
   const { page } = zoe;
-  const check = async (name) => {
-    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  const check = async (name, { plain = false } = {}) => {
+    // The public website is loaded page by page, so the browser itself announces each one.
+    if (!plain) await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${name} is too wide`).toBeLessThanOrEqual(0);
     const unnamed = await page.evaluate(() => [...document.querySelectorAll('input:not([type=hidden]), select, textarea')].filter((c) => !c.labels.length && !c.getAttribute('aria-label')).length
       + [...document.querySelectorAll('button, a')].filter((c) => !c.textContent.trim()).length);
@@ -289,6 +290,25 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await expect(page.getByText('Approved by')).toBeVisible();
   await page.getByRole('heading', { level: 1 }).focus();
   await check('content-item');
+  await page.goto('/website');
+  const address = `x${Date.now()}`.padEnd(50, 'x');
+  await page.getByLabel('Address').fill(address);
+  await page.getByLabel('Description').fill(long);
+  await page.getByLabel('Language').selectOption('English');
+  await page.getByRole('button', { name: 'Set up the website' }).click();
+  await page.getByRole('button', { name: 'Open the website' }).click();
+  await page.getByRole('button', { name: 'Yes, open it' }).click();
+  await expect(page.getByText('Your website is open:')).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('website');
+  await page.goto('/content');
+  await page.getByRole('link', { name: long }).click();
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await page.getByRole('button', { name: 'Yes, publish' }).click();
+  await expect(page.getByText('On the website, since')).toBeVisible();
+  await page.goto(`/site/${address}/${long.toLowerCase()}`);
+  await expect(page.getByRole('heading', { name: long, level: 1 })).toBeVisible();
+  await check('public-page', { plain: true });
   for (const name of ['content', 'import-questions']) {
     await page.goto(`/${name}`);
     if (name === 'content') await expect(page.getByRole('main')).toContainText(long);

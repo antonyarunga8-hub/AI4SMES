@@ -14,7 +14,11 @@ const KINDS = {
 const kindOf = (value) => (Object.hasOwn(KINDS, value ?? '') ? value : 'page');
 const addressOf = (id) => `/content-item?id=${id}`;
 const listOf = (kind) => `/content?show=${kind}`;
-const NOT_ONLINE = 'Nothing here is online yet. The app cannot publish to a website so far.';
+/** Where the published text is. Its address can differ from the one in a newer draft. */
+const onSite = (site, item) => `/site/${site.address}/${item.kind === 'question' ? 'questions' : encodeURIComponent(item.publication.slug)}`;
+
+/** What visitors see now, which can differ from the current text. */
+const onlineText = ({ publication, version }) => (!publication ? '' : publication.number === version ? 'On the website' : 'An older version is on the website');
 
 export function Content({ business }) {
   const kind = kindOf(useAddress().value('show'));
@@ -28,9 +32,17 @@ function List({ kind, business }) {
   const [page, setPage] = useState(1);
   const { data, error } = useLoaded(() => recordsOf(business).list('content', { kind, search: words, status, page, archived: archived ? 1 : 0 }), `${words}|${status}|${page}|${archived}`);
   const { many, one, write } = KINDS[kind];
+  const { data: website } = useLoaded(() => recordsOf(business).site(), business.id);
+  const manages = business.can.includes('content.manage');
   return (
     <>
-      <Title intro={`Write, review and approve texts. ${NOT_ONLINE}`}>Content</Title>
+      <Title intro="Write, review, approve and publish texts.">Content</Title>
+      {website && (
+        <p className="mb-6 text-sm">
+          {website.site?.online ? <>Your website is open: <a className="link" href={`/site/${website.site.address}`} target="_blank" rel="noopener">{website.site.name}</a>. </> : `Your website is ${website.site ? 'closed' : 'not set up yet'}, so nothing is online. `}
+          {manages && <Link to="/website">{website.site ? 'Website settings' : 'Set up the website'}</Link>}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {Object.entries(KINDS).map(([other, { many: label }]) => <Link key={other} to={listOf(other)} aria-current={other === kind ? 'true' : undefined} className={`button ${other === kind ? 'button-main' : 'button-plain'}`}>{label}</Link>)}
         <span className="flex-1" />
@@ -52,7 +64,7 @@ function List({ kind, business }) {
               <li key={item.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:justify-between sm:gap-6">
                 <div className="min-w-0">
                   <Link to={addressOf(item.id)} className="link break-words" dir="auto">{item.title}</Link>
-                  <p className="muted break-words text-sm">{[item.category, `changed ${timeText(item.updatedAt)}`].filter(Boolean).join(' · ')}</p>
+                  <p className="muted break-words text-sm">{[item.category, `changed ${timeText(item.updatedAt)}`, website?.site?.online && onlineText(item)].filter(Boolean).join(' · ')}</p>
                 </div>
                 <span className={`shrink-0 text-sm ${item.status === 'review' ? 'font-semibold' : 'muted'}`}>{contentStates[item.status]}</span>
               </li>
@@ -61,7 +73,7 @@ function List({ kind, business }) {
           <Pages {...data} onPage={setPage} />
         </>
       )}
-      {business.can.includes('content.manage') && <p className="mt-6 text-sm"><Link to="/import-questions">Bring questions and answers over from the demo</Link></p>}
+      {manages && <p className="mt-6 text-sm"><Link to="/import-questions">Bring questions and answers over from the demo</Link></p>}
     </>
   );
 }
@@ -100,7 +112,7 @@ function Editor({ item, business }) {
     <>
       <p className="mb-4 text-sm"><Link to={item.id ? addressOf(item.id) : listOf(item.kind)}>{item.id ? 'Back without saving' : `Back to ${KINDS[item.kind].many.toLowerCase()}`}</Link></p>
       <Title>{item.id ? `Change this ${one}` : write}</Title>
-      {item.id && item.status !== 'draft' && <div className="mb-6"><Notice>This text is {item.status === 'review' ? 'waiting for a review' : 'approved'}. If you change it, it becomes a draft again.</Notice></div>}
+      {item.id && item.status !== 'draft' && <div className="mb-6"><Notice>This text is {item.status === 'review' ? 'waiting for a review' : 'approved'}. If you change it, it becomes a draft again.{item.publication && ' Visitors keep seeing the published version until you publish the new one.'}</Notice></div>}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <section className="card" aria-label="Your text">
           <Form button="Save draft" onSend={save}>
@@ -134,13 +146,14 @@ export function ContentItem({ business, user }) {
   const id = useAddress().value('id') ?? '';
   const records = recordsOf(business);
   const { data, error, reload } = useLoaded(async () => {
-    const [item, versions] = await Promise.all([records.one('content', id), records.versions(id)]);
-    return { item, versions };
+    const [item, versions, { site }] = await Promise.all([records.one('content', id), records.versions(id), records.site()]);
+    return { item, versions, site };
   }, id);
   const [returning, setReturning] = useState(false);
   if (error) return <><p className="mb-4 text-sm"><Link to="/content">Back to content</Link></p><Title>Not available</Title><Problem error={error} /></>;
   if (data?.item.id !== id) return <Loading />;
-  const { item, versions } = data;
+  const { item, versions, site } = data;
+  const online = item.publication && site?.online;
   const { many, one } = KINDS[item.kind];
   const manages = business.can.includes('content.manage');
   const writes = business.can.includes('records.write') && !item.archivedAt;
@@ -155,17 +168,23 @@ export function ContentItem({ business, user }) {
       <div className="space-y-4">
         {item.archivedAt && <Notice>This {one} is archived. It is hidden from lists, and nothing was deleted.</Notice>}
         {item.status === 'draft' && item.statusNote && <Notice><strong>To change:</strong> <span className="whitespace-pre-line">{item.statusNote}</span> ({personName(business, item.decidedById)})</Notice>}
-        {item.status === 'approved' && <Notice>Approved by {personName(business, item.decidedById)}. {NOT_ONLINE}</Notice>}
+        {item.status === 'approved' && !item.publication && <Notice>Approved by {personName(business, item.decidedById)}. It is not online.</Notice>}
+        {online && <Notice>{onlineText(item)}, since {timeText(item.publication.publishedAt)}{item.publication.number !== item.version && `: version ${item.publication.number}`}. <a className="link" href={onSite(site, item)} target="_blank" rel="noopener">See it there</a></Notice>}
+        {item.publication && !online && <Notice>This is published, but your website is closed, so nobody can read it.</Notice>}
         {writes && !item.body && <Notice>There is no text yet, so it cannot be reviewed.</Notice>}
         <div className="flex flex-wrap gap-2">
           {writes && <Link to={`/edit-content?id=${id}`} className="button button-plain">Change</Link>}
           {writes && item.status === 'draft' && item.body && <Step label="Ask for a review" main={!manages} run={act('submit')} />}
           {writes && manages && item.status !== 'approved' && item.body && <Step label="Approve" main run={act('approve')} />}
+          {writes && manages && item.status === 'approved' && item.publication?.number !== item.version && (site?.online
+            ? <Confirm key="publish" label={item.publication ? 'Publish this version' : 'Publish'} question={`Publish ${item.title}? Everyone with the address can read it at once.`} yes="Yes, publish" onYes={act('publish')} />
+            : <Link to="/website" className="button button-plain">{site ? 'Open the website to publish' : 'Set up the website to publish'}</Link>)}
+          {manages && item.publication && <Confirm key="withdraw" label="Take offline" question={`Take ${item.title} off the website? The text stays here.`} yes="Yes, take it offline" onYes={act('withdraw')} />}
           {writes && manages && item.status !== 'draft' && !returning && <button type="button" className="button button-plain" onClick={() => setReturning(true)}>Send back</button>}
           {writes && !manages && mine && item.status === 'review' && <Step label="Take back" run={act('return')} />}
           {(manages || (mine && business.can.includes('records.write'))) && (item.archivedAt
             ? <Confirm key="restore" label="Restore" question={`Restore ${item.title}?`} yes="Yes, restore" onYes={archive(false)} />
-            : <Confirm key="archive" label="Archive" question={`Archive ${item.title}? It disappears from lists, and can be restored.`} yes="Yes, archive" onYes={archive(true)} />)}
+            : !item.publication && <Confirm key="archive" label="Archive" question={`Archive ${item.title}? It disappears from lists, and can be restored.`} yes="Yes, archive" onYes={archive(true)} />)}
         </div>
       </div>
       {returning && (

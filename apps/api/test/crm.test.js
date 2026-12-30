@@ -295,6 +295,8 @@ test('each role can do exactly what it should', async () => {
     finance: () => ben.get(`${ada.base}/invoices`),
     write: () => ben.try('content', { kind: 'question', title: 'Open?', body: 'Yes.' }),
     approve: async () => { const item = ok(await ada.go('POST', `${ada.base}/content`, { kind: 'question', title: 'Open?', body: 'Yes.' }), 201); return ben.go('POST', `${ada.base}/content/${item.id}/approve`, { updatedAt: item.updatedAt }); },
+    // An empty request is refused as wrong input only if the role is allowed to change the website.
+    website: () => ben.go('PUT', `${ada.base}/site`, {}),
     log: () => ben.get('/api/business/activity'),
     invite: () => ben.org('invite-member', { organizationId: ada.organizationId, email: 'guest@example.test', role: 'viewer' }),
     promote: async () => ben.org('update-member-role', { organizationId: ada.organizationId, memberId: (await members()).find((m) => m.userId === ben.id).id, role: 'owner' }),
@@ -302,14 +304,14 @@ test('each role can do exactly what it should', async () => {
   };
   const sells = ['see', 'add', 'change', 'archiveOwn', 'archive', 'export', 'import'];
   const works = ['see', 'add', 'change', 'archiveOwn'];
-  const expected = { viewer: ['see'], member: [...works, 'write'], sales_manager: [...sells, 'write'], finance_manager: [...works, 'finance', 'write'], marketing_manager: [...works, 'write', 'approve'], admin: [...sells, 'finance', 'write', 'approve', 'log', 'invite', 'rename'] };
+  const expected = { viewer: ['see'], member: [...works, 'write'], sales_manager: [...sells, 'write'], finance_manager: [...works, 'finance', 'write'], marketing_manager: [...works, 'write', 'approve', 'website'], admin: [...sells, 'finance', 'write', 'approve', 'website', 'log', 'invite', 'rename'] };
   ok(await ben.org('set-active', { organizationId: ada.organizationId }));
   for (const [role, allowed] of Object.entries(expected)) {
     await become(role);
     const done = [];
     for (const [name, attempt] of Object.entries(tries)) {
       const { status, json } = await attempt();
-      if (status < 300 || json.code === 'INVALID_BODY') done.push(name);
+      if (status < 300 || json.code === 'INVALID_BODY' || json.field === 'online') done.push(name);
       else assert.ok([400, 403].includes(status), `${role} ${name}: ${status} ${JSON.stringify(json)}`);
     }
     assert.deepEqual(done, allowed, role);

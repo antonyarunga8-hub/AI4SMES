@@ -4,7 +4,7 @@ export const roles = {
   admin: { name: 'Admin', can: 'Can do everything except adding owners and changing the country and currency' },
   sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, archive what others added, and import and export' },
   finance_manager: { name: 'Finance manager', can: 'Can work with invoices, payments and expenses, add and change customers, deals and tasks, and archive what they added' },
-  marketing_manager: { name: 'Marketing manager', can: 'Can write and approve content, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
+  marketing_manager: { name: 'Marketing manager', can: 'Can write, approve and publish content, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
   member: { name: 'Member', can: 'Can add and change customers, deals, tasks and content, and archive what they added' },
   viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks, content and members, but no finance, and change nothing' }
 };
@@ -23,7 +23,7 @@ const labels = {
   name: 'Name', email: 'Email', phone: 'Phone', website: 'Website', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', companyId: 'Company',
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
   customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Received on', reason: 'Reason',
-  title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
+  language: 'Language', homeId: 'First page', title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -38,6 +38,10 @@ const errors = {
   NUMBER_TOO_LOW: 'The next number can only go up. Reload the page to see the current one.',
   ALREADY_DONE: 'This was already done. Reload the page to see it.',
   SLUG_TAKEN: 'Another page or article already has this web address. Choose a different one.',
+  NO_WEBSITE: 'Your website is not open, so nobody could read this. Open it first, then publish.',
+  NOT_APPROVED: 'Only an approved text can be published. Reload the page to see its status.',
+  PUBLISHED: 'This text is on your website. Take it offline first.',
+  ADDRESS_TAKEN: 'Another website already has this address. Choose a different one.',
   ARCHIVED: 'This record is archived. Restore it first.',
   NOT_FOUND: 'This record does not exist in this business.',
   NOT_ALLOWED: 'You are not allowed to do this. Ask an owner or admin.',
@@ -63,6 +67,7 @@ const fieldText = ({ code, field }) => {
   if (field === 'lines') return 'Check the items. An invoice needs at least one, and its total must be above zero.';
   if (code === 'INVALID_FIELD' && field === 'dueOn') return 'Check the due date. It cannot be before the invoice date.';
   if (code === 'INVALID_FIELD' && field === 'slug') return 'Check the web address. Use small letters, numbers and single hyphens, for example about-us.';
+  if (field === 'address') return 'Check the address. Use 3 to 50 small letters from a to z, numbers and single hyphens, for example berg-bakery.';
   if (code === 'INVALID_FIELD' && field === 'tags') return 'Check the tags. There can be 20, with up to 50 characters each.';
   if (code === 'INVALID_FIELD' && field === 'tax') return 'Check the tax. It is part of the amount, so it must be smaller.';
   if (code === 'INVALID_FIELD' && field === 'amount') return 'Check the amount. Write it like 1250.50, with no more decimals than the currency has.';
@@ -79,6 +84,8 @@ function describeRecord(action) {
   const [thing, verb] = action.split('.');
   if (action === 'finance_settings.created') return 'opened the invoice settings for the first time';
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
+  if (thing === 'publication') return { published: 'published a text on the website', withdrawn: 'took a text off the website' }[verb];
+  if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];
   if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];
   if (action === 'deal.moved') return 'moved a deal to another stage';
   return things[thing] && verbs[verb] ? `${verbs[verb]} ${things[thing]}` : undefined;

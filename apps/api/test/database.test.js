@@ -77,6 +77,8 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app note': work,
     'ai4smes_app organization': 'SELECT',
     'ai4smes_app payment': 'INSERT,SELECT', // and UPDATE of the columns below
+    'ai4smes_app publication': all, // a public copy; the text itself stays
+    'ai4smes_app site': work,
     'ai4smes_app task': work,
     'ai4smes_login account': all,
     'ai4smes_login invitation': all,

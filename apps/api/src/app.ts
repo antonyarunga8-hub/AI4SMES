@@ -12,6 +12,7 @@ import { connect } from './database.js';
 import { financeControllers } from './finance.js';
 import { ImportController } from './import.js';
 import { RequestLimit } from './limit.js';
+import { SiteController, deliverSites } from './site.js';
 import { deliverScreens, protect } from './web.js';
 import { DATABASE, Workspace, need, type CurrentSession } from './workspace.js';
 
@@ -69,7 +70,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, SiteController, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {
@@ -81,6 +82,7 @@ export async function createApp(config: Config) {
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, logger: ['error', 'warn'] });
   protect(app, config);
+  deliverSites(app, appDatabase);
   if (config.screens) deliverScreens(app, config.screens);
   app.enableShutdownHooks();
   return app;

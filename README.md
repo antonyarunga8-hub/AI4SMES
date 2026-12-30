@@ -92,14 +92,15 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
 - **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
-- **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. **Nothing is published yet**: there is no public website so far
+- **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. Approved texts can be published
+- **Public website**: each business can open one at `/site/<address>`, with pages, articles and questions. Visitors see only published copies, so a new draft changes nothing for them. It is plain HTML without scripts or cookies. Until the app has a host, it is reachable only from your computer, and search engines are asked to stay away
 - **Questions from the demo**: arrive as drafts, so someone can check them first
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted
 
-The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are a public website, images and other files, marketing, suppliers, AI, automation, integrations and mobile apps.
+The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are images and other files, scheduled publishing, own domains, marketing, suppliers, AI, automation, integrations and mobile apps.
 
-`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve content. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces all three.
+`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces all three.
 
 #### Addresses for other programs
 
@@ -123,6 +124,8 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `GET …/content?kind=&status=&search=&archived=1` | `kind` is `page`, `article` or `question`. `status` is `draft`, `review` or `approved` |
 | `POST …/content`, `PATCH …/content/<id>` | Saves a text. Changing it makes it a draft again |
 | `POST …/content/<id>/submit`, `approve` or `return` | Asks for a review, approves, or makes it a draft again with a `note` |
+| `POST …/content/<id>/publish` or `withdraw` | Puts an approved text on the website, or takes it off |
+| `GET` or `PUT …/site` | The settings of the website |
 | `GET …/content/<id>/versions`, `GET …/versions/<number>` | Every text that was saved |
 | `POST …/content/<id>/restore` | Puts the version with this `number` back as a new draft |
 

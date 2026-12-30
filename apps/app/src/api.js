@@ -44,8 +44,11 @@ export function recordsOf({ id }) {
     /** Issues, voids or pays an invoice, or cancels one of its payments. */
     act: (invoice, action, values) => post(`${base}/invoices/${invoice.id}/${action}`, { ...values, updatedAt: invoice.updatedAt }),
     pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
-    /** Submits, approves or returns content, or restores one of its versions. */
+    /** Submits, approves, returns, publishes or withdraws content, or restores one of its versions. */
     decide: (item, step, values) => post(`${base}/content/${item.id}/${step}`, { ...values, updatedAt: item.updatedAt }),
+    /** The settings of the public website. */
+    site: () => get(`${base}/site`),
+    saveSite: (values) => request('PUT', `${base}/site`, values),
     versions: (contentId) => get(`${base}/content/${encodeURIComponent(contentId)}/versions`),
     version: (contentId, number) => get(`${base}/content/${encodeURIComponent(contentId)}/versions/${number}`),
     /** `kind` is leads, invoices or faqs. */

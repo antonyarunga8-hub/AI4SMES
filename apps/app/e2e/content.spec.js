@@ -23,7 +23,7 @@ test('a page is written, sent back, changed and approved', async ({ person }, in
   const { page } = ben;
   await open(ben, 'Content');
   await expect(page.getByText('No pages yet.')).toBeVisible();
-  await expect(page.getByText('Nothing here is online yet.')).toBeVisible();
+  await expect(page.getByText('Your website is not set up yet, so nothing is online.')).toBeVisible();
   await page.getByRole('link', { name: 'Write a page' }).click();
   await fill(page, { Title: 'About us', Summary: 'Who bakes your bread', Text: 'We bake <b>every</b> day.\nSince 1990.\n\n## Our bread\n- Rye\n- Wheat\n\nSee [our prices](https://example.com/prices), not [this](javascript:alert(1)).', Tags: 'bread, team' });
   await expect(preview(page).getByRole('heading', { name: 'Our bread' })).toBeVisible();
@@ -111,6 +111,64 @@ test('mistakes are explained, and a text can be archived', async ({ person }) =>
   await press(page, 'Restore');
   await press(page, 'Yes, restore');
   await expect(page.getByRole('link', { name: 'Change', exact: true })).toBeVisible();
+});
+
+test('an approved text is published, read by a visitor and taken offline', async ({ person }, info) => {
+  const [ada, visitor] = [await person('Ada Berg'), await person('Visitor')];
+  const { page } = ada;
+  await start(ada);
+  await page.goto('/edit-content?kind=page');
+  await fill(page, { Title: 'About us', Text: 'Ada bakes.\nEvery day.\n\n## Bread\n- Rye\n- [Wheat](https://example.com/wheat)' });
+  await press(page, 'Save draft');
+  await press(page, 'Approve');
+  await expect(page.getByText('It is not online.')).toBeVisible();
+  const text = page.url();
+  await page.getByRole('link', { name: 'Set up the website to publish' }).click();
+  const address = `bakery-${Date.now()}`;
+  await expect(page.getByLabel('Address')).toHaveValue('berg-bakery');
+  await fill(page, { Address: address, Description: 'Bread since 1990' });
+  await page.getByLabel('Language').selectOption('German');
+  await press(page, 'Set up the website');
+  await expect(page.getByText('Your website is closed.')).toBeVisible();
+  await visitor.page.goto(`/site/${address}`);
+  await expect(visitor.page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await press(page, 'Open the website');
+  await press(page, 'Yes, open it');
+  await expect(page.getByText('Your website is open:')).toBeVisible();
+  await picture(page, info, 'website-settings');
+
+  await page.goto(text);
+  await expect(preview(page).getByRole('listitem')).toHaveCount(2);
+  const shown = await preview(page).getByRole('listitem').allTextContents();
+  await press(page, 'Publish');
+  await press(page, 'Yes, publish');
+  await expect(page.getByText('On the website, since')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See it there' })).toHaveAttribute('href', `/site/${address}/about-us`);
+
+  // The visitor has no account, and sees what the preview showed.
+  await visitor.page.goto(`/site/${address}`);
+  await expect(visitor.page.getByText('Bread since 1990')).toBeVisible();
+  await visitor.page.getByRole('link', { name: 'About us' }).click();
+  await expect(visitor.page.getByRole('heading', { name: 'Bread' })).toBeVisible();
+  await expect(visitor.page.getByRole('main').getByRole('listitem')).toHaveText(shown);
+  expect(await visitor.page.evaluate(() => getComputedStyle(document.querySelector('.test')).textAlign), 'the style is used').toBe('center');
+  expect(await visitor.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'too wide').toBeLessThanOrEqual(0);
+  await picture(visitor.page, info, 'public-page');
+
+  // A new draft is not online.
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await fill(page, { Text: 'Something new.' });
+  await press(page, 'Save draft');
+  await expect(page.getByText('An older version is on the website')).toBeVisible();
+  await visitor.page.reload();
+  await expect(visitor.page.getByRole('main')).toContainText('Ada bakes.');
+  await press(page, 'Take offline');
+  await press(page, 'Yes, take it offline');
+  await expect(page.getByText('An older version is on the website')).toHaveCount(0);
+  await visitor.page.reload();
+  await expect(visitor.page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await open(ada, 'Activity log');
+  for (const line of ['set up the website', 'opened the website', 'published a text on the website', 'took a text off the website']) await expect(page.getByText(`Ada Berg ${line}`)).toBeVisible();
 });
 
 test('questions from the demo come over as drafts', async ({ person }, info) => {
