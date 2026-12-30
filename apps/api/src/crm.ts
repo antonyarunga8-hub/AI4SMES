@@ -6,13 +6,15 @@ import { fromMinor, toMinor } from './money.js';
 import type { Ability } from './access.js';
 import { Workspace, need, type CurrentSession, type Work } from './workspace.js';
 
+export const CHANNELS = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'x', 'whatsapp', 'email', 'website', 'print', 'other'];
+const FORMATS = ['text', 'image', 'carousel', 'story', 'short_video', 'long_video', 'article', 'newsletter', 'infographic', 'advert', 'banner', 'other'];
 export const STAGES = ['discovery', 'qualified', 'negotiation', 'won', 'lost'];
 const PAGE = 50;
 const SHOWN = 200; // related records on one screen
 
 type Row = Record<string, any>;
-/** `ability` is needed for everything with this kind, if it is given. */
-type Kind = { model: 'company' | 'contact' | 'deal' | 'task' | 'note' | 'expense'; ability?: Ability; rules: Rules; search: (words: string) => object[]; order: object[]; include?: object; related?: object };
+/** `ability` is needed for everything with this kind, if it is given. `manage` is needed to archive what others added. */
+type Kind = { model: 'company' | 'contact' | 'deal' | 'task' | 'note' | 'expense' | 'campaign' | 'post'; ability?: Ability; manage?: Ability; rules: Rules; search: (words: string) => object[]; order: object[]; include?: object; related?: object };
 
 const contains = (words: string) => ({ contains: words, mode: 'insensitive' as const });
 const named = { select: { id: true, name: true } };
@@ -20,6 +22,7 @@ const current = { where: { archivedAt: null }, take: SHOWN };
 const name = { check: line(200), required: true };
 const subjects = { companyId: { check: id }, contactId: { check: id }, dealId: { check: id } };
 const byDue = [{ dueOn: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }];
+const byPlan = [{ plannedOn: { sort: 'asc', nulls: 'last' } }, { plannedTime: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }];
 const tasks = { ...current, where: { archivedAt: null, doneAt: null }, orderBy: byDue };
 const notes = { ...current, orderBy: { id: 'desc' } };
 const deals = { ...current, orderBy: { id: 'desc' } };
@@ -73,11 +76,31 @@ const KINDS: Record<string, Kind> = {
     },
     search: (words) => [{ name: contains(words) }, { paidTo: contains(words) }, { reference: contains(words) }],
     order: [{ spentOn: 'desc' }, { id: 'desc' }]
+  },
+  campaigns: {
+    model: 'campaign',
+    manage: 'content.manage',
+    rules: { name, objective: { check: text(1000) }, audience: { check: text(1000) }, startsOn: { check: day }, endsOn: { check: day }, ownerId: { check: line(100) } },
+    search: (words) => [{ name: contains(words) }, { objective: contains(words) }, { audience: contains(words) }],
+    order: [{ startsOn: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+    related: { posts: { ...current, orderBy: byPlan } }
+  },
+  posts: {
+    model: 'post',
+    manage: 'content.manage',
+    rules: {
+      name, channel: { check: oneOf(...CHANNELS), required: true }, format: { check: oneOf(...FORMATS), required: true }, text: { check: text(10_000) }, callToAction: { check: line(300) }, hashtags: { check: line(500) },
+      audience: { check: text(1000) }, direction: { check: text(2000) }, plannedOn: { check: day }, plannedTime: { check: (value) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : undefined) }, dueOn: { check: day },
+      assigneeId: { check: line(100) }, campaignId: { check: id }
+    },
+    search: (words) => [{ name: contains(words) }, { text: contains(words) }, { hashtags: contains(words) }, { campaign: { name: contains(words) } }],
+    order: byPlan,
+    include: { campaign: named }
   }
 };
-const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal' };
+const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign' };
 
-const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn'];
+const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn'];
 const MINOR = /Minor$/;
 
 /** Amounts leave the server as exact text with their currency, and days without a time. */
@@ -111,8 +134,19 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
     if (values[field] && values[field] !== before?.[field] && !await t.member.findFirst({ where: { organizationId, userId: values[field] } })) refuse('INVALID_FIELD', field, 'This person is not a member.');
   }
   if (kind.model === 'note' || kind.model === 'task') {
-    const count = Object.keys(LINKS).filter((field) => (field in values ? values[field] : before?.[field])).length;
+    const count = Object.keys(subjects).filter((field) => (field in values ? values[field] : before?.[field])).length;
     if (count > 1 || (kind.model === 'note' && !count)) refuse('INVALID_FIELD', 'companyId', 'Choose one company, contact or deal.');
+  }
+  if (kind.model === 'campaign') {
+    const [start, end] = ['startsOn', 'endsOn'].map((field) => (field in values ? values[field] : before?.[field]));
+    if (start && end && end < start) refuse('INVALID_FIELD', 'endsOn', 'A campaign cannot end before it starts.');
+  }
+  if (kind.model === 'post') {
+    if ('text' in values) values.text = values.text?.replaceAll('\r\n', '\n') ?? '';
+    if (!('plannedOn' in values ? values.plannedOn : before?.plannedOn)) {
+      if (values.plannedTime) refuse('MISSING_FIELD', 'plannedOn', 'A time needs a day.');
+      values.plannedTime = null;
+    }
   }
   if (kind.model === 'expense' && ('amount' in values || 'currency' in values || 'tax' in values)) {
     // These belong together, so a change sends all of them.
@@ -172,6 +206,11 @@ function controllerFor(path: string): Type {
           where.doneAt = query.done === '1' ? { not: null } : null;
           if (query.mine === '1') where.assigneeId = work.userId;
         }
+        if (kind.model === 'post') {
+          if (isId(query.campaignId)) where.campaignId = query.campaignId;
+          if (typeof query.status === 'string') where.status = query.status.slice(0, 20).replaceAll('\0', '');
+          if (query.undated === '1') where.plannedOn = null;
+        }
         const records = table(work, kind.model);
         const items = await records.findMany({ where, include: kind.include, orderBy: kind.order, skip: (page - 1) * PAGE, take: PAGE });
         return { items: present(items), total: await records.count({ where }), page, pageSize: PAGE };
@@ -212,9 +251,10 @@ function controllerFor(path: string): Type {
         if (Number.isNaN(+seen)) refuse('MISSING_FIELD', 'updatedAt', 'Say which version you are changing.');
         const data = await prepare(work, kind, read(fields, kind.rules, false), before);
         if (typeof archived === 'boolean') {
-          if (!kind.ability && before.createdById !== work.userId) need(work, 'records.manage', 'Your role lets you archive or restore only what you added.');
+          if (!kind.ability && before.createdById !== work.userId) need(work, kind.manage ?? 'records.manage', 'Your role lets you archive or restore only what you added.');
           data.archivedAt = archived ? before.archivedAt ?? new Date() : null;
         } else if (before.archivedAt) throw new ConflictException({ code: 'ARCHIVED', message: 'Restore this record first.' });
+        if (before.status === 'posted' && ['channel', 'format', 'text', 'callToAction', 'hashtags'].some((field) => field in data && data[field] !== before[field])) throw new ConflictException({ code: 'POSTED', message: 'This was posted, so its text stays.' });
         if (kind.model === 'task' && typeof done === 'boolean') data.doneAt = done ? before.doneAt ?? new Date() : null;
         // Two changes in the same millisecond must still count as two versions.
         data.updatedAt = new Date(Math.max(Date.now(), +before.updatedAt + 1));

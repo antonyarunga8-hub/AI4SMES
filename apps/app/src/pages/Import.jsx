@@ -13,7 +13,6 @@ const groups = {
   changed: ['Changed sample', 'They came with the demo, and something in them was changed. Choose them only if they are real.'],
   sample: ['Unchanged sample', 'They came with the demo and are not real.']
 };
-const others = { campaigns: ['campaign', 'campaigns'] };
 
 const KINDS = {
   leads: {
@@ -42,6 +41,15 @@ const KINDS = {
     details: (item) => [item.answer, item.category],
     remarks: (item) => [item.problem && `${item.problem} It cannot be brought over.`],
     send: ({ key, question, answer, category }) => ({ key, question, answer, category })
+  },
+  campaigns: {
+    one: 'campaign', many: 'campaigns', back: ['/posts', 'Back to posts'], after: ['/posts', 'See your posts'],
+    about: 'Each one was a text for one channel, so it becomes a post here: a draft without a day. The demo posted nothing.',
+    needs: 'content.manage', to: '/import-campaigns',
+    name: (item) => item.name,
+    details: (item) => [item.platform, item.savedOn && `Saved on ${dayText(item.savedOn)}`],
+    remarks: (item) => [item.problem && `${item.problem} It cannot be brought over.`],
+    send: ({ key, platform, text, savedOn }) => ({ key, platform, text, savedOn })
   }
 };
 
@@ -126,7 +134,6 @@ export function Import({ kind, business, onChange }) {
         {file?.wrong && <Notice kind="error">This is not a data file from the AI4SMEs demo. Nothing was read or saved.</Notice>}
         {file?.[kind]?.damaged && <Notice kind="error">Some {what.many} in this file are damaged and cannot be shown here. Keep the file.</Notice>}
         {elsewhere.map(({ n, one, many, needs, to }) => <Notice key={to}>The file also has {count(n, one, many)} of yours. {business.can.includes(needs) ? <Link to={to}>Bring {n === 1 ? 'it' : 'them'} over separately</Link> : 'Your role cannot bring these over.'}</Notice>)}
-        {file?.others?.length > 0 && <Notice>The file also has {file.others.map(({ name, count: n }) => count(n, ...others[name])).join(' and ')} of yours. These cannot be brought over yet, so keep the file.</Notice>}
         {file && !file.wrong && !numbered.length && <p>There are no {what.many} in this file.</p>}
         {result && (
           <Notice>

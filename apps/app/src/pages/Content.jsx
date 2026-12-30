@@ -4,7 +4,7 @@ import { Blocks } from '../blocks.jsx';
 import { Columns, Pages, Problem, Section, choices, personName, timeText, useSearch, userId } from '../records.jsx';
 import { navigate, useAddress } from '../router.js';
 import { contentStates } from '../texts.js';
-import { Confirm, Field, Form, Link, Loading, Notice, Title, useAction, useLoaded } from '../ui.jsx';
+import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useAction, useLoaded } from '../ui.jsx';
 import { FilePicker } from './Files.jsx';
 
 const KINDS = {
@@ -239,11 +239,6 @@ export function ContentItem({ business, user }) {
       </Section>
     </>
   );
-}
-
-function Step({ label, main, run: work }) {
-  const { busy, error, run } = useAction();
-  return <><button type="button" className={`button ${main ? 'button-main' : 'button-plain'}`} disabled={busy} onClick={() => run(work)}>{label}</button>{error && <div className="w-full"><Problem error={error} /></div>}</>;
 }
 
 function Version({ version, item, business, writes, onRestore }) {

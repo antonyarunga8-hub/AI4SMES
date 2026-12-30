@@ -53,10 +53,17 @@ export function recordsOf({ id }) {
     saveSite: (values) => request('PUT', `${base}/site`, values),
     versions: (contentId) => get(`${base}/content/${encodeURIComponent(contentId)}/versions`),
     version: (contentId, number) => get(`${base}/content/${encodeURIComponent(contentId)}/versions/${number}`),
+    calendar: (from, to) => get(`${base}/calendar?from=${from}&to=${to}`),
+    plans: () => get(`${base}/plans`),
+    addPlan: (values) => post(`${base}/plans`, values),
+    savePlan: ({ id: planId, updatedAt }, values) => request('PATCH', `${base}/plans/${planId}`, { ...values, updatedAt }),
+    removePlan: ({ id: planId, updatedAt }) => post(`${base}/plans/${planId}/remove`, { updatedAt }),
+    /** Submits, approves or returns a post, or writes down that someone posted it. */
+    decidePost: (item, step, values) => post(`${base}/posts/${item.id}/${step}`, { ...values, updatedAt: item.updatedAt }),
     addFile: (data, about) => request('POST', `${base}/files?${new URLSearchParams(about)}`, data),
     removeFile: (fileId) => request('DELETE', `${base}/files/${fileId}`, {}),
     fileAddress: (fileId) => `/api${base}/files/${fileId}/data`,
-    /** `kind` is leads, invoices or faqs. */
+    /** `kind` is leads, invoices, faqs or campaigns. */
     importDemo: (kind, items) => post(`${base}/import/demo-${kind}`, { [kind]: items }),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`
   };

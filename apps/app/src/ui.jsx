@@ -78,6 +78,12 @@ export function useAction() {
   return { busy, error, run };
 }
 
+/** A button that does one thing at once, and says so if that fails. */
+export function Step({ label, main, run: work }) {
+  const { busy, error, run } = useAction();
+  return <><button type="button" className={`button ${main ? 'button-main' : 'button-plain'}`} disabled={busy} onClick={() => run(work)}>{label}</button>{error && <div className="w-full"><Notice kind="error">{errorText(error)}</Notice></div>}</>;
+}
+
 /** A form whose fields are read when it is sent. */
 export function Form({ button, onSend, children, onError }) {
   const { busy, error, run } = useAction();

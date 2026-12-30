@@ -23,10 +23,10 @@ const SAMPLE_QUESTIONS = [
 // Without a phone number for the customer, the demo saved the number of the business itself, or one of these.
 const NOT_THEIRS = ['+254 712 000 111', '+254 700 000 000'];
 const STAGES = { Discovery: 'discovery', Qualified: 'qualified', Negotiation: 'negotiation', 'Closed Won': 'won' };
-// Records that cannot be brought over yet, and the ids of the demo's own samples.
-const OTHERS = {
-  campaigns: [1, 2]
-};
+const SAMPLE_CAMPAIGNS = [
+  { id: 1, platform: 'WhatsApp Status & Story', content: '🚀 Big News! Get 15% off all inventory items this Friday. Tap link to order via WhatsApp!' },
+  { id: 2, platform: 'Instagram & Facebook', content: 'Empowering local businesses with AI-driven bookkeeping! Connect with us on WhatsApp.' }
+];
 
 const list = (data, name) => {
   try {
@@ -104,6 +104,20 @@ function readQuestion(item) {
   };
 }
 
+function readCampaign(item) {
+  const words = text(item.content) && String(item.content).trim();
+  return {
+    kind: kindOf(item, SAMPLE_CAMPAIGNS),
+    key: `demo|${text(item.id)}|${text(item.platform)}`.slice(0, 300),
+    platform: text(item.platform).slice(0, 100),
+    text: words,
+    name: text(item.content) || text(item.platform),
+    // The demo saved the day on which it was written, not a day to post it.
+    savedOn: /^20\d\d-\d\d-\d\d$/.test(item.time) ? item.time : '',
+    problem: !words ? unusable('text', item.content) : words.length > 10000 ? 'Its text is longer than 10,000 characters.' : ''
+  };
+}
+
 /** What the file contains, or null if it is not such a file. */
 export function readDemoFile(contents) {
   let file;
@@ -116,7 +130,7 @@ export function readDemoFile(contents) {
   let profile = {};
   try { profile = JSON.parse(file.data.ai4smes_profile) ?? {}; } catch { /* Only a hint for the person. */ }
   const kinds = {};
-  for (const [name, readOne, named] of [['leads', readLead, 'company'], ['invoices', (item) => readInvoice(item, text(profile.phone)), 'client'], ['faqs', readQuestion, 'question']]) {
+  for (const [name, readOne, named] of [['leads', readLead, 'company'], ['invoices', (item) => readInvoice(item, text(profile.phone)), 'client'], ['faqs', readQuestion, 'question'], ['campaigns', readCampaign, 'name']]) {
     const items = list(file.data, name);
     kinds[name] = {
       items: (items ?? []).map(readOne).filter((item) => item[named]),
@@ -125,7 +139,6 @@ export function readDemoFile(contents) {
   }
   return {
     ...kinds,
-    currency: text(profile.currency),
-    others: Object.entries(OTHERS).map(([name, samples]) => ({ name, count: (list(file.data, name) ?? []).filter((item) => !samples.includes(item.id)).length })).filter(({ count }) => count)
+    currency: text(profile.currency)
   };
 }
