@@ -1,0 +1,175 @@
+import { createBusiness, expect, linkFor, open, register, test } from './people.js';
+
+const start = async (person) => { await register(person); await createBusiness(person, 'Berg Bakery', 'Germany', 'Euro (EUR)'); };
+const fill = async (page, fields) => { for (const [label, value] of Object.entries(fields)) await page.getByLabel(label, { exact: true }).fill(value); };
+const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
+const picture = (page, info, name) => page.screenshot({ path: `node_modules/.e2e-pictures/${info.project.name}-${name}.png`, fullPage: true });
+const tab = (page, name) => page.getByRole('navigation', { name: 'Marketing' }).getByRole('link', { name }).click();
+const title = (page, name) => expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
+
+test('a post is planned in a campaign, reviewed, and written down as posted', async ({ person }, info) => {
+  const [ada, ben] = [await person('Ada Berg'), await person('Ben Mori')];
+  await start(ada);
+  await open(ada, 'Members');
+  await ada.page.getByLabel('Their email').fill(ben.email);
+  await ada.page.keyboard.press('Enter');
+  const invitation = await linkFor(ben.email, 'Join');
+  await register(ben);
+  await expect(ben.page.getByRole('heading', { name: 'Create your first business' })).toBeVisible();
+  await ben.page.goto(invitation);
+  await press(ben.page, 'Join');
+  await title(ben.page, 'Berg Bakery');
+
+  const { page } = ben;
+  await open(ben, 'Marketing');
+  await expect(page.getByText('This app is not connected to any social network')).toBeVisible();
+  await tab(page, 'Campaigns');
+  await press(page, 'Add campaign');
+  await fill(page, { Name: 'Winter bread', Objective: '20 orders for rye', 'First day': '2030-01-31', 'Last day': '2030-01-01' });
+  await press(page, 'Save');
+  await expect(page.getByRole('alert')).toContainText('cannot end before it starts');
+  await fill(page, { 'First day': '2030-01-01', 'Last day': '2030-01-31' });
+  await press(page, 'Save');
+  await title(page, 'Winter bread');
+  await page.getByRole('link', { name: 'Write a post' }).click();
+  await fill(page, { 'What it is about': 'Rye is back', Time: '09:30' });
+  await press(page, 'Save');
+  await expect(page.getByRole('alert')).toContainText('Choose the day too');
+  await fill(page, { 'Day to post it': '2030-01-08', Hashtags: '#rye' });
+  await page.getByLabel('Channel').selectOption('Facebook');
+  await press(page, 'Save');
+  await title(page, 'Rye is back');
+  await expect(page.getByText('There is no text yet, so it cannot be reviewed.')).toBeVisible();
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await fill(page, { 'Text of the post': 'Fresh rye bread.\nFrom Tuesday.', 'Call to action': 'Call us to order' });
+  await press(page, 'Save');
+  await press(page, 'Ask for a review');
+  await expect(page.getByText('Waiting for review.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  const address = page.url();
+
+  await ada.page.goto(address);
+  await press(ada.page, 'Send back');
+  await fill(ada.page, { 'What should change': 'Add the price' });
+  await ada.page.getByRole('region', { name: 'Send back' }).getByRole('button', { name: 'Send back' }).click();
+  await expect(ada.page.getByText('To change: Add the price (Ada Berg)')).toBeVisible();
+  await press(ada.page, 'Approve');
+  await expect(ada.page.getByText('Approved by Ada Berg. This app does not post it.')).toBeVisible();
+  await picture(ada.page, info, 'post');
+
+  await page.reload();
+  await press(page, 'I posted it');
+  await fill(page, { 'Link to it': 'https://example.com/post/1' });
+  await press(page, 'Write it down');
+  await expect(page.getByText('Ben Mori wrote down that this was posted on')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See it there' })).toHaveAttribute('href', 'https://example.com/post/1');
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await expect(page.getByLabel('Text of the post')).toHaveCount(0);
+  await page.goto(address);
+  await press(page, 'It was not posted');
+  await press(page, 'Yes, take it back');
+  await expect(page.getByText('Approved by Ada Berg.')).toBeVisible();
+
+  // The calendar shows it by month, week and day.
+  await page.goto('/marketing?view=month&day=2030-01-15');
+  for (const view of ['Month', 'Week', 'Day']) {
+    await page.goto(`/marketing?view=${view.toLowerCase()}&day=2030-01-08`);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Rye is back' })).toBeVisible();
+    await expect(page.getByText(/09:30 · Facebook · Approved/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Winter bread' })).toBeVisible();
+    await picture(page, info, `calendar-${view.toLowerCase()}`);
+  }
+  await expect(page.getByRole('heading', { name: 'Tuesday 8 January 2030' }).or(page.getByRole('heading', { name: 'Tuesday, 8 January 2030' })).first()).toBeVisible();
+  await page.getByRole('link', { name: 'Next', exact: true }).click();
+  await expect(page.getByText('Nothing is planned.')).toBeVisible();
+  await page.getByRole('group', { name: 'View' }).getByRole('link', { name: 'Month' }).click();
+  await page.getByRole('link', { name: 'Previous' }).click();
+  await expect(page.getByRole('heading', { name: 'December 2029' })).toBeVisible();
+
+  // A viewer reads, and that is all.
+  await ada.page.goto('/members');
+  await ada.page.getByLabel('Role of Ben Mori').selectOption('viewer');
+  await press(ada.page, 'Save role');
+  await expect(ada.page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
+  await page.goto(address);
+  await title(page, 'Rye is back');
+  await expect(page.getByRole('main').getByRole('button')).toHaveText(['Copy text']);
+  await page.goto('/posts');
+  await expect(page.getByRole('link', { name: 'Rye is back' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Write a post|demo/ })).toHaveCount(0);
+  await open(ada, 'Activity log');
+  for (const line of ['Ben Mori wrote a new post', 'Ben Mori asked for a review of a post', 'Ada Berg made a post a draft again', 'Ada Berg approved a post', 'Ben Mori wrote down that a post went out', 'Ben Mori took back that a post went out']) await expect(ada.page.getByText(line).first()).toBeVisible();
+});
+
+test('a 90-day plan suggests posts, and can be changed and removed', async ({ person }, info) => {
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await start(ada);
+  await open(ada, 'Marketing');
+  await tab(page, '90-day plan');
+  await page.getByLabel('First day').fill('2031-01-06');
+  await fill(page, { 'Theme 1, days 1 to 30': 'Meet the bakers' });
+  await page.getByLabel('LinkedIn').check();
+  await picture(page, info, 'new-plan');
+  await press(page, 'Make the plan with 39 suggested posts');
+  await expect(page.getByText('The plan is ready, with 39 suggested posts.')).toBeVisible();
+  await expect(page.getByLabel('Theme 1', { exact: true })).toHaveValue('Meet the bakers');
+  await fill(page, { 'Week 1': 'Show the ovens' });
+  await press(page, 'Save plan');
+  await expect(page.getByText('The plan is saved.')).toBeVisible();
+  await expect(page.getByLabel('Week 1', { exact: true })).toHaveValue('Show the ovens');
+  await picture(page, info, 'plan');
+
+  await page.getByRole('link', { name: 'calendar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'January 2031' })).toBeVisible();
+  await expect(page.getByText('Meet the bakers')).toBeVisible();
+  await expect(page.getByText('Show the ovens')).toBeVisible();
+  await expect(page.getByText(/· Draft/)).not.toHaveCount(0);
+  await picture(page, info, 'calendar-plan');
+  await page.getByRole('link', { name: 'Introduce the business' }).click();
+  await expect(page.getByText('A photo of your place or team.')).toBeVisible();
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await fill(page, { 'Text of the post': 'We are Ada and Ben.' });
+  await press(page, 'Save');
+  await title(page, 'Introduce the business');
+
+  // The same days cannot be planned twice.
+  await page.goto('/marketing-plan');
+  await press(page, 'Make another plan');
+  await page.getByLabel('First day').fill('2031-02-01');
+  await page.getByRole('button', { name: /^Make the plan with/ }).click();
+  await expect(page.getByRole('alert')).toContainText('Another plan already covers');
+  await press(page, 'Remove this plan');
+  await press(page, 'Yes, remove it');
+  await expect(page.getByText('The plan is removed, with 38 unchanged suggestions. 1 post you worked on stayed.')).toBeVisible();
+  await page.goto('/posts');
+  await expect(page.getByText('1 post', { exact: true })).toBeVisible();
+});
+
+test('campaigns from the demo come over as draft posts', async ({ person }, info) => {
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await start(ada);
+  await page.goto('/posts');
+  await page.getByRole('link', { name: 'Bring campaigns over from the demo' }).click();
+  const campaigns = [
+    { id: 1790000000000, platform: 'LinkedIn Business', content: 'Berg Bakery is pleased to offer rye.\n\nContact us.', time: '2026-12-01', status: 'Saved' },
+    { id: 1, platform: 'WhatsApp Status & Story', content: '🚀 Big News! Get 15% off all inventory items this Friday. Tap link to order via WhatsApp!', time: 'Friday 8:00 AM', status: 'Scheduled' }
+  ];
+  const file = { format: 'ai4smes-browser-export', version: 1, data: { ai4smes_campaigns: JSON.stringify(campaigns) } };
+  const choose = () => page.getByLabel('Data file from the demo').setInputFiles({ name: 'demo.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+  await choose();
+  await expect(page.getByRole('region', { name: 'Your campaigns' }).getByRole('checkbox', { checked: true })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Unchanged sample campaigns' }).getByRole('checkbox', { checked: false })).toHaveCount(1);
+  await picture(page, info, 'import-campaigns');
+  await press(page, 'Add 1 campaign to Berg Bakery');
+  await expect(page.getByText('1 campaign was added.')).toBeVisible();
+  await page.getByRole('link', { name: 'See your posts' }).click();
+  await page.getByRole('link', { name: 'Berg Bakery is pleased to offer rye.' }).click();
+  await expect(page.getByText('Draft. Added by Ada Berg')).toBeVisible();
+  await expect(page.getByText('Channel as written there: LinkedIn Business')).toBeVisible();
+  await page.goto('/import-campaigns');
+  await choose();
+  await press(page, 'Add 1 campaign to Berg Bakery');
+  await expect(page.getByText('0 campaigns were added. 1 had been added before')).toBeVisible();
+});

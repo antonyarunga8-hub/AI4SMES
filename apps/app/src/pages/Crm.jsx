@@ -326,7 +326,7 @@ export function Home({ user, business }) {
         {tasks.data?.total > 5 && <p className="mt-3 text-sm"><Link to="/tasks">All {tasks.data.total} tasks</Link></p>}
       </Section>
       {business.can.includes('finance.manage') && <Section title="Unpaid invoices"><Unpaid business={business} /></Section>}
-      <p className="muted mt-6 max-w-prose text-sm">Marketing and the other tools are not here yet.</p>
+      <p className="muted mt-6 max-w-prose text-sm">Suppliers, AI and the other tools are not here yet.</p>
       {business.can.includes('business.manage') && business.members.length === 1 && <Link to="/members" className="button button-main mt-5">Invite someone</Link>}
     </>
   );

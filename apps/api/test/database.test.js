@@ -64,6 +64,7 @@ test('each account has exactly the permissions listed here', async () => {
   const work = 'INSERT,SELECT,UPDATE';
   assert.deepEqual(Object.fromEntries(rows.map((r) => [`${r.rolname} ${r.relname}`, r.allowed]).sort()), {
     'ai4smes_app audit_event': 'SELECT',
+    'ai4smes_app campaign': work,
     'ai4smes_app company': work,
     'ai4smes_app contact': work,
     'ai4smes_app content': work,
@@ -78,6 +79,8 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app note': work,
     'ai4smes_app organization': 'SELECT',
     'ai4smes_app payment': 'INSERT,SELECT', // and UPDATE of the columns below
+    'ai4smes_app plan': work,
+    'ai4smes_app post': work,
     'ai4smes_app publication': all, // a public copy; the text itself stays
     'ai4smes_app site': work,
     'ai4smes_app task': work,

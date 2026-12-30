@@ -35,6 +35,16 @@ const question: Rules = {
   answer: { check: text(LONGEST_TEXT), required: true },
   category: { check: line(100) }
 };
+const campaign: Rules = {
+  key: { check: line(300), required: true },
+  platform: { check: line(100) },
+  text: { check: text(10_000), required: true },
+  savedOn: { check: day }
+};
+/** The demo's names for its channels. "Instagram & Facebook" was one choice there. */
+const PLATFORMS: Record<string, [string, string]> = {
+  'WhatsApp Status': ['whatsapp', 'story'], 'WhatsApp Status & Story': ['whatsapp', 'story'], 'Instagram & Facebook': ['instagram', 'image'], 'LinkedIn Business': ['linkedin', 'text']
+};
 
 /** The records of one batch, each checked. */
 function batch(body: unknown, field: string, rules: Rules): Record<string, any>[] {
@@ -136,6 +146,26 @@ export class ImportController {
         added += 1;
       }
       return { added, skipped: items.length - added, renumbered };
+    });
+  }
+
+  /** Campaigns from the demo's data file. Each was one text for one channel, so it becomes one post, as a draft without a day. */
+  @Post('demo-campaigns')
+  campaigns(@Session() session: CurrentSession, @Param('business') business: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'content.manage');
+      const { t, organizationId, userId } = work;
+      const items = batch(body, 'campaigns', campaign);
+      let added = 0;
+      for (const { key, platform, text: words, savedOn } of items) {
+        if (await t.post.findFirst({ where: { organizationId, importKey: key }, select: { id: true } })) continue;
+        const [channel, format] = (Object.hasOwn(PLATFORMS, platform ?? '') && PLATFORMS[platform]) || ['other', 'other'];
+        const start: string = words.split('\n').find((row: string) => row.trim()).trim();
+        const direction = ['Brought over from the AI4SMEs demo, which posted nothing.', platform && `Channel as written there: ${platform}`, savedOn && `Saved there on ${savedOn.toISOString().slice(0, 10)}`].filter(Boolean).join('\n');
+        await t.post.create({ data: { organizationId, createdById: userId, importKey: key, name: [...start].slice(0, 80).join(''), channel, format, text: words.replaceAll('\r\n', '\n'), direction } });
+        added += 1;
+      }
+      return { added, skipped: items.length - added };
     });
   }
 

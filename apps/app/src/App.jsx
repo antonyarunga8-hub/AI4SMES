@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Newspaper, Receipt, Settings as Gear, Users } from 'lucide-react';
+import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Megaphone, Newspaper, Receipt, Settings as Gear, Users } from 'lucide-react';
 import { api } from './api.js';
 import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx';
 import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
@@ -8,6 +8,7 @@ import { Customers, Home, Pipeline, Record, Tasks } from './pages/Crm.jsx';
 import { Files, OneFile } from './pages/Files.jsx';
 import { EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
+import { Calendar, Campaign, Campaigns, EditPost, MarketingPlan, OnePost, Posts } from './pages/Marketing.jsx';
 import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -41,6 +42,7 @@ const pages = [
   { path: '/invoices', label: 'Invoices', icon: FileText, Page: Invoices, needs: 'finance.manage' },
   { path: '/expenses', label: 'Expenses', icon: Receipt, Page: Expenses, needs: 'finance.manage' },
   { path: '/content', label: 'Content', icon: Newspaper, Page: Content },
+  { path: '/marketing', label: 'Marketing', icon: Megaphone, Page: Calendar, wide: true },
   { path: '/members', label: 'Members', icon: Users, Page: Members },
   { path: '/activity', label: 'Activity log', icon: History, Page: Activity, needs: 'business.manage' },
   { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, needs: 'business.manage' },
@@ -59,6 +61,13 @@ const pages = [
   { path: '/file', under: '/content', Page: OneFile },
   { path: '/website', under: '/content', Page: Website, needs: 'content.manage' },
   { path: '/import-questions', under: '/content', Page: Import, needs: 'content.manage', kind: 'faqs' },
+  { path: '/posts', under: '/marketing', Page: Posts },
+  { path: '/post', under: '/marketing', Page: OnePost },
+  { path: '/edit-post', under: '/marketing', Page: EditPost },
+  { path: '/campaigns', under: '/marketing', Page: Campaigns },
+  { path: '/campaign', under: '/marketing', Page: Campaign },
+  { path: '/marketing-plan', under: '/marketing', Page: MarketingPlan },
+  { path: '/import-campaigns', under: '/marketing', Page: Import, needs: 'content.manage', kind: 'campaigns' },
   { path: '/expense', under: '/expenses', Page: Expense, needs: 'finance.manage' }
 ];
 

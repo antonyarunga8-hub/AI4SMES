@@ -89,6 +89,9 @@ model organization {
   site         site?
   publications publication[]
   files        file[]
+  campaigns    campaign[]
+  posts        post[]
+  plans        plan[]
 }
 
 model member {
@@ -498,4 +501,83 @@ model file {
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@index([organizationId, id])
+}
+
+// Marketing. The app is connected to no social network, so nothing here is posted by the app itself.
+
+model campaign {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
+  objective      String?
+  audience       String?
+  startsOn       DateTime?    @db.Date
+  endsOn         DateTime?    @db.Date
+  ownerId        String? // who is responsible
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  posts          post[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, name])
+}
+
+/// Something to post on one channel. "posted" means that a person wrote down that they posted it.
+model post {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String // what it is about, only for the team
+  channel        String
+  format         String
+  text           String       @default("")
+  callToAction   String?
+  hashtags       String?
+  audience       String?
+  direction      String? // how it should look, for the people who make it
+  plannedOn      DateTime?    @db.Date
+  plannedTime    String?      @db.Char(5) // for example 09:30, as clocks show it where the business is
+  dueOn          DateTime?    @db.Date // when it has to be ready
+  assigneeId     String?
+  campaignId     String?      @db.Uuid
+  planId         String?      @db.Uuid // the 90-day plan that suggested it
+  status         String       @default("draft") // draft, review, approved or posted
+  statusNote     String? // what to change, if it was sent back
+  decidedById    String? // who approved it or sent it back
+  postedOn       DateTime?    @db.Date
+  postedLink     String?
+  postedById     String?
+  importKey      String? // which record of an imported file this was, so it is never added twice
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  campaign       campaign?    @relation(fields: [organizationId, campaignId], references: [organizationId, id], onDelete: Restrict)
+  plan           plan?        @relation(fields: [organizationId, planId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, importKey])
+  @@index([organizationId, plannedOn])
+  @@index([organizationId, campaignId])
+  @@index([organizationId, planId])
+}
+
+/// 90 days: a theme for each 30 days and an objective for each week, counted from the first day.
+model plan {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  startsOn       DateTime     @db.Date
+  themes         String[] // 3
+  objectives     String[] // 13, the last one for 6 days
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  posts          post[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, startsOn])
 }

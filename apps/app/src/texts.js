@@ -4,15 +4,20 @@ export const roles = {
   admin: { name: 'Admin', can: 'Can do everything except adding owners and changing the country and currency' },
   sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, archive what others added, and import and export' },
   finance_manager: { name: 'Finance manager', can: 'Can work with invoices, payments and expenses, add and change customers, deals and tasks, and archive what they added' },
-  marketing_manager: { name: 'Marketing manager', can: 'Can write, approve and publish content, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
-  member: { name: 'Member', can: 'Can add and change customers, deals, tasks and content, and archive what they added' },
-  viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks, content and members, but no finance, and change nothing' }
+  marketing_manager: { name: 'Marketing manager', can: 'Can write, approve and publish content, approve posts, make marketing plans, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
+  member: { name: 'Member', can: 'Can add and change customers, deals, tasks content, posts and campaigns, and archive what they added' },
+  viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks, content, marketing and members, but no finance, and change nothing' }
 };
 
 export const stages = { discovery: 'Discovery', qualified: 'Qualified', negotiation: 'Negotiation', won: 'Won', lost: 'Lost' };
 export const noteKinds = { note: 'Note', call: 'Call', meeting: 'Meeting', email: 'Email', message: 'Message' };
 export const invoiceStates = { draft: 'Draft', open: 'Unpaid', overdue: 'Overdue', paid: 'Paid', void: 'Void', discarded: 'Discarded' };
 export const contentStates = { draft: 'Draft', review: 'Waiting for review', approved: 'Approved' };
+export const postStates = { draft: 'Draft', review: 'Waiting for review', approved: 'Approved', posted: 'Posted' };
+export const channels = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', whatsapp: 'WhatsApp', email: 'Email', website: 'Website', print: 'Print', other: 'Another channel' };
+export const formats = {
+  text: 'Text', image: 'Image', carousel: 'Several images', story: 'Story', short_video: 'Short video', long_video: 'Long video', article: 'Article', newsletter: 'Newsletter', infographic: 'Infographic', advert: 'Advert', banner: 'Banner', other: 'Something else'
+};
 export const methods = { bank_transfer: 'Bank transfer', cash: 'Cash', card: 'Card', mobile_money: 'Mobile money', cheque: 'Cheque', other: 'Other' };
 export const categories = {
   goods: 'Goods and materials', rent: 'Rent', pay: 'Pay and wages', supplies: 'Office supplies', travel: 'Travel', marketing: 'Marketing', software: 'Software',
@@ -24,6 +29,8 @@ const labels = {
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
   customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Received on', reason: 'Reason',
   publishAt: 'Date and time', language: 'Language', homeId: 'First page', title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
+  channel: 'Channel', format: 'Format', callToAction: 'Call to action', hashtags: 'Hashtags', audience: 'Who it is for', direction: 'How it should look', plannedOn: 'Day to post it', plannedTime: 'Time', assigneeId: 'Responsible', ownerId: 'Responsible',
+  campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -38,6 +45,8 @@ const errors = {
   NUMBER_TOO_LOW: 'The next number can only go up. Reload the page to see the current one.',
   ALREADY_DONE: 'This was already done. Reload the page to see it.',
   SLUG_TAKEN: 'Another page or article already has this web address. Choose a different one.',
+  POSTED: 'This was already posted, so its text cannot change. Reload the page.',
+  PLAN_EXISTS: 'Another plan already covers some of these 90 days. Choose a later first day.',
   NOT_A_FILE: 'This file cannot be used. Choose a complete JPEG, PNG or WebP image, or a PDF.',
   TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
   STORAGE_FULL: 'The storage of this business is full. Delete files that no text shows.',
@@ -72,6 +81,9 @@ const fieldText = ({ code, field }) => {
   if (field === 'lines') return 'Check the items. An invoice needs at least one, and its total must be above zero.';
   if (code === 'INVALID_FIELD' && field === 'dueOn') return 'Check the due date. It cannot be before the invoice date.';
   if (code === 'INVALID_FIELD' && field === 'slug') return 'Check the web address. Use small letters, numbers and single hyphens, for example about-us.';
+  if (code === 'INVALID_FIELD' && field === 'endsOn') return 'Check the last day. A campaign cannot end before it starts.';
+  if (code === 'INVALID_FIELD' && field === 'postedOn') return 'Check the day. It cannot be in the future.';
+  if (code === 'MISSING_FIELD' && field === 'plannedOn') return 'Choose the day too, or leave the time empty.';
   if (field === 'publishAt') return 'Choose a time that is still to come, within the next two years.';
   if (field === 'address') return 'Check the address. Use 3 to 50 small letters from a to z, numbers and single hyphens, for example berg-bakery.';
   if (code === 'INVALID_FIELD' && field === 'tags') return 'Check the tags. There can be 20, with up to 50 characters each.';
@@ -84,13 +96,15 @@ export const errorText = (error) => errors[error?.code] ?? fieldText(error ?? {}
 
 const fields = { name: 'name', countryCode: 'country', currency: 'currency' };
 
-const things = { company: 'a company', contact: 'a contact', deal: 'a deal', task: 'a task', note: 'a note', invoice: 'an invoice', payment: 'a payment', expense: 'an expense', finance_settings: 'the invoice settings' };
+const things = { company: 'a company', contact: 'a contact', deal: 'a deal', task: 'a task', note: 'a note', invoice: 'an invoice', payment: 'a payment', expense: 'an expense', finance_settings: 'the invoice settings', campaign: 'a campaign' };
 const verbs = { created: 'added', updated: 'changed', archived: 'archived', restored: 'restored', completed: 'completed', reopened: 'reopened', issued: 'issued', voided: 'voided', discarded: 'discarded', cancelled: 'cancelled' };
 function describeRecord(action) {
   const [thing, verb] = action.split('.');
   if (action === 'finance_settings.created') return 'opened the invoice settings for the first time';
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
   if (thing === 'file') return { created: 'added an image or file', deleted: 'deleted an image or file' }[verb];
+  if (thing === 'post') return { created: 'wrote a new post', updated: 'changed a post', submitted: 'asked for a review of a post', approved: 'approved a post', returned: 'made a post a draft again', posted: 'wrote down that a post went out', unposted: 'took back that a post went out', archived: 'archived a post', restored: 'restored a post' }[verb];
+  if (thing === 'plan') return { created: 'made a 90-day plan', updated: 'changed a 90-day plan', archived: 'removed a 90-day plan' }[verb];
   if (thing === 'publication') return { published: 'published a text on the website', withdrawn: 'took a text off the website' }[verb];
   if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];
   if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', scheduled: 'planned when a text goes online', unscheduled: 'cancelled a planned time for a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];

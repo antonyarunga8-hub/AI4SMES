@@ -33,7 +33,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
 
   // A member sees no settings, log or invitations, also not by address.
   const menu = ben.page.getByRole('navigation').getByRole('link');
-  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Content', 'Members']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Content', 'Marketing', 'Members']);
   await ben.page.goto('/activity');
   await expect(ben.page).toHaveURL('/');
   await open(ben, 'Members');
@@ -55,7 +55,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await page.getByRole('button', { name: 'Save role' }).click();
   await expect(page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
   await ben.page.reload();
-  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Invoices', 'Expenses', 'Content', 'Members', 'Activity log', 'Settings']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Invoices', 'Expenses', 'Content', 'Marketing', 'Members', 'Activity log', 'Settings']);
   await open(ben, 'Settings');
   await expect(ben.page.getByLabel('Country')).toHaveCount(0);
   await ben.page.getByLabel('Business name').fill('Berg & Co');
@@ -280,6 +280,39 @@ test('every screen fits, can be used with a keyboard and has names for its contr
     if (name === 'invoices') await expect(page.getByRole('main')).toContainText(long);
     await check(name);
   }
+  await page.goto('/campaigns');
+  await page.getByRole('button', { name: 'Add campaign' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(long);
+  await page.getByLabel('First day').fill('2031-01-01');
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('campaigns');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: long, level: 1 })).toBeVisible();
+  await check('campaign');
+  await page.getByRole('link', { name: 'Write a post' }).click();
+  for (const [label, value] of Object.entries({ 'What it is about': long, 'Text of the post': long, Hashtags: `#${long}`, 'Day to post it': '2031-01-08', Time: '09:30' })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('edit-post');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: long, level: 1 })).toBeVisible();
+  await check('post');
+  await page.goto('/marketing-plan');
+  await page.getByLabel('First day').fill('2031-01-06');
+  await page.getByLabel('Theme 1, days 1 to 30').fill(long);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('new-plan');
+  await page.getByRole('button', { name: /^Make the plan with/ }).click();
+  await expect(page.getByText('The plan is ready')).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('plan');
+  for (const name of ['month', 'week', 'day']) {
+    await page.goto(`/marketing?view=${name}&day=2031-01-08`);
+    await expect(page.getByRole('main').getByRole('listitem').getByRole('link', { name: long })).toBeVisible();
+    await check(`calendar-${name}`);
+  }
+  await page.goto('/posts');
+  await expect(page.getByRole('main')).toContainText(long);
+  await check('posts');
   await page.goto('/edit-content?kind=page');
   for (const [label, value] of Object.entries({ Title: long, Summary: long, Text: `## ${long}\n- ${long}\n[${long}](https://example.com/${long})`, Category: long, Tags: long.slice(0, 50), 'Title for search engines': long })) await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByRole('button', { name: 'Add an image or PDF' }).click();

@@ -13,6 +13,7 @@ import { financeControllers } from './finance.js';
 import { FileController } from './files.js';
 import { ImportController } from './import.js';
 import { RequestLimit } from './limit.js';
+import { MarketingController } from './marketing.js';
 import { SiteController, deliverSites } from './site.js';
 import { deliverScreens, protect } from './web.js';
 import { DATABASE, Workspace, need, type CurrentSession } from './workspace.js';
@@ -72,7 +73,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, SiteController, FileController, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, SiteController, FileController, MarketingController, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {
