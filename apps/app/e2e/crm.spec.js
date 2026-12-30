@@ -217,3 +217,19 @@ test('leads from the demo come over, with a currency the person chose', async ({
   await button.click();
   await expect(page.getByText('0 leads were added. 2 had been added before')).toBeVisible();
 });
+
+test('too many requests are explained, and nothing typed is lost', async ({ person }) => {
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await start(ada, 'Berg Bakery');
+  await open(ada, 'Customers');
+  await add(ada, 'Add contact', { Name: 'Eva Lang' });
+  // The server's own limit is tested there. Here it answers as it would then.
+  await page.route('**/api/v1/**', (route) => route.fulfill({ status: 429, headers: { 'retry-after': '30' }, json: { code: 'TOO_MANY', message: 'Too many requests.' } }));
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toContainText('Wait a minute, then try again.');
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Eva Lang');
+  await page.unroute('**/api/v1/**');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: 'Eva Lang', level: 1 })).toBeVisible();
+});

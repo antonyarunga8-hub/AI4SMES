@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Controller, Get, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AllowAnonymous, AuthModule, Session } from '@thallesp/nestjs-better-auth';
 import { abilitiesOf } from './access.js';
@@ -10,6 +10,7 @@ import { crmControllers } from './crm.js';
 import { connect } from './database.js';
 import { financeControllers } from './finance.js';
 import { ImportController } from './import.js';
+import { RequestLimit } from './limit.js';
 import { deliverScreens, protect } from './web.js';
 import { DATABASE, Workspace, need, type CurrentSession } from './workspace.js';
 
@@ -68,7 +69,7 @@ export async function createApp(config: Config) {
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
     controllers: [HealthController, BusinessController, ...financeControllers, ...crmControllers, ImportController],
-    providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace]
+    providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {
     async onApplicationShutdown() {
