@@ -50,6 +50,7 @@ function Fields({ kind, business, record = {}, me }) {
       <Field label="Responsible" name="ownerId" options={members} choose="Nobody" defaultValue={record.id ? record.ownerId ?? '' : me} />
       <Picker label="Company" name="companyId" kind="companies" business={business} chosen={record.company} />
       <Picker label="Contact" name="contactId" kind="contacts" business={business} chosen={record.contact} />
+      <Picker label="Campaign that brought it" name="campaignId" kind="campaigns" business={business} chosen={record.campaign} />
     </Columns>
   );
 }
@@ -61,7 +62,7 @@ function Facts({ kind, business, record }) {
     companies: () => [['Website', record.website], ['Email', record.email], ['Phone', record.phone], ['City', record.city], ['Country', record.countryCode && countryName(record.countryCode)]],
     contacts: () => [['Job title', record.jobTitle], ['Email', record.email], ['Phone', record.phone], ['Source', record.source], ['Company', link('companies', record.company)]],
     deals: () => [['Amount', record.amount && money(record)], ['Stage', stages[record.stage]], ['Why it was lost', record.lostReason], ['Expected close', record.expectedClose && dayText(record.expectedClose)], ['Source', record.source],
-      ['Responsible', personName(business, record.ownerId)], ['Company', link('companies', record.company)], ['Contact', link('contacts', record.contact)]]
+      ['Responsible', personName(business, record.ownerId)], ['Company', link('companies', record.company)], ['Contact', link('contacts', record.contact)], ['Campaign that brought it', record.campaign && <Link to={`/campaign?id=${record.campaign.id}`}>{record.campaign.name}</Link>]]
   }[kind]().filter(([, value]) => value);
   return facts.length
     ? <dl className="grid gap-5 sm:grid-cols-2">{facts.map(([label, value]) => <div key={label}><dt className="muted text-sm">{label}</dt><dd className="mt-0.5 break-words">{value}</dd></div>)}</dl>

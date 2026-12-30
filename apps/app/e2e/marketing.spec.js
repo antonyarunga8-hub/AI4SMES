@@ -146,6 +146,74 @@ test('a 90-day plan suggests posts, and can be changed and removed', async ({ pe
   await expect(page.getByText('1 post', { exact: true })).toBeVisible();
 });
 
+test('results and spending are typed in, and compared for a campaign', async ({ person }, info) => {
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await start(ada);
+  await page.goto('/campaigns');
+  await press(page, 'Add campaign');
+  await fill(page, { Name: 'Spring bread', Budget: '100' });
+  await press(page, 'Save');
+  await title(page, 'Spring bread');
+  const campaign = page.url();
+  await expect(page.getByRole('region', { name: 'Results' })).toContainText('EUR 100.00');
+  await page.getByRole('link', { name: 'Write a post' }).click();
+  await expect(page.getByText('Spring bread')).toBeVisible();
+  await fill(page, { 'What it is about': 'Spring rolls', 'Text of the post': 'Fresh.' });
+  await press(page, 'Save');
+  await press(page, 'Approve');
+  await press(page, 'I posted it');
+  await press(page, 'Write it down');
+  const post = page.url();
+  await expect(page.getByText('No results entered yet.')).toBeVisible();
+  await press(page, 'Enter results');
+  await fill(page, { 'People reached': '1.200' });
+  await press(page, 'Save results');
+  await expect(page.getByRole('alert')).toContainText('Write a whole number');
+  await fill(page, { 'People reached': '1200', Enquiries: '4' });
+  await press(page, 'Save results');
+  await expect(page.getByText('Entered by Ada Berg, from')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Results' })).toContainText('1,200');
+  await expect(page.getByRole('button', { name: 'It was not posted' })).toHaveCount(0);
+  await picture(page, info, 'post-results');
+
+  // A deal and an expense name the campaign.
+  const choose = async (label) => { await page.getByLabel(label, { exact: true }).fill('spring'); await page.getByRole('button', { name: 'Spring bread' }).click(); };
+  await page.goto('/deals');
+  await press(page, 'Add deal');
+  await fill(page, { Name: 'Hotel Adler', Amount: '300' });
+  await page.getByLabel('Stage').selectOption('Won');
+  await choose('Campaign that brought it');
+  await press(page, 'Save');
+  await title(page, 'Hotel Adler');
+  await page.goto('/expenses');
+  await press(page, 'Add expense');
+  await fill(page, { 'What for': 'Flyers', Amount: '120' });
+  await page.getByLabel('Category').selectOption('Marketing');
+  await choose('Campaign it was for');
+  await press(page, 'Save');
+  await page.getByRole('link', { name: 'Flyers' }).click();
+  await expect(page.getByText('Spring bread')).toBeVisible();
+
+  await page.goto(campaign);
+  const results = page.getByRole('region', { name: 'Results' });
+  for (const text of ['Over the budgetEUR 20.00', 'Spent for each dealEUR 120.00', 'Spent for each enquiryEUR 30.00', 'Won deals minus spendingEUR 180.00', '150% of what was spent']) await expect(results).toContainText(text);
+  await expect(results.getByRole('link', { name: 'Hotel Adler' })).toBeVisible();
+  await picture(page, info, 'campaign-results');
+  await page.goto('/campaigns');
+  await tab(page, 'Results');
+  await expect(page.getByRole('row', { name: /Instagram/ })).toContainText('1,200');
+  await expect(page.getByRole('row', { name: /Instagram/ })).toContainText('Not entered');
+  await picture(page, info, 'results');
+
+  await page.goto(post);
+  await press(page, 'Remove results');
+  await press(page, 'Yes, remove them');
+  await expect(page.getByText('No results entered yet.')).toBeVisible();
+  await page.goto('/marketing-results');
+  await expect(page.getByRole('region', { name: 'Still without results' }).getByRole('link', { name: 'Spring rolls' })).toBeVisible();
+});
+
 test('campaigns from the demo come over as draft posts', async ({ person }, info) => {
   const ada = await person('Ada Berg');
   const { page } = ada;

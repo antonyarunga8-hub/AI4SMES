@@ -209,6 +209,7 @@ model deal {
   importKey      String? // which record of an imported file this was, so it is never added twice
   companyId      String?      @db.Uuid
   contactId      String?      @db.Uuid
+  campaignId     String?      @db.Uuid // the campaign that brought it, if someone said so
   createdById    String
   createdAt      DateTime     @default(now()) @db.Timestamptz
   updatedAt      DateTime     @updatedAt @db.Timestamptz
@@ -216,11 +217,13 @@ model deal {
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
   contact        contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  campaign       campaign?    @relation(fields: [organizationId, campaignId], references: [organizationId, id], onDelete: Restrict)
   tasks          task[]
   notes          note[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, importKey])
+  @@index([organizationId, campaignId])
   @@index([organizationId, stage])
   @@index([organizationId, companyId])
   @@index([organizationId, contactId])
@@ -361,12 +364,15 @@ model expense {
   category       String
   paidTo         String?
   reference      String?
+  campaignId     String?      @db.Uuid
   createdById    String
   createdAt      DateTime     @default(now()) @db.Timestamptz
   updatedAt      DateTime     @updatedAt @db.Timestamptz
   archivedAt     DateTime?    @db.Timestamptz
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  campaign       campaign?    @relation(fields: [organizationId, campaignId], references: [organizationId, id], onDelete: Restrict)
 
+  @@index([organizationId, campaignId])
   @@index([organizationId, spentOn])
 }
 
@@ -514,12 +520,16 @@ model campaign {
   startsOn       DateTime?    @db.Date
   endsOn         DateTime?    @db.Date
   ownerId        String? // who is responsible
+  budgetMinor    BigInt?
+  currency       String?      @db.Char(3) // of the budget
   createdById    String
   createdAt      DateTime     @default(now()) @db.Timestamptz
   updatedAt      DateTime     @updatedAt @db.Timestamptz
   archivedAt     DateTime?    @db.Timestamptz
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   posts          post[]
+  deals          deal[]
+  expenses       expense[]
 
   @@unique([organizationId, id])
   @@index([organizationId, name])
@@ -549,6 +559,12 @@ model post {
   postedOn       DateTime?    @db.Date
   postedLink     String?
   postedById     String?
+  reach          Int? // these numbers are typed in by a person
+  reactions      Int?
+  clicks         Int?
+  enquiries      Int?
+  measuredOn     DateTime?    @db.Date // the day on which the numbers were read
+  measuredById   String?
   importKey      String? // which record of an imported file this was, so it is never added twice
   createdById    String
   createdAt      DateTime     @default(now()) @db.Timestamptz

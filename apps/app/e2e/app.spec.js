@@ -310,6 +310,9 @@ test('every screen fits, can be used with a keyboard and has names for its contr
     await expect(page.getByRole('main').getByRole('listitem').getByRole('link', { name: long })).toBeVisible();
     await check(`calendar-${name}`);
   }
+  await page.goto('/marketing-results');
+  await expect(page.getByText('No posts went out in this time.')).toBeVisible();
+  await check('marketing-results');
   await page.goto('/posts');
   await expect(page.getByRole('main')).toContainText(long);
   await check('posts');

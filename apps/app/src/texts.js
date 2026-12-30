@@ -4,7 +4,7 @@ export const roles = {
   admin: { name: 'Admin', can: 'Can do everything except adding owners and changing the country and currency' },
   sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, archive what others added, and import and export' },
   finance_manager: { name: 'Finance manager', can: 'Can work with invoices, payments and expenses, add and change customers, deals and tasks, and archive what they added' },
-  marketing_manager: { name: 'Marketing manager', can: 'Can write, approve and publish content, approve posts, make marketing plans, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
+  marketing_manager: { name: 'Marketing manager', can: 'Can write, approve and publish content, approve posts, make marketing plans, set campaign budgets, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
   member: { name: 'Member', can: 'Can add and change customers, deals, tasks content, posts and campaigns, and archive what they added' },
   viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks, content, marketing and members, but no finance, and change nothing' }
 };
@@ -30,7 +30,8 @@ const labels = {
   customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Received on', reason: 'Reason',
   publishAt: 'Date and time', language: 'Language', homeId: 'First page', title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
   channel: 'Channel', format: 'Format', callToAction: 'Call to action', hashtags: 'Hashtags', audience: 'Who it is for', direction: 'How it should look', plannedOn: 'Day to post it', plannedTime: 'Time', assigneeId: 'Responsible', ownerId: 'Responsible',
-  campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels',
+  campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels', budget: 'Budget',
+  reach: 'People reached', reactions: 'Reactions', clicks: 'Clicks', enquiries: 'Enquiries', measuredOn: 'Numbers from',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -46,6 +47,8 @@ const errors = {
   ALREADY_DONE: 'This was already done. Reload the page to see it.',
   SLUG_TAKEN: 'Another page or article already has this web address. Choose a different one.',
   POSTED: 'This was already posted, so its text cannot change. Reload the page.',
+  NOT_POSTED: 'Only something that was posted has results. Reload the page.',
+  HAS_RESULTS: 'Results were entered for this post. Remove them first.',
   PLAN_EXISTS: 'Another plan already covers some of these 90 days. Choose a later first day.',
   NOT_A_FILE: 'This file cannot be used. Choose a complete JPEG, PNG or WebP image, or a PDF.',
   TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
@@ -83,6 +86,9 @@ const fieldText = ({ code, field }) => {
   if (code === 'INVALID_FIELD' && field === 'slug') return 'Check the web address. Use small letters, numbers and single hyphens, for example about-us.';
   if (code === 'INVALID_FIELD' && field === 'endsOn') return 'Check the last day. A campaign cannot end before it starts.';
   if (code === 'INVALID_FIELD' && field === 'postedOn') return 'Check the day. It cannot be in the future.';
+  if (field === 'measuredOn') return 'Check the day. It cannot be before the day it was posted, or in the future.';
+  if (['reach', 'reactions', 'clicks', 'enquiries'].includes(field)) return `Check the field “${labels[field]}”. Write a whole number without dots or commas, for example 1200.`;
+  if (code === 'INVALID_FIELD' && field === 'budget') return 'Check the budget. Write it like 1250.50, with no more decimals than the currency has.';
   if (code === 'MISSING_FIELD' && field === 'plannedOn') return 'Choose the day too, or leave the time empty.';
   if (field === 'publishAt') return 'Choose a time that is still to come, within the next two years.';
   if (field === 'address') return 'Check the address. Use 3 to 50 small letters from a to z, numbers and single hyphens, for example berg-bakery.';
@@ -103,7 +109,7 @@ function describeRecord(action) {
   if (action === 'finance_settings.created') return 'opened the invoice settings for the first time';
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
   if (thing === 'file') return { created: 'added an image or file', deleted: 'deleted an image or file' }[verb];
-  if (thing === 'post') return { created: 'wrote a new post', updated: 'changed a post', submitted: 'asked for a review of a post', approved: 'approved a post', returned: 'made a post a draft again', posted: 'wrote down that a post went out', unposted: 'took back that a post went out', archived: 'archived a post', restored: 'restored a post' }[verb];
+  if (thing === 'post') return { created: 'wrote a new post', updated: 'changed a post', submitted: 'asked for a review of a post', approved: 'approved a post', returned: 'made a post a draft again', posted: 'wrote down that a post went out', unposted: 'took back that a post went out', measured: 'changed the results of a post', archived: 'archived a post', restored: 'restored a post' }[verb];
   if (thing === 'plan') return { created: 'made a 90-day plan', updated: 'changed a 90-day plan', archived: 'removed a 90-day plan' }[verb];
   if (thing === 'publication') return { published: 'published a text on the website', withdrawn: 'took a text off the website' }[verb];
   if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];

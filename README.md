@@ -98,13 +98,14 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Questions from the demo**: arrive as drafts, so someone can check them first
 - **Marketing**: a calendar by month, week and day, campaigns with an objective, and posts for each channel. A post can be reviewed, approved or sent back, and a changed text needs a new approval. The app is connected to no social network and posts nothing: a person posts it and writes that down
 - **90-day plan**: three themes, an objective for each week, and suggested posts, all editable. The suggestions come from a fixed list in English, not from AI. Removing a plan keeps every post someone has worked on
+- **Results and budgets**: people type in how many a post reached, and its reactions, clicks and enquiries. An empty field stays unknown and does not count as zero. A deal or an expense can name its campaign, so a campaign shows what it brought and cost. Amounts in different currencies are not compared, and nothing is read from a network
 - **Campaigns from the demo**: each becomes a draft post without a day, because the demo posted nothing
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
 
 The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, marketing, suppliers, AI, automation, integrations and mobile apps.
 
-`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts and make 90-day plans. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces all three.
+`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces all three.
 
 #### Addresses for other programs
 
@@ -133,6 +134,9 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `GET …/calendar?from=&to=` | Posts, campaigns, plans and website texts of up to 101 days |
 | `POST …/posts/<id>/submit`, `approve` or `return` | Works as for content |
 | `POST …/posts/<id>/posted` or `unposted` | Writes down that a person posted it, with `postedOn` and perhaps `postedLink`, or takes that back. Nothing is sent |
+| `POST …/posts/<id>/results` | Saves `reach`, `reactions`, `clicks` and `enquiries` as typed in, with the day they are from (`measuredOn`). Without numbers, the results are removed |
+| `GET …/marketing/results?from=&to=` | What went out, by channel, with these numbers |
+| `GET …/campaigns/<id>/results` | The posts, deals and expenses of a campaign. `money` is `null` for those who do not see finance |
 | `GET` or `POST …/plans`, `PATCH …/plans/<id>`, `POST …/plans/<id>/remove` | 90-day plans. A new one takes `startsOn`, `weekdays` from 0, Sunday, and `channels` |
 | `GET` or `PUT …/site` | The settings of the website |
 | `GET …/content/<id>/versions`, `GET …/versions/<number>` | Every text that was saved |

@@ -370,6 +370,7 @@ const ExpenseFields = ({ business, record = {} }) => (
     <Field label="Date" name="spentOn" type="date" defaultValue={record.spentOn ?? today()} required />
     <Field label="Paid to" name="paidTo" maxLength={200} defaultValue={record.paidTo ?? ''} autoComplete="off" />
     <Field label="Reference" name="reference" maxLength={100} defaultValue={record.reference ?? ''} autoComplete="off" hint="For example the number of the receipt." />
+    <Picker label="Campaign it was for" name="campaignId" kind="campaigns" business={business} chosen={record.campaign} />
   </Columns>
 );
 

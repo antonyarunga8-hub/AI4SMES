@@ -60,6 +60,8 @@ export function recordsOf({ id }) {
     removePlan: ({ id: planId, updatedAt }) => post(`${base}/plans/${planId}/remove`, { updatedAt }),
     /** Submits, approves or returns a post, or writes down that someone posted it. */
     decidePost: (item, step, values) => post(`${base}/posts/${item.id}/${step}`, { ...values, updatedAt: item.updatedAt }),
+    results: (from, to) => get(`${base}/marketing/results?from=${from}&to=${to}`),
+    campaignResults: (campaignId) => get(`${base}/campaigns/${campaignId}/results`),
     addFile: (data, about) => request('POST', `${base}/files?${new URLSearchParams(about)}`, data),
     removeFile: (fileId) => request('DELETE', `${base}/files/${fileId}`, {}),
     fileAddress: (fileId) => `/api${base}/files/${fileId}/data`,
