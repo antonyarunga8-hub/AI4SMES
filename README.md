@@ -92,6 +92,7 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
 - **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
+- **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted
 
 The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are marketing, content, suppliers, AI, automation, integrations and mobile apps.

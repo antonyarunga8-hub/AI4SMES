@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { newPassword } from '../tools/postgres.js';
 import { createApp } from '../dist/app.js';
 import { asMember, connect } from '../dist/database.js';
+import { REQUESTS_PER_MINUTE } from '../dist/limit.js';
 import { fromMinor, toMinor } from '../dist/money.js';
 import { APP, browser, ok, refused } from './support/browser.js';
 import { createTestDatabase } from './support/database.js';
@@ -328,6 +329,30 @@ test('someone who is removed loses access at once', async () => {
   ok(await ada.org('remove-member', { organizationId: ada.organizationId, memberIdOrEmail: member.id }));
   refused(await ben.get(`${ada.base}/contacts`), 403);
   assert.equal((await ada.list('contacts?search=Eva')).items[0].createdById, ben.id, 'what they entered stays');
+});
+
+test('one person cannot flood the server, and nobody else is held up', async () => {
+  const [dora, emil] = [await register('dora'), await register('emil')];
+  const base = `/api/v1/businesses/${ok(await dora.org('create', { name: 'Flood', slug: 'flood', countryCode: 'DE', currency: 'EUR' })).id}`;
+  // The browser helper uses a new address for every request, and that does not help. Wrong requests count too.
+  const paths = ['/api/business', `${base}/companies`, `${base}/nothing`, `${base}/finance/summary`, `${ada.base}/companies`];
+  let [sent, stopped] = [0, undefined];
+  // The count may start again once on the way.
+  while (!stopped && sent < 2 * REQUESTS_PER_MINUTE + 20) {
+    const answers = await Promise.all(Array.from({ length: 10 }, (_, n) => dora.get(paths[n % paths.length])));
+    sent += answers.length;
+    stopped = answers.find((answer) => answer.status === 429);
+    assert.ok(answers.every((answer) => answer.status < 500));
+  }
+  refused(stopped, 429, 'TOO_MANY');
+  // Addresses that do not exist are not counted.
+  assert.ok(sent > REQUESTS_PER_MINUTE, `stopped after ${sent}`);
+  const wait = Number(stopped.headers.get('retry-after'));
+  assert.ok(wait >= 1 && wait <= 60, `wait ${wait}`);
+  refused(await emil.get(`${base}/companies`), 403);
+  ok(await ada.get(`${ada.base}/companies`));
+  // The host's health check has no person.
+  ok(await browser(() => url).get('/api/health'));
 });
 
 test('leads from the demo are added once, completely, and with the chosen currency', async () => {
