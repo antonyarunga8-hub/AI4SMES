@@ -63,14 +63,14 @@ model verification {
 }
 
 model organization {
-  id          String       @id
+  id          String           @id
   name        String
-  slug        String       @unique
+  slug        String           @unique
   logo        String?
-  createdAt   DateTime     @default(now()) @db.Timestamptz
+  createdAt   DateTime         @default(now()) @db.Timestamptz
   metadata    String?
   countryCode String // ISO 3166-1, for example DE
-  currency    String       @db.Char(3) // ISO 4217, for example EUR
+  currency    String           @db.Char(3) // ISO 4217, for example EUR
   members     member[]
   invitations invitation[]
   auditEvents auditEvent[]
@@ -80,6 +80,10 @@ model organization {
   tasks       task[]
   notes       note[]
   moneyLock   moneyLock?
+  invoices    invoice[]
+  payments    payment[]
+  expenses    expense[]
+  finance     financeSettings?
 }
 
 model member {
@@ -150,6 +154,7 @@ model company {
   contacts       contact[]
   deals          deal[]
   tasks          task[]
+  invoices       invoice[]
   notes          note[]
 
   @@unique([organizationId, id])
@@ -173,6 +178,7 @@ model contact {
   company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
   deals          deal[]
   tasks          task[]
+  invoices       invoice[]
   notes          note[]
 
   @@unique([organizationId, id])
@@ -267,4 +273,105 @@ model moneyLock {
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@map("money_lock")
+}
+
+// Invoices, the money received for them, and expenses. Only roles that work with finance see these.
+
+/// A draft until `issuedAt` is set. After that the database refuses every change except payments and voiding.
+model invoice {
+  id                String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String
+  number            String? // given when it is issued, without gaps
+  currency          String       @db.Char(3)
+  issuedOn          DateTime     @db.Date
+  dueOn             DateTime     @db.Date
+  lines             Json // description, quantity, unitPrice, taxRate and net, as exact text
+  taxes             Json // for each rate: rate, net and tax, as exact text
+  netMinor          BigInt
+  taxMinor          BigInt
+  totalMinor        BigInt
+  paidMinor         BigInt       @default(0) // the sum of its payments, kept by the database
+  companyId         String?      @db.Uuid
+  contactId         String?      @db.Uuid
+  customerName      String // as written on the invoice, whatever happens to the company or contact
+  customerAddress   String?
+  customerTaxNumber String?
+  message           String?
+  sellerName        String? // the business as it was on the day of issue
+  sellerAddress     String?
+  sellerTaxNumber   String?
+  taxName           String?
+  paymentDetails    String?
+  issuedAt          DateTime?    @db.Timestamptz
+  voidedAt          DateTime?    @db.Timestamptz
+  voidReason        String?
+  createdById       String
+  createdAt         DateTime     @default(now()) @db.Timestamptz
+  updatedAt         DateTime     @updatedAt @db.Timestamptz
+  organization      organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company           company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact           contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  payments          payment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, number])
+  @@index([organizationId, issuedOn])
+  @@index([organizationId, companyId])
+  @@index([organizationId, contactId])
+}
+
+/// Money someone wrote down as received, in the currency of its invoice. The app does not move money.
+model payment {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  invoiceId      String       @db.Uuid
+  amountMinor    BigInt
+  paidOn         DateTime     @db.Date
+  method         String
+  reference      String?
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  cancelledAt    DateTime?    @db.Timestamptz // entered by mistake
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  invoice        invoice      @relation(fields: [organizationId, invoiceId], references: [organizationId, id], onDelete: Restrict)
+
+  @@index([organizationId, invoiceId])
+  @@index([organizationId, paidOn])
+}
+
+model expense {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
+  amountMinor    BigInt // including tax
+  taxMinor       BigInt? // the tax in it, if known
+  currency       String       @db.Char(3)
+  spentOn        DateTime     @db.Date
+  category       String
+  paidTo         String?
+  reference      String?
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, spentOn])
+}
+
+/// What appears on every invoice of a business, and its next number.
+model financeSettings {
+  organizationId String       @id
+  sellerName     String? // the name of the business is used if this is empty
+  sellerAddress  String?
+  taxNumber      String?
+  taxName        String       @default("Tax") // for example VAT or GST
+  paymentDetails String?
+  numberPrefix   String       @default("INV-")
+  nextNumber     Int          @default(1)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("finance_settings")
 }

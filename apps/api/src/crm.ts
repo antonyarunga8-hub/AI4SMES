@@ -3,6 +3,7 @@ import { Session } from '@thallesp/nestjs-better-auth';
 import { Prisma } from './generated/client.js';
 import { amount, asObject, country, currency, day, email, id, isId, line, oneOf, phone, read, refuse, text, website, type Rules } from './input.js';
 import { fromMinor, toMinor } from './money.js';
+import type { Ability } from './access.js';
 import { Workspace, need, type CurrentSession, type Work } from './workspace.js';
 
 export const STAGES = ['discovery', 'qualified', 'negotiation', 'won', 'lost'];
@@ -10,7 +11,8 @@ const PAGE = 50;
 const SHOWN = 200; // related records on one screen
 
 type Row = Record<string, any>;
-type Kind = { model: 'company' | 'contact' | 'deal' | 'task' | 'note'; rules: Rules; search: (words: string) => object[]; order: object[]; include?: object; related?: object };
+/** `ability` is needed for everything with this kind, if it is given. */
+type Kind = { model: 'company' | 'contact' | 'deal' | 'task' | 'note' | 'expense'; ability?: Ability; rules: Rules; search: (words: string) => object[]; order: object[]; include?: object; related?: object };
 
 const contains = (words: string) => ({ contains: words, mode: 'insensitive' as const });
 const named = { select: { id: true, name: true } };
@@ -61,18 +63,32 @@ const KINDS: Record<string, Kind> = {
     rules: { kind: { check: oneOf('note', 'call', 'meeting', 'email', 'message'), required: true }, text: { check: text(5000), required: true }, ...subjects },
     search: (words) => [{ text: contains(words) }],
     order: [{ id: 'desc' }]
+  },
+  expenses: {
+    model: 'expense',
+    ability: 'finance.manage',
+    rules: {
+      name, amount: { check: amount, required: true }, currency: { check: currency, required: true }, tax: { check: amount }, spentOn: { check: day, required: true },
+      category: { check: oneOf('goods', 'rent', 'pay', 'supplies', 'travel', 'marketing', 'software', 'utilities', 'fees', 'taxes', 'other'), required: true }, paidTo: { check: line(200) }, reference: { check: line(100) }
+    },
+    search: (words) => [{ name: contains(words) }, { paidTo: contains(words) }, { reference: contains(words) }],
+    order: [{ spentOn: 'desc' }, { id: 'desc' }]
   }
 };
 const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal' };
 
+const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn'];
+const MINOR = /Minor$/;
+
 /** Amounts leave the server as exact text with their currency, and days without a time. */
-function present(value: any): any {
+export function present(value: any): any {
   if (Array.isArray(value)) return value.map(present);
   if (value instanceof Date || value === null || typeof value !== 'object') return value;
-  const { organizationId: _, importKey: __, amountMinor, ...rest } = value;
-  const shown = Object.fromEntries(Object.entries(rest).map(([key, item]) => [key, (key === 'dueOn' || key === 'expectedClose') && item instanceof Date ? item.toISOString().slice(0, 10) : present(item)]));
-  if (amountMinor !== undefined) shown.amount = amountMinor === null ? null : fromMinor(amountMinor, value.currency);
-  return shown;
+  const { organizationId: _, importKey: __, ...rest } = value;
+  return Object.fromEntries(Object.entries(rest).map(([key, item]) => {
+    if (MINOR.test(key)) return [key.replace(MINOR, ''), item === null ? null : fromMinor(item as bigint, value.currency)];
+    return [key, DAYS.includes(key) && item instanceof Date ? item.toISOString().slice(0, 10) : present(item)];
+  }));
 }
 
 /** Prisma types each table differently. Every use here goes through the checked fields above. */
@@ -97,6 +113,15 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
   if (kind.model === 'note' || kind.model === 'task') {
     const count = Object.keys(LINKS).filter((field) => (field in values ? values[field] : before?.[field])).length;
     if (count > 1 || (kind.model === 'note' && !count)) refuse('INVALID_FIELD', 'companyId', 'Choose one company, contact or deal.');
+  }
+  if (kind.model === 'expense' && ('amount' in values || 'currency' in values || 'tax' in values)) {
+    // These belong together, so a change sends all of them.
+    const { amount: given, currency: unit, tax, ...rest } = values;
+    if (!given || !unit) refuse('MISSING_FIELD', given ? 'currency' : 'amount', 'Send the amount, its currency and the tax in it together.');
+    const amountMinor = toMinor(given, unit) || refuse('INVALID_FIELD', 'amount', 'Send an amount above zero, with no more decimals than the currency has.');
+    const taxMinor = tax ? toMinor(tax, unit) ?? refuse('INVALID_FIELD', 'tax', 'This currency has fewer decimals.') : null;
+    if (taxMinor !== null && taxMinor >= amountMinor) refuse('INVALID_FIELD', 'tax', 'The tax is part of the amount, so it must be smaller.');
+    values = { ...rest, amountMinor, taxMinor, currency: unit };
   }
   if (kind.model === 'deal') {
     const { amount: given, currency: unit, ...rest } = values;
@@ -137,6 +162,7 @@ function controllerFor(path: string): Type {
     @Get()
     list(@Session() session: CurrentSession, @Param('business') business: string, @Query() query: Record<string, unknown>) {
       return this.workspace.run(session, business, async (work) => {
+        if (kind.ability) need(work, kind.ability);
         const words = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
         const page = Math.min(Math.max(Number.parseInt(String(query.page ?? 1), 10) || 1, 1), 10_000);
         const where: Row = { organizationId: work.organizationId, archivedAt: query.archived === '1' ? { not: null } : null };
@@ -154,13 +180,17 @@ function controllerFor(path: string): Type {
 
     @Get(':id')
     one(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') recordId: string) {
-      return this.workspace.run(session, business, async (work) => present(await find(work, kind, recordId, { ...kind.include, ...kind.related })));
+      return this.workspace.run(session, business, async (work) => {
+        if (kind.ability) need(work, kind.ability);
+        // Prisma refuses an empty list of related records.
+        return present(await find(work, kind, recordId, kind.include || kind.related ? { ...kind.include, ...kind.related } : undefined));
+      });
     }
 
     @Post()
     create(@Session() session: CurrentSession, @Param('business') business: string, @Body() body: unknown) {
       return this.workspace.run(session, business, async (work) => {
-        need(work, 'records.write');
+        need(work, kind.ability ?? 'records.write');
         const { allowDuplicate, ...fields } = asObject(body);
         const values = await prepare(work, kind, read(kind.model === 'deal' ? { stage: 'discovery', ...fields } : fields, kind.rules, true));
         if (allowDuplicate !== true && (kind.model === 'company' || kind.model === 'contact')) {
@@ -175,14 +205,14 @@ function controllerFor(path: string): Type {
     @Patch(':id')
     change(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') recordId: string, @Body() body: unknown) {
       return this.workspace.run(session, business, async (work) => {
-        need(work, 'records.write');
+        need(work, kind.ability ?? 'records.write');
         const { updatedAt, archived, done, ...fields } = asObject(body);
         const before = await find(work, kind, recordId);
         const seen = new Date(typeof updatedAt === 'string' ? updatedAt : NaN);
         if (Number.isNaN(+seen)) refuse('MISSING_FIELD', 'updatedAt', 'Say which version you are changing.');
         const data = await prepare(work, kind, read(fields, kind.rules, false), before);
         if (typeof archived === 'boolean') {
-          if (before.createdById !== work.userId) need(work, 'records.manage', 'Your role lets you archive or restore only what you added.');
+          if (!kind.ability && before.createdById !== work.userId) need(work, 'records.manage', 'Your role lets you archive or restore only what you added.');
           data.archivedAt = archived ? before.archivedAt ?? new Date() : null;
         } else if (before.archivedAt) throw new ConflictException({ code: 'ARCHIVED', message: 'Restore this record first.' });
         if (kind.model === 'task' && typeof done === 'boolean') data.doneAt = done ? before.doneAt ?? new Date() : null;
@@ -227,16 +257,19 @@ class SalesController {
   @Header('content-type', 'text/csv; charset=utf-8')
   export(@Session() session: CurrentSession, @Param('business') business: string, @Param('file') file: string) {
     return this.workspace.run(session, business, async (work) => {
-      const columns = { 'companies.csv': ['name', 'website', 'email', 'phone', 'city', 'countryCode', 'createdAt'], 'contacts.csv': ['name', 'jobTitle', 'email', 'phone', 'source', 'company', 'createdAt'], 'deals.csv': ['name', 'stage', 'amount', 'currency', 'expectedClose', 'closedAt', 'lostReason', 'source', 'company', 'contact', 'createdAt'] }[file];
+      const columns = { 'companies.csv': ['name', 'website', 'email', 'phone', 'city', 'countryCode', 'createdAt'], 'contacts.csv': ['name', 'jobTitle', 'email', 'phone', 'source', 'company', 'createdAt'], 'deals.csv': ['name', 'stage', 'amount', 'currency', 'expectedClose', 'closedAt', 'lostReason', 'source', 'company', 'contact', 'createdAt'], 'expenses.csv': ['spentOn', 'name', 'category', 'paidTo', 'amount', 'tax', 'currency', 'reference', 'createdAt'] }[file];
       if (!columns) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This file does not exist.' });
-      need(work, 'records.manage');
       const kind = KINDS[file.slice(0, -4)];
+      need(work, kind.ability ?? 'records.manage');
       const rows: Row[] = present(await table(work, kind.model).findMany({ where: { organizationId: work.organizationId, archivedAt: null }, include: kind.include, orderBy: { id: 'asc' } }));
-      // The first character tells Excel that the file is UTF-8.
-      return `\uFEFF${[columns, ...rows.map((row) => columns.map((column) => row[column]))].map((cells) => cells.map(cell).join(',')).join('\r\n')}\r\n`;
+      return csv(columns, rows);
     });
   }
 }
+
+/** The first character tells Excel that the file is UTF-8. */
+export const csv = (columns: string[], rows: Row[]) =>
+  `\uFEFF${[columns, ...rows.map((row) => columns.map((column) => row[column]))].map((cells) => cells.map(cell).join(',')).join('\r\n')}\r\n`;
 
 function cell(value: any): string {
   let content = value instanceof Date ? value.toISOString() : String(value?.name ?? value ?? '');

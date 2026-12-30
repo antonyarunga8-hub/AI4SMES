@@ -29,7 +29,7 @@ const get = (path) => request('GET', path);
 const post = (path, body = {}) => request('POST', path, body);
 const business = (path, body) => post(`/auth/organization/${path}`, body);
 
-/** The records of one business: companies, contacts, deals, tasks and notes. */
+/** The records of one business: companies, contacts, deals, tasks, notes, invoices and expenses. */
 export function recordsOf({ id }) {
   const base = `/v1/businesses/${encodeURIComponent(id)}`;
   return {
@@ -38,6 +38,11 @@ export function recordsOf({ id }) {
     add: (kind, values) => post(`${base}/${kind}`, values),
     // The server refuses the change if someone else was faster.
     change: (kind, record, values) => request('PATCH', `${base}/${kind}/${record.id}`, { updatedAt: record.updatedAt, ...values }),
+    finance: (part, query = {}) => get(`${base}/finance/${part}?${new URLSearchParams(query)}`),
+    saveFinanceSettings: (values) => request('PATCH', `${base}/finance/settings`, values),
+    saveDraft: ({ id: draftId, updatedAt }, values) => request('PUT', `${base}/invoices/${draftId}`, { ...values, updatedAt }),
+    /** Issues, voids or pays an invoice, or cancels one of its payments. */
+    act: (invoice, action, values) => post(`${base}/invoices/${invoice.id}/${action}`, { ...values, updatedAt: invoice.updatedAt }),
     pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
     importLeads: (leads) => post(`${base}/import/demo-leads`, { leads }),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`

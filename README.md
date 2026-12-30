@@ -43,7 +43,7 @@ All data can be downloaded as one file from Settings.
 
 ### Folders
 - `apps/web`: the demo
-- `apps/api`: the server, with accounts, businesses, roles, invitations and customer records. It is not online yet
+- `apps/api`: the server, with accounts, businesses, roles, invitations, customer records and invoices. It is not online yet
 - `apps/app`: the screens for that server. It is separate from the demo
 
 ---
@@ -84,20 +84,22 @@ This starts the same server together with its screens. Open http://localhost:300
 
 #### What works there now
 
-- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and five roles: owner, admin, sales manager, member and viewer
+- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and six roles: owner, admin, sales manager, finance manager, member and viewer
 - **Customers**: contacts and companies with search, a warning about duplicates, and CSV export
 - **Deals**: five stages from Discovery to Won or Lost. Amounts are exact, and each keeps its own currency
 - **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
 - **Leads from the demo**: reads the file from "Download my data" and shows everything before saving. Sample leads stay out unless chosen, and the person chooses the currency
+- **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
+- **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
 - **Activity log** of every change. Records are archived, never deleted
 
-Invoices, marketing, content, suppliers, AI, automation, integrations and mobile apps are not built yet.
+The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are marketing, content, suppliers, AI, automation, integrations and mobile apps.
 
-`apps/api/src/access.ts` lists what each role may do. A viewer sees records but changes nothing, and the database refuses it too.
+`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records but changes nothing. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces both.
 
 #### Addresses for other programs
 
-Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, where the kind is `companies`, `contacts`, `deals`, `tasks` or `notes`.
+Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, where the kind is `companies`, `contacts`, `deals`, `tasks`, `notes` or `expenses`.
 
 | Request | Result |
 |---|---|
@@ -106,7 +108,16 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/<kind>` | Adds a record. A likely duplicate answers 409 unless `allowDuplicate` is `true` |
 | `PATCH …/<kind>/<id>` | Changes the fields sent. `updatedAt` must be the version you read, or the answer is 409 |
 | `GET …/pipeline` | Deals and exact totals per stage and currency |
-| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers |
+| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses or issued invoices, for those who see finance |
+| `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid` or `void`. `today` is the person's own date |
+| `POST …/invoices`, `PUT …/invoices/<id>` | Saves a draft with its `lines`. The server works out every total |
+| `POST …/invoices/<id>/issue` | Gives it the next number and fixes it |
+| `POST …/invoices/<id>/void` | Makes it void, with a `reason`, or discards a draft |
+| `POST …/invoices/<id>/payments` | Writes down a payment. `…/payments/<id>/cancel` cancels one entered by mistake |
+| `GET …/finance/summary?today=&from=&to=` | What is owed, invoiced, received and spent, for each currency |
+| `GET` or `PATCH …/finance/settings` | What appears on invoices, and the next number |
+
+Every change to an invoice also needs the `updatedAt` you read, so the same payment sent twice counts once.
 
 Amounts are text such as `"1250.50"` with a `currency`. Errors have a `code` and, for wrong input, the `field`.
 

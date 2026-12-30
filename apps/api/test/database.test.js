@@ -67,10 +67,14 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app company': work,
     'ai4smes_app contact': work,
     'ai4smes_app deal': work,
+    'ai4smes_app expense': work,
+    'ai4smes_app finance_settings': work,
+    'ai4smes_app invoice': work,
     'ai4smes_app member': 'SELECT',
     'ai4smes_app money_lock': 'INSERT,SELECT',
     'ai4smes_app note': work,
     'ai4smes_app organization': 'SELECT',
+    'ai4smes_app payment': 'INSERT,SELECT', // and UPDATE of the columns below
     'ai4smes_app task': work,
     'ai4smes_login account': all,
     'ai4smes_login invitation': all,
@@ -85,6 +89,10 @@ test('each account has exactly the permissions listed here', async () => {
     `SELECT attname FROM pg_attribute WHERE attrelid = '"organization"'::regclass AND attnum > 0 AND has_column_privilege('ai4smes_login', attrelid, attnum, 'UPDATE')`
   );
   assert.deepEqual(columns.map((c) => c.attname).sort(), ['countryCode', 'currency', 'name']);
+  const { rows: payment } = await database.setup.query(
+    `SELECT attname FROM pg_attribute WHERE attrelid = '"payment"'::regclass AND attnum > 0 AND has_column_privilege('ai4smes_app', attrelid, attnum, 'UPDATE')`
+  );
+  assert.deepEqual(payment.map((c) => c.attname).sort(), ['cancelledAt', 'updatedAt']);
 });
 
 test('every table is protected, and a forgotten one is caught', async () => {

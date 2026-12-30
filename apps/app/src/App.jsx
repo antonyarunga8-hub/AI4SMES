@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Contact, Handshake, History, House, ListChecks, LogOut, Settings as Gear, Users } from 'lucide-react';
+import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Receipt, Settings as Gear, Users } from 'lucide-react';
 import { api } from './api.js';
 import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx';
 import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
 import { Customers, Home, Pipeline, Record, Tasks } from './pages/Crm.jsx';
+import { EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -34,6 +35,8 @@ const pages = [
   { path: '/customers', label: 'Customers', icon: Contact, Page: Customers },
   { path: '/deals', label: 'Deals', icon: Handshake, Page: Pipeline, wide: true },
   { path: '/tasks', label: 'Tasks', icon: ListChecks, Page: Tasks },
+  { path: '/invoices', label: 'Invoices', icon: FileText, Page: Invoices, needs: 'finance.manage' },
+  { path: '/expenses', label: 'Expenses', icon: Receipt, Page: Expenses, needs: 'finance.manage' },
   { path: '/members', label: 'Members', icon: Users, Page: Members },
   { path: '/activity', label: 'Activity log', icon: History, Page: Activity, needs: 'business.manage' },
   { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, needs: 'business.manage' },
@@ -41,7 +44,11 @@ const pages = [
   { path: '/contact', under: '/customers', Page: Record, kind: 'contacts' },
   { path: '/import', under: '/customers', Page: Import, needs: 'records.manage' },
   { path: '/company', under: '/customers', Page: Record, kind: 'companies' },
-  { path: '/deal', under: '/deals', Page: Record, kind: 'deals' }
+  { path: '/deal', under: '/deals', Page: Record, kind: 'deals' },
+  { path: '/invoice', under: '/invoices', Page: Invoice, needs: 'finance.manage' },
+  { path: '/edit-invoice', under: '/invoices', Page: EditInvoice, needs: 'finance.manage', wide: true },
+  { path: '/invoice-settings', under: '/invoices', Page: InvoiceSettings, needs: 'finance.manage' },
+  { path: '/expense', under: '/expenses', Page: Expense, needs: 'finance.manage' }
 ];
 
 function Workspace({ user, businesses, business, onChange, onSwitch }) {
@@ -54,7 +61,7 @@ function Workspace({ user, businesses, business, onChange, onSwitch }) {
   return (
     <div className="min-h-screen md:flex">
       <a href="#content" className="button button-main sr-only focus:not-sr-only focus:absolute focus:z-10 focus:m-2">Skip to content</a>
-      <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white p-4 md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-4 md:overflow-y-auto md:border-b-0 md:border-r dark:border-slate-800 dark:bg-night-side">
+      <header className="flex flex-wrap print:hidden items-center gap-3 border-b border-slate-200 bg-white p-4 md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-4 md:overflow-y-auto md:border-b-0 md:border-r dark:border-slate-800 dark:bg-night-side">
         <div className="flex flex-1 items-center gap-2.5 md:flex-none"><Logo /></div>
         <div className="order-1 w-full md:order-none">
           <label htmlFor="business" className="muted sr-only mb-1 block text-sm md:not-sr-only">Business</label>
@@ -76,8 +83,8 @@ function Workspace({ user, businesses, business, onChange, onSwitch }) {
           <button type="button" className="button button-plain md:w-full" disabled={busy} onClick={() => run(async () => { await api.logOut(); await onChange(); navigate('/login'); })}><LogOut aria-hidden="true" className="h-4 w-4" />Log out</button>
         </div>
       </header>
-      <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 focus:outline-none md:px-10">
-        <div className={`mx-auto ${page?.wide ? 'max-w-7xl' : 'max-w-4xl'}`}><TestNotice />{page && <page.Page key={business.id} kind={page.kind} {...{ user, business, onChange }} />}</div>
+      <main id="content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 focus:outline-none md:px-10 print:p-0">
+        <div className={`mx-auto ${page?.wide ? 'max-w-7xl' : 'max-w-4xl'}`}><div className="print:hidden"><TestNotice /></div>{page && <page.Page key={business.id} kind={page.kind} {...{ user, business, onChange }} />}</div>
       </main>
     </div>
   );

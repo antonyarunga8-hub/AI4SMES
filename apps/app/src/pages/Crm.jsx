@@ -1,8 +1,10 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useState } from 'react';
 import { recordsOf } from '../api.js';
+import { Columns, Pages, Picker, Problem, Section, choices, dayText, money, people, personName, timeText, today, useSearch, userId } from '../records.jsx';
 import { countries, countryName, currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
-import { errorText, noteKinds, roles, stages } from '../texts.js';
+import { noteKinds, roles, stages } from '../texts.js';
+import { Unpaid } from './Finance.jsx';
 import { Confirm, Field, Form, Link, Loading, Notice, Title, useAction, useLoaded } from '../ui.jsx';
 
 const KINDS = {
@@ -10,72 +12,7 @@ const KINDS = {
   companies: { one: 'company', field: 'companyId', add: 'Add company' },
   deals: { one: 'deal', field: 'dealId', add: 'Add deal' }
 };
-const choices = (texts) => Object.entries(texts).map(([value, label]) => ({ value, label }));
 const addressOf = (kind, id) => `/${KINDS[kind].one}?id=${id}`;
-
-// Amounts arrive as exact text, and are never turned into a rounded number.
-const money = ({ amount, currency }) => new Intl.NumberFormat('en-GB', { style: 'currency', currency, currencyDisplay: 'code' }).format(amount);
-// A day has no time zone, so it is shown as written.
-const dayText = (day) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
-const timeText = (time) => new Date(time).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
-const today = () => { const now = new Date(); return new Date(now - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-const personName = (business, id) => (id ? business.members.find((m) => m.userId === id)?.name ?? 'A former member' : 'Nobody');
-const people = (business) => business.members.map((m) => ({ value: m.userId, label: m.name }));
-
-const Problem = ({ error }) => error && <Notice kind="error">{errorText(error)}</Notice>;
-
-function Section({ title, children }) {
-  const id = useId();
-  return <section className="card mt-6" aria-labelledby={id}><h2 id={id} className="mb-4 text-lg font-bold">{title}</h2>{children}</section>;
-}
-
-/** Text that follows typing after a short pause. */
-function useSearch() {
-  const [typed, setTyped] = useState('');
-  const [words, setWords] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setWords(typed.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [typed]);
-  return { typed, setTyped, words };
-}
-
-/** Finds and chooses a company or contact. The form sends the id. */
-function Picker({ label, name, kind, business, chosen }) {
-  const [choice, setChoice] = useState(chosen ?? null);
-  const { typed, setTyped, words } = useSearch();
-  const id = useId();
-  const { data, error } = useLoaded(() => (words ? recordsOf(business).list(kind, { search: words }) : Promise.resolve(null)), words);
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
-      <input type="hidden" name={name} value={choice?.id ?? ''} />
-      {choice ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span id={id} className="break-words">{choice.name}</span>
-          <button type="button" className="button button-plain" onClick={() => { setChoice(null); setTyped(''); }}>Clear<span className="sr-only"> {label.toLowerCase()}</span></button>
-        </div>
-      ) : (
-        <>
-          <input id={id} className="input" placeholder="Type a name to search" autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} />
-          <div role="status" className="mt-2 text-sm">
-            <Problem error={error} />
-            {words && data && !data.items.length && <span className="muted">Nothing found.</span>}
-          </div>
-          {words && data && (
-            <ul className="space-y-1">
-              {data.items.slice(0, 6).map((item) => (
-                <li key={item.id}><button type="button" className="button button-plain w-full justify-start text-left" onClick={() => setChoice(item)}>{item.name}{item.company && <span className="muted font-normal">{item.company.name}</span>}</button></li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-const Columns = ({ children }) => <div className="grid items-start gap-5 sm:grid-cols-2">{children}</div>;
 
 function Fields({ kind, business, record = {}, me }) {
   const text = (name, label, rest) => <Field label={label} name={name} maxLength={200} defaultValue={record[name] ?? ''} autoComplete="off" {...rest} />;
@@ -131,7 +68,6 @@ function Facts({ kind, business, record }) {
     : <p className="muted text-sm">Nothing more is saved.</p>;
 }
 
-const userId = (business, user) => business.members.find((m) => m.email === user.email)?.userId;
 // A currency without an amount says nothing.
 const clean = ({ allowDuplicate, ...values }) => ({ ...values, ...('amount' in values && !values.amount ? { currency: '' } : {}), ...(allowDuplicate ? { allowDuplicate: true } : {}) });
 
@@ -164,7 +100,6 @@ function CustomerList({ kind, business, user }) {
   const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const { data, error } = useLoaded(() => recordsOf(business).list(kind, { search: words, page, archived: archived ? 1 : 0 }), `${words}|${page}|${archived}`);
-  const last = data && Math.max(1, Math.ceil(data.total / data.pageSize));
   return (
     <>
       <Title>Customers</Title>
@@ -192,13 +127,7 @@ function CustomerList({ kind, business, user }) {
               </li>
             ))}
           </ul>
-          {last > 1 && (
-            <nav aria-label="Pages" className="mt-4 flex items-center gap-3">
-              <button type="button" className="button button-plain" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-              <span className="text-sm">Page {page} of {last}</span>
-              <button type="button" className="button button-plain" disabled={page >= last} onClick={() => setPage(page + 1)}>Next</button>
-            </nav>
-          )}
+          <Pages {...data} onPage={setPage} />
         </>
       )}
       {business.can.includes('records.manage') && <p className="mt-6 text-sm"><Link to="/import">Bring leads over from the demo</Link></p>}
@@ -396,7 +325,8 @@ export function Home({ user, business }) {
         {tasks.data && (tasks.data.total ? <TaskList tasks={tasks.data.items.slice(0, 5)} business={business} onChange={tasks.reload} /> : <p className="muted text-sm">You have no open tasks.</p>)}
         {tasks.data?.total > 5 && <p className="mt-3 text-sm"><Link to="/tasks">All {tasks.data.total} tasks</Link></p>}
       </Section>
-      <p className="muted mt-6 max-w-prose text-sm">Invoices, marketing and the other tools are not here yet.</p>
+      {business.can.includes('finance.manage') && <Section title="Unpaid invoices"><Unpaid business={business} /></Section>}
+      <p className="muted mt-6 max-w-prose text-sm">Marketing and the other tools are not here yet.</p>
       {business.can.includes('business.manage') && business.members.length === 1 && <Link to="/members" className="button button-main mt-5">Invite someone</Link>}
     </>
   );
