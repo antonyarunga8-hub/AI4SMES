@@ -105,7 +105,7 @@ export function createAuth(database: Database, { appUrl, secret, send, testers }
       organization({
         disableOrganizationDeletion: true,
         // Only owners and admins may change the business, its members and invitations.
-        roles: { owner: ownerAc, admin: adminAc, sales_manager: memberAc, member: memberAc, viewer: memberAc },
+        roles: { owner: ownerAc, admin: adminAc, sales_manager: memberAc, finance_manager: memberAc, member: memberAc, viewer: memberAc },
         requireEmailVerificationOnInvitation: true,
         invitationExpiresIn: 2 * DAY,
         sendInvitationEmail: ({ id, email, inviter, organization }) =>

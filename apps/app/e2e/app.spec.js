@@ -55,7 +55,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await page.getByRole('button', { name: 'Save role' }).click();
   await expect(page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
   await ben.page.reload();
-  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Members', 'Activity log', 'Settings']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Invoices', 'Expenses', 'Members', 'Activity log', 'Settings']);
   await open(ben, 'Settings');
   await expect(ben.page.getByLabel('Country')).toHaveCount(0);
   await ben.page.getByLabel('Business name').fill('Berg & Co');
@@ -63,7 +63,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await expect(ben.page.getByText('Saved.')).toBeVisible();
   await open(ben, 'Members');
   await expect(ben.page.getByLabel('Role of Ada Berg')).toHaveCount(0);
-  await expect(ben.page.getByLabel('Role', { exact: true }).getByRole('option')).toHaveText(['Admin', 'Sales manager', 'Member', 'Viewer']);
+  await expect(ben.page.getByLabel('Role', { exact: true }).getByRole('option')).toHaveText(['Admin', 'Sales manager', 'Finance manager', 'Member', 'Viewer']);
 
   // Ada corrects the currency, and the log says who did what.
   await page.reload();
@@ -248,6 +248,35 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   for (const name of ['deals', 'tasks', 'customers', 'import']) {
     await page.goto(`/${name}`);
     if (name === 'deals' || name === 'tasks') await expect(page.getByRole('main')).toContainText(long);
+    await check(name);
+  }
+  await page.goto('/edit-invoice');
+  for (const [label, value] of Object.entries({ 'Name on the invoice': long, 'Their address': long, Due: '2099-01-31', 'Description 1': long, 'Price 1': '999999999999.99', 'Tax % 1': '9.975' })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('edit-invoice');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.getByRole('main')).toContainText('GBP 1,099,749,999,999.99');
+  await page.getByRole('button', { name: 'Issue' }).click();
+  await page.getByRole('button', { name: 'Yes, issue it' }).click();
+  await expect(page.getByRole('heading', { name: 'Invoice INV-0001' })).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('invoice');
+  await page.goto('/expenses');
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await page.getByLabel('What for').fill(long);
+  await page.getByLabel('Category').selectOption('Other');
+  await page.getByLabel('Amount').fill('999999999999.99');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('link', { name: long }).waitFor();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('expenses');
+  await page.getByRole('link', { name: long }).click();
+  await expect(page.getByRole('heading', { name: long })).toBeVisible();
+  await check('expense');
+  for (const name of ['invoices', 'invoice-settings']) {
+    await page.goto(`/${name}`);
+    await expect(page.getByText('Loading…')).toHaveCount(0);
+    if (name === 'invoices') await expect(page.getByRole('main')).toContainText(long);
     await check(name);
   }
   await page.goto('/');

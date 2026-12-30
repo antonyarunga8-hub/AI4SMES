@@ -15,6 +15,7 @@ export function toMinor(text: string, currency: string): bigint | undefined {
 
 /** 1250n EUR becomes "12.50". */
 export function fromMinor(minor: bigint, currency: string): string {
+  if (minor < 0n) return `-${fromMinor(-minor, currency)}`;
   const places = decimals(currency);
   const digits = String(minor).padStart(places + 1, '0');
   return places ? `${digits.slice(0, -places)}.${digits.slice(-places)}` : digits;

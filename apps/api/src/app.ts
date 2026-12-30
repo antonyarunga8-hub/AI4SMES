@@ -8,6 +8,7 @@ import { createAuth } from './auth.js';
 import type { Config } from './config.js';
 import { crmControllers } from './crm.js';
 import { connect } from './database.js';
+import { financeControllers } from './finance.js';
 import { ImportController } from './import.js';
 import { deliverScreens, protect } from './web.js';
 import { DATABASE, Workspace, need, type CurrentSession } from './workspace.js';
@@ -66,7 +67,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace]
   })
   class AppModule implements OnApplicationShutdown {
