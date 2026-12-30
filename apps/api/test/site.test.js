@@ -2,6 +2,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newPassword } from '../tools/postgres.js';
 import { createApp } from '../dist/app.js';
+import { publishDue } from '../dist/content.js';
 import { asMember, connect } from '../dist/database.js';
 import { REQUESTS_PER_MINUTE } from '../dist/limit.js';
 import { APP, browser, ok, refused } from './support/browser.js';
@@ -190,6 +191,86 @@ test('visitors and other businesses can read only what is published, even withou
   assert.equal(await direct.publication.count(), 0);
   assert.equal(await direct.site.count(), 0);
   ok(await saveSite());
+});
+
+const inMs = (ms) => new Date(Date.now() + ms).toISOString();
+const latest = async (item) => ok(await ada.get(`${base}/${item.id}`));
+/** Plans a text, waits until its time has come, and lets the clock look. */
+const soon = async (item, person = ada) => {
+  const planned = ok(await step(item, 'schedule', { publishAt: inMs(700) }, person), 201);
+  await new Promise((resolve) => { setTimeout(resolve, 900); });
+  return planned;
+};
+
+test('a planned text goes online when its time comes', async () => {
+  const item = await approved({ title: 'Winter hours' });
+  for (const publishAt of [inMs(-1000), inMs(3 * 365 * 86_400_000), 'tomorrow', '2030-01-31', '2030-13-41T00:00:00Z', 5]) assert.equal(refused(await step(item, 'schedule', { publishAt }), 400, 'INVALID_FIELD').field, 'publishAt', String(publishAt));
+  refused(await step(item, 'schedule', { publishAt: inMs(60_000) }, ben), 403, 'NOT_ALLOWED');
+  refused(await step(item, 'schedule'), 409, 'ALREADY_DONE');
+  const later = ok(await step(item, 'schedule', { publishAt: inMs(3_600_000) }), 201);
+  assert.equal(later.publishById, ada.id);
+  await publishDue(direct);
+  refused(await visit('/site/berg-bakery/winter-hours'), 404);
+  const cancelled = ok(await step(later, 'schedule', { publishAt: null }), 201);
+  assert.deepEqual([cancelled.publishAt, cancelled.publishById], [null, null]);
+
+  await soon(cancelled);
+  // Two servers may look at the same moment.
+  await Promise.all([publishDue(direct), publishDue(direct)]);
+  await page('/site/berg-bakery/winter-hours');
+  const online = await latest(item);
+  assert.deepEqual([online.publishAt, online.publishById, online.publication.number], [null, null, 1]);
+  const log = ok(await ada.get('/api/business/activity')).map((entry) => entry.action);
+  assert.deepEqual(log.slice(0, 4), ['publication.published', 'content.scheduled', 'content.unscheduled', 'content.scheduled']);
+  assert.equal(ok(await ada.get('/api/business/activity'))[0].actor, 'ada');
+  refused(await step(online, 'schedule', { publishAt: inMs(60_000) }), 409, 'ALREADY_DONE');
+});
+
+test('a plan ends when the text changes, is sent back, archived, published or taken offline', async () => {
+  const plan = async (item) => ok(await step(item, 'schedule', { publishAt: inMs(3_600_000) }), 201);
+  const change = (values) => async (item) => ok(await ada.go('PATCH', `${base}/${item.id}`, { updatedAt: item.updatedAt, ...values }));
+  const does = (name) => async (item) => ok(await step(item, name), 201);
+  for (const [title, end] of [['Changed', change({ body: 'New' })], ['Returned', does('return')], ['Archived', change({ archived: true })], ['Published', does('publish')]]) {
+    const ended = await end(await plan(await approved({ title })));
+    assert.deepEqual([ended.publishAt, ended.publishById], [null, null], title);
+  }
+  // A member may still correct a planned text. It then needs a new approval.
+  const planned = await plan(await approved({ title: 'Corrected' }));
+  assert.equal(ok(await ben.go('PATCH', `${base}/${planned.id}`, { updatedAt: planned.updatedAt, body: 'Corrected' })).publishAt, null);
+  const online = await published({ title: 'Twice' });
+  const second = await plan(ok(await step(await change({ body: 'Second' })(online), 'approve'), 201));
+  assert.equal(second.publication.number, 1);
+  assert.equal((await does('withdraw')(second)).publishAt, null);
+});
+
+test('a due text waits while the website is closed or its planner may not publish', async () => {
+  const item = await approved({ title: 'Waiting' });
+  await soon(item);
+  ok(await saveSite({ online: false }));
+  await publishDue(direct);
+  assert.equal(await direct.content.count(), 0);
+  assert.ok((await latest(item)).publishAt);
+  ok(await saveSite());
+  await publishDue(direct);
+  await page('/site/berg-bakery/waiting');
+
+  const role = async (name) => {
+    const { members } = ok(await ada.get('/api/business'));
+    ok(await ada.org('update-member-role', { memberId: members.find((member) => member.userId === ben.id).id, role: name, organizationId: ada.organizationId }));
+  };
+  await role('marketing_manager');
+  const his = await approved({ title: 'By Ben' });
+  await soon(his, ben);
+  await role('member');
+  await publishDue(direct);
+  refused(await visit('/site/berg-bakery/by-ben'), 404);
+  // Even without the server, a member cannot plan, and nobody can plan in another person's name.
+  const as = (person, work) => asMember(direct, { organizationId: ada.organizationId, userId: person.id }, work);
+  await assert.rejects(as(ben, (t) => t.content.updateMany({ where: { id: his.id }, data: { publishAt: new Date(Date.now() + 1000) } })), /cannot plan|content_plan_needs_a_role/);
+  const draft = ok(await ada.go('POST', base, { kind: 'page', title: 'Draft plan', body: 'x' }), 201);
+  await assert.rejects(as(ada, (t) => t.content.updateMany({ where: { id: draft.id }, data: { publishAt: new Date() } })), /only an approved text|content_plan_needs_approval/);
+  await as(ada, (t) => t.content.updateMany({ where: { id: his.id }, data: { publishAt: new Date(Date.now() + 3_600_000), publishById: ben.id } }));
+  assert.equal((await latest(his)).publishById, ada.id);
 });
 
 test('one visitor cannot flood the websites', async () => {

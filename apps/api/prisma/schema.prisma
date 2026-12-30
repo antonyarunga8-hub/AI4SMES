@@ -398,6 +398,8 @@ model content {
   status            String           @default("draft") // draft, review or approved
   statusNote        String? // what to change, if it was sent back
   decidedById       String? // who approved it or sent it back
+  publishAt         DateTime?        @db.Timestamptz // when the approved text goes online by itself
+  publishById       String? // who planned that. It happens with their rights
   version           Int              @default(1) // the database counts
   importKey         String? // which record of an imported file this was, so it is never added twice
   createdById       String
@@ -413,6 +415,7 @@ model content {
   @@unique([organizationId, slug])
   @@unique([organizationId, importKey])
   @@index([organizationId, kind, updatedAt])
+  @@index([publishAt])
   @@map("content")
 }
 

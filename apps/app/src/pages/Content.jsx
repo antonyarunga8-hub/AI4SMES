@@ -17,6 +17,10 @@ const listOf = (kind) => `/content?show=${kind}`;
 /** Where the published text is. Its address can differ from the one in a newer draft. */
 const onSite = (site, item) => `/site/${site.address}/${item.kind === 'question' ? 'questions' : encodeURIComponent(item.publication.slug)}`;
 
+/** A moment as a date and time field wants it, in the time of this device. */
+const localMoment = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** What visitors see now, which can differ from the current text. */
 const onlineText = ({ publication, version }) => (!publication ? '' : publication.number === version ? 'On the website' : 'An older version is on the website');
 
@@ -64,7 +68,7 @@ function List({ kind, business }) {
               <li key={item.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:justify-between sm:gap-6">
                 <div className="min-w-0">
                   <Link to={addressOf(item.id)} className="link break-words" dir="auto">{item.title}</Link>
-                  <p className="muted break-words text-sm">{[item.category, `changed ${timeText(item.updatedAt)}`, website?.site?.online && onlineText(item)].filter(Boolean).join(' · ')}</p>
+                  <p className="muted break-words text-sm">{[item.category, `changed ${timeText(item.updatedAt)}`, website?.site?.online && onlineText(item), item.publishAt && `planned for ${timeText(item.publishAt)}`].filter(Boolean).join(' · ')}</p>
                 </div>
                 <span className={`shrink-0 text-sm ${item.status === 'review' ? 'font-semibold' : 'muted'}`}>{contentStates[item.status]}</span>
               </li>
@@ -149,7 +153,7 @@ export function ContentItem({ business, user }) {
     const [item, versions, { site }] = await Promise.all([records.one('content', id), records.versions(id), records.site()]);
     return { item, versions, site };
   }, id);
-  const [returning, setReturning] = useState(false);
+  const [asking, setAsking] = useState('');
   if (error) return <><p className="mb-4 text-sm"><Link to="/content">Back to content</Link></p><Title>Not available</Title><Problem error={error} /></>;
   if (data?.item.id !== id) return <Loading />;
   const { item, versions, site } = data;
@@ -158,7 +162,7 @@ export function ContentItem({ business, user }) {
   const manages = business.can.includes('content.manage');
   const writes = business.can.includes('records.write') && !item.archivedAt;
   const mine = item.createdById === userId(business, user);
-  const act = (step, values) => async () => { await records.decide(item, step, values); setReturning(false); reload(); };
+  const act = (step, values) => async () => { await records.decide(item, step, values); setAsking(''); reload(); };
   const archive = (archived) => async () => { await records.change('content', item, { archived }); reload(); };
   const facts = [['Web address', item.slug], ['Category', item.category], ['Tags', item.tags.join(', ')], ['Title for search engines', item.searchTitle], ['Description for search engines', item.searchDescription]].filter(([, value]) => value);
   return (
@@ -168,9 +172,16 @@ export function ContentItem({ business, user }) {
       <div className="space-y-4">
         {item.archivedAt && <Notice>This {one} is archived. It is hidden from lists, and nothing was deleted.</Notice>}
         {item.status === 'draft' && item.statusNote && <Notice><strong>To change:</strong> <span className="whitespace-pre-line">{item.statusNote}</span> ({personName(business, item.decidedById)})</Notice>}
-        {item.status === 'approved' && !item.publication && <Notice>Approved by {personName(business, item.decidedById)}. It is not online.</Notice>}
+        {item.status === 'approved' && !item.publication && !item.publishAt && <Notice>Approved by {personName(business, item.decidedById)}. It is not online.</Notice>}
         {online && <Notice>{onlineText(item)}, since {timeText(item.publication.publishedAt)}{item.publication.number !== item.version && `: version ${item.publication.number}`}. <a className="link" href={onSite(site, item)} target="_blank" rel="noopener">See it there</a></Notice>}
         {item.publication && !online && <Notice>This is published, but your website is closed, so nobody can read it.</Notice>}
+        {item.publishAt && (
+          <Notice>
+            Planned to go online on {timeText(item.publishAt)}, by {personName(business, item.publishById)}.
+            {!site?.online && ' Your website is closed, so it waits until you open it.'}
+            {site?.online && new Date(item.publishAt) < Date.now() - 120000 && ` That did not work yet. Perhaps ${personName(business, item.publishById)} may no longer publish. Publish it yourself, or choose a new time.`}
+          </Notice>
+        )}
         {writes && !item.body && <Notice>There is no text yet, so it cannot be reviewed.</Notice>}
         <div className="flex flex-wrap gap-2">
           {writes && <Link to={`/edit-content?id=${id}`} className="button button-plain">Change</Link>}
@@ -179,18 +190,28 @@ export function ContentItem({ business, user }) {
           {writes && manages && item.status === 'approved' && item.publication?.number !== item.version && (site?.online
             ? <Confirm key="publish" label={item.publication ? 'Publish this version' : 'Publish'} question={`Publish ${item.title}? Everyone with the address can read it at once.`} yes="Yes, publish" onYes={act('publish')} />
             : <Link to="/website" className="button button-plain">{site ? 'Open the website to publish' : 'Set up the website to publish'}</Link>)}
-          {manages && item.publication && <Confirm key="withdraw" label="Take offline" question={`Take ${item.title} off the website? The text stays here.`} yes="Yes, take it offline" onYes={act('withdraw')} />}
-          {writes && manages && item.status !== 'draft' && !returning && <button type="button" className="button button-plain" onClick={() => setReturning(true)}>Send back</button>}
+          {writes && manages && item.status === 'approved' && item.publication?.number !== item.version && site?.online && asking !== 'plan' && <button type="button" className="button button-plain" onClick={() => setAsking('plan')}>{item.publishAt ? 'Change the time' : 'Publish later'}</button>}
+          {writes && manages && item.publishAt && <Step label="Cancel the plan" run={act('schedule', { publishAt: null })} />}
+          {manages && item.publication && <Confirm key="withdraw" label="Take offline" question={`Take ${item.title} off the website? The text stays here.${item.publishAt ? ' The plan for the new version is cancelled too.' : ''}`} yes="Yes, take it offline" onYes={act('withdraw')} />}
+          {writes && manages && item.status !== 'draft' && asking !== 'return' && <button type="button" className="button button-plain" onClick={() => setAsking('return')}>Send back</button>}
           {writes && !manages && mine && item.status === 'review' && <Step label="Take back" run={act('return')} />}
           {(manages || (mine && business.can.includes('records.write'))) && (item.archivedAt
             ? <Confirm key="restore" label="Restore" question={`Restore ${item.title}?`} yes="Yes, restore" onYes={archive(false)} />
             : !item.publication && <Confirm key="archive" label="Archive" question={`Archive ${item.title}? It disappears from lists, and can be restored.`} yes="Yes, archive" onYes={archive(true)} />)}
         </div>
       </div>
-      {returning && (
+      {asking === 'plan' && (
+        <Section title="Publish later">
+          <Form button="Save the time" onSend={({ publishAt }) => act('schedule', { publishAt: new Date(publishAt).toISOString() })()}>
+            <Field label="Date and time" name="publishAt" type="datetime-local" min={localMoment(new Date())} defaultValue={item.publishAt ? localMoment(new Date(item.publishAt)) : ''} required hint={`In the time of this device (${zone}). It can take a minute longer. If you change the text before that, the plan is cancelled.`} />
+          </Form>
+          <button type="button" className="button button-plain mt-3" onClick={() => setAsking('')}>Cancel</button>
+        </Section>
+      )}
+      {asking === 'return' && (
         <Section title="Send back">
           <Form button="Send back" onSend={(values) => act('return', values)()}><Field label="What should change" name="note" multiline maxLength={1000} hint="Everyone in the business can read this. No message is sent." /></Form>
-          <button type="button" className="button button-plain mt-3" onClick={() => setReturning(false)}>Cancel</button>
+          <button type="button" className="button button-plain mt-3" onClick={() => setAsking('')}>Cancel</button>
         </Section>
       )}
       <section className="card mt-6" aria-label="Preview"><Preview {...item} /></section>

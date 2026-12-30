@@ -23,7 +23,7 @@ const labels = {
   name: 'Name', email: 'Email', phone: 'Phone', website: 'Website', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', companyId: 'Company',
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
   customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Received on', reason: 'Reason',
-  language: 'Language', homeId: 'First page', title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
+  publishAt: 'Date and time', language: 'Language', homeId: 'First page', title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -67,6 +67,7 @@ const fieldText = ({ code, field }) => {
   if (field === 'lines') return 'Check the items. An invoice needs at least one, and its total must be above zero.';
   if (code === 'INVALID_FIELD' && field === 'dueOn') return 'Check the due date. It cannot be before the invoice date.';
   if (code === 'INVALID_FIELD' && field === 'slug') return 'Check the web address. Use small letters, numbers and single hyphens, for example about-us.';
+  if (field === 'publishAt') return 'Choose a time that is still to come, within the next two years.';
   if (field === 'address') return 'Check the address. Use 3 to 50 small letters from a to z, numbers and single hyphens, for example berg-bakery.';
   if (code === 'INVALID_FIELD' && field === 'tags') return 'Check the tags. There can be 20, with up to 50 characters each.';
   if (code === 'INVALID_FIELD' && field === 'tax') return 'Check the tax. It is part of the amount, so it must be smaller.';
@@ -86,7 +87,7 @@ function describeRecord(action) {
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
   if (thing === 'publication') return { published: 'published a text on the website', withdrawn: 'took a text off the website' }[verb];
   if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];
-  if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];
+  if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', scheduled: 'planned when a text goes online', unscheduled: 'cancelled a planned time for a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];
   if (action === 'deal.moved') return 'moved a deal to another stage';
   return things[thing] && verbs[verb] ? `${verbs[verb]} ${things[thing]}` : undefined;
 }
