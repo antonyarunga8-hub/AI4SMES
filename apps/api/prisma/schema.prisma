@@ -63,29 +63,31 @@ model verification {
 }
 
 model organization {
-  id          String           @id
-  name        String
-  slug        String           @unique
-  logo        String?
-  createdAt   DateTime         @default(now()) @db.Timestamptz
-  metadata    String?
-  countryCode String // ISO 3166-1, for example DE
-  currency    String           @db.Char(3) // ISO 4217, for example EUR
-  members     member[]
-  invitations invitation[]
-  auditEvents auditEvent[]
-  companies   company[]
-  contacts    contact[]
-  deals       deal[]
-  tasks       task[]
-  notes       note[]
-  moneyLock   moneyLock?
-  invoices    invoice[]
-  payments    payment[]
-  expenses    expense[]
-  finance     financeSettings?
-  contents    content[]
-  versions    contentVersion[]
+  id           String           @id
+  name         String
+  slug         String           @unique
+  logo         String?
+  createdAt    DateTime         @default(now()) @db.Timestamptz
+  metadata     String?
+  countryCode  String // ISO 3166-1, for example DE
+  currency     String           @db.Char(3) // ISO 4217, for example EUR
+  members      member[]
+  invitations  invitation[]
+  auditEvents  auditEvent[]
+  companies    company[]
+  contacts     contact[]
+  deals        deal[]
+  tasks        task[]
+  notes        note[]
+  moneyLock    moneyLock?
+  invoices     invoice[]
+  payments     payment[]
+  expenses     expense[]
+  finance      financeSettings?
+  contents     content[]
+  versions     contentVersion[]
+  site         site?
+  publications publication[]
 }
 
 model member {
@@ -380,7 +382,7 @@ model financeSettings {
   @@map("finance_settings")
 }
 
-/// A page, an article, or a question with its answer. Nothing here is online: publishing is not built yet.
+/// A page, an article, or a question with its answer. What visitors see is in publication.
 model content {
   id                String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId    String
@@ -404,6 +406,8 @@ model content {
   archivedAt        DateTime?        @db.Timestamptz
   organization      organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   versions          contentVersion[]
+  publication       publication?
+  homeOf            site[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, slug])
@@ -433,4 +437,43 @@ model contentVersion {
 
   @@unique([organizationId, contentId, number])
   @@map("content_version")
+}
+
+/// The public website of a business.
+model site {
+  organizationId String       @id
+  address        String       @unique // the end of its web address, for example berg-bakery
+  name           String
+  description    String?
+  language       String // of its texts, for example en or pt-BR
+  online         Boolean      @default(false)
+  homeId         String?      @db.Uuid // the page shown first, once it is published
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  home           content?     @relation(fields: [organizationId, homeId], references: [organizationId, id], onDelete: Restrict)
+}
+
+/// The public copy of an approved text. The database fills it in. Without this row, a text is not online.
+model publication {
+  contentId         String       @id @db.Uuid
+  organizationId    String
+  number            Int // the version
+  kind              String
+  title             String
+  slug              String?
+  summary           String?
+  body              String
+  category          String?
+  tags              String[]
+  searchTitle       String?
+  searchDescription String?
+  publishedById     String?
+  firstPublishedAt  DateTime     @default(now()) @db.Timestamptz
+  publishedAt       DateTime     @default(now()) @db.Timestamptz
+  organization      organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  content           content      @relation(fields: [organizationId, contentId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, contentId])
+  @@unique([organizationId, slug])
+  @@index([organizationId, kind, firstPublishedAt])
 }

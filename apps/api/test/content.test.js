@@ -107,7 +107,7 @@ test('wrong input is refused', async () => {
   const empty = await write({ title: 'Later', body: '' });
   refused(await step(empty, 'submit'), 400, 'MISSING_FIELD');
   refused(await step(empty, 'approve'), 400, 'MISSING_FIELD');
-  refused(await step(empty, 'publish'), 404);
+  refused(await step(empty, 'print'), 404);
   refused(await ada.go('POST', `${base}/${empty.id}/submit`, {}), 400, 'MISSING_FIELD');
   // The longest text fits in one request, in any alphabet.
   assert.equal((await write({ title: '長', body: '長'.repeat(30000) })).body.length, 30000);

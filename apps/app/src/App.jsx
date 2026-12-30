@@ -7,6 +7,7 @@ import { Content, ContentItem, EditContent } from './pages/Content.jsx';
 import { Customers, Home, Pipeline, Record, Tasks } from './pages/Crm.jsx';
 import { EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
+import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
 import { Link, Loading, Notice, TestNotice, useAction } from './ui.jsx';
@@ -53,6 +54,7 @@ const pages = [
   { path: '/invoice-settings', under: '/invoices', Page: InvoiceSettings, needs: 'finance.manage' },
   { path: '/content-item', under: '/content', Page: ContentItem },
   { path: '/edit-content', under: '/content', Page: EditContent, wide: true },
+  { path: '/website', under: '/content', Page: Website, needs: 'content.manage' },
   { path: '/import-questions', under: '/content', Page: Import, needs: 'content.manage', kind: 'faqs' },
   { path: '/expense', under: '/expenses', Page: Expense, needs: 'finance.manage' }
 ];

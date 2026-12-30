@@ -6,6 +6,9 @@ import { asObject, isId, line, oneOf, read, refuse, text, type Rules } from './i
 import { Workspace, can, need, type CurrentSession, type Work } from './workspace.js';
 
 const PAGE = 50;
+/** The website uses these addresses itself. */
+const RESERVED = ['articles', 'questions'];
+const publication = { select: { number: true, slug: true, publishedAt: true, firstPublishedAt: true } };
 /** About 5,000 words. */
 export const LONGEST_TEXT = 30_000;
 const MOST_TAGS = 20;
@@ -35,19 +38,22 @@ export const slugFrom = (title: string) =>
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^[-\p{M}]+/u, '').slice(0, LONGEST_SLUG - 10).replace(/[\uD800-\uDBFF]$/, '').replace(/-+$/, '') || 'page';
 
 const stop = (code: string, message: string): never => { throw new ConflictException({ code, message }); };
+type Found = Awaited<ReturnType<typeof find>>;
 
-async function find({ t, organizationId }: Work, contentId: string): Promise<content> {
-  const found = isId(contentId) && await t.content.findFirst({ where: { organizationId, id: contentId } });
+async function find({ t, organizationId }: Work, contentId: string) {
+  const found = isId(contentId) && await t.content.findFirst({ where: { organizationId, id: contentId }, include: { publication } });
   if (!found) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This record does not exist.' });
   return found;
 }
 
 /** Saves over exactly the version the person was looking at. */
-async function change({ t, organizationId }: Work, before: content, seen: unknown, data: Prisma.contentUncheckedUpdateManyInput) {
+async function change(work: Work, before: Found, seen: unknown, data: Prisma.contentUncheckedUpdateManyInput) {
+  const { t, organizationId } = work;
   const updatedAt = new Date(typeof seen === 'string' ? seen : NaN);
   if (Number.isNaN(+updatedAt)) refuse('MISSING_FIELD', 'updatedAt', 'Say which version you are changing.');
-  const [saved] = await t.content.updateManyAndReturn({ where: { organizationId, id: before.id, updatedAt }, data: { ...data, updatedAt: new Date(Math.max(Date.now(), +before.updatedAt + 1)) } });
-  return saved ? present(saved) : stop('CHANGED_MEANWHILE', 'Someone else changed this.');
+  const { count } = await t.content.updateMany({ where: { organizationId, id: before.id, updatedAt }, data: { ...data, updatedAt: new Date(Math.max(Date.now(), +before.updatedAt + 1)) } });
+  if (!count) stop('CHANGED_MEANWHILE', 'Someone else changed this.');
+  return present(await find(work, before.id));
 }
 
 /** Turns the fields a person sent into what is saved. */
@@ -61,7 +67,10 @@ async function prepare({ t, organizationId }: Work, kind: string, fields: Record
     delete values.slug;
     return values;
   }
-  const taken = (address: string) => t.content.findFirst({ where: { organizationId, slug: address, ...(before && { id: { not: before.id } }) }, select: { id: true } });
+  // The website may still use an address that its text no longer has.
+  const taken = async (address: string) => RESERVED.includes(address)
+    || await t.content.findFirst({ where: { organizationId, slug: address, ...(before && { id: { not: before.id } }) }, select: { id: true } })
+    || await t.publication.findFirst({ where: { organizationId, slug: address, ...(before && { contentId: { not: before.id } }) }, select: { contentId: true } });
   if (values.slug) {
     if (await taken(values.slug)) refuse('SLUG_TAKEN', 'slug', 'Another page or article has this address.');
   } else if (!before) {
@@ -88,7 +97,7 @@ class ContentController {
         const has = { contains: words.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
         where.OR = [{ title: has }, { category: has }, { body: has }, { tags: { has: words } }];
       }
-      const items = await t.content.findMany({ where, omit: { body: true }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * PAGE, take: PAGE });
+      const items = await t.content.findMany({ where, omit: { body: true }, include: { publication }, orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * PAGE, take: PAGE });
       return { items: present(items), total: await t.content.count({ where }), page, pageSize: PAGE };
     });
   }
@@ -119,7 +128,7 @@ class ContentController {
       const { kind, ...fields } = asObject(body);
       if (typeof kind !== 'string' || !oneOf('page', 'article', 'question')(kind)) return refuse('INVALID_FIELD', 'kind', 'Send page, article or question.');
       const { title, ...values } = await prepare(work, kind, fields);
-      return present(await work.t.content.create({ data: { ...values, title, kind, organizationId: work.organizationId, createdById: work.userId } }));
+      return present(await work.t.content.create({ data: { ...values, title, kind, organizationId: work.organizationId, createdById: work.userId }, include: { publication } }));
     });
   }
 
@@ -133,6 +142,7 @@ class ContentController {
       const data: Prisma.contentUncheckedUpdateManyInput = await prepare(work, before.kind, fields, before);
       if (typeof archived === 'boolean') {
         if (before.createdById !== work.userId) need(work, 'content.manage', 'Your role lets you archive or restore only what you wrote.');
+        if (archived && before.publication) stop('PUBLISHED', 'Take this off the website first.');
         data.archivedAt = archived ? before.archivedAt ?? new Date() : null;
       } else if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
       return change(work, before, updatedAt, data);
@@ -149,6 +159,39 @@ class ContentController {
       if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
       const { title, summary, body: words, category, tags: labels, searchTitle, searchDescription } = await versionOf(work, before, number);
       return change(work, before, updatedAt, { title, summary, body: words, category, tags: labels, searchTitle, searchDescription });
+    });
+  }
+
+  /** Puts the approved text on the website, or takes it off. The database copies the text itself. */
+  @Post(':id/publish')
+  publish(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'content.manage');
+      const { t, organizationId } = work;
+      const before = await find(work, contentId);
+      if (before.archivedAt) stop('ARCHIVED', 'Restore this first.');
+      if (before.status !== 'approved') stop('NOT_APPROVED', 'Only an approved text can be published.');
+      // On a closed website nobody could read it, so it would not really be published.
+      if (!(await t.site.findUnique({ where: { organizationId } }))?.online) stop('NO_WEBSITE', 'Open the website first.');
+      if (before.publication?.number === before.version) stop('ALREADY_DONE', 'This is already online.');
+      // Nobody can change the text between this and the copy.
+      await change(work, before, asObject(body).updatedAt, {});
+      const empty = { number: 0, kind: '', title: '', body: '' };
+      if (before.publication) await t.publication.update({ where: { contentId: before.id }, data: empty });
+      else await t.publication.create({ data: { ...empty, organizationId, contentId: before.id } });
+      return present(await find(work, contentId));
+    });
+  }
+
+  @Post(':id/withdraw')
+  withdraw(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') contentId: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'content.manage');
+      const before = await find(work, contentId);
+      if (!before.publication) stop('ALREADY_DONE', 'This is not online.');
+      await change(work, before, asObject(body).updatedAt, {});
+      await work.t.publication.delete({ where: { contentId: before.id } });
+      return present(await find(work, contentId));
     });
   }
 
