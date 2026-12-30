@@ -66,6 +66,8 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app audit_event': 'SELECT',
     'ai4smes_app company': work,
     'ai4smes_app contact': work,
+    'ai4smes_app content': work,
+    'ai4smes_app content_version': 'SELECT', // and INSERT of the current version
     'ai4smes_app deal': work,
     'ai4smes_app expense': work,
     'ai4smes_app finance_settings': work,

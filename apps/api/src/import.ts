@@ -1,7 +1,8 @@
 import { Body, Controller, Inject, Param, Post } from '@nestjs/common';
 import { Session } from '@thallesp/nestjs-better-auth';
+import { LONGEST_TEXT } from './content.js';
 import { settingsOf, utcToday } from './finance.js';
-import { amount, asObject, currency, day, line, oneOf, phone, read, refuse, type Rules } from './input.js';
+import { amount, asObject, currency, day, line, oneOf, phone, read, refuse, text, type Rules } from './input.js';
 import { fromMinor, toMinor } from './money.js';
 import { Workspace, need, type CurrentSession, type Work } from './workspace.js';
 
@@ -27,6 +28,12 @@ const invoice: Rules = {
   paidOn: { check: day }, // empty if it is not paid
   amount: { check: amount, required: true },
   currency: { check: currency, required: true }
+};
+const question: Rules = {
+  key: { check: line(300), required: true },
+  question: { check: line(200), required: true },
+  answer: { check: text(LONGEST_TEXT), required: true },
+  category: { check: line(100) }
 };
 
 /** The records of one batch, each checked. */
@@ -129,6 +136,23 @@ export class ImportController {
         added += 1;
       }
       return { added, skipped: items.length - added, renumbered };
+    });
+  }
+
+  /** Questions and answers from the demo's data file. Each arrives as a draft, because nobody here has checked it. */
+  @Post('demo-faqs')
+  questions(@Session() session: CurrentSession, @Param('business') business: string, @Body() body: unknown) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, 'content.manage');
+      const { t, organizationId, userId } = work;
+      const items = batch(body, 'faqs', question);
+      let added = 0;
+      for (const { key, question: title, answer, category } of items) {
+        if (await t.content.findFirst({ where: { organizationId, importKey: key }, select: { id: true } })) continue;
+        await t.content.create({ data: { organizationId, createdById: userId, importKey: key, kind: 'question', title, body: answer.replaceAll('\r\n', '\n'), category } });
+        added += 1;
+      }
+      return { added, skipped: items.length - added };
     });
   }
 }

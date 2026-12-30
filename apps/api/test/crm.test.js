@@ -293,13 +293,16 @@ test('each role can do exactly what it should', async () => {
     // An empty list is refused as wrong input only if the role is allowed to import.
     import: () => ben.go('POST', `${ada.base}/import/demo-leads`, { leads: [] }),
     finance: () => ben.get(`${ada.base}/invoices`),
+    write: () => ben.try('content', { kind: 'question', title: 'Open?', body: 'Yes.' }),
+    approve: async () => { const item = ok(await ada.go('POST', `${ada.base}/content`, { kind: 'question', title: 'Open?', body: 'Yes.' }), 201); return ben.go('POST', `${ada.base}/content/${item.id}/approve`, { updatedAt: item.updatedAt }); },
     log: () => ben.get('/api/business/activity'),
     invite: () => ben.org('invite-member', { organizationId: ada.organizationId, email: 'guest@example.test', role: 'viewer' }),
     promote: async () => ben.org('update-member-role', { organizationId: ada.organizationId, memberId: (await members()).find((m) => m.userId === ben.id).id, role: 'owner' }),
     rename: () => ben.org('update', { organizationId: ada.organizationId, data: { name: 'bakery' } })
   };
   const sells = ['see', 'add', 'change', 'archiveOwn', 'archive', 'export', 'import'];
-  const expected = { viewer: ['see'], member: ['see', 'add', 'change', 'archiveOwn'], sales_manager: sells, finance_manager: ['see', 'add', 'change', 'archiveOwn', 'finance'], admin: [...sells, 'finance', 'log', 'invite', 'rename'] };
+  const works = ['see', 'add', 'change', 'archiveOwn'];
+  const expected = { viewer: ['see'], member: [...works, 'write'], sales_manager: [...sells, 'write'], finance_manager: [...works, 'finance', 'write'], marketing_manager: [...works, 'write', 'approve'], admin: [...sells, 'finance', 'write', 'approve', 'log', 'invite', 'rename'] };
   ok(await ben.org('set-active', { organizationId: ada.organizationId }));
   for (const [role, allowed] of Object.entries(expected)) {
     await become(role);

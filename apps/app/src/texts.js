@@ -4,13 +4,15 @@ export const roles = {
   admin: { name: 'Admin', can: 'Can do everything except adding owners and changing the country and currency' },
   sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, archive what others added, and import and export' },
   finance_manager: { name: 'Finance manager', can: 'Can work with invoices, payments and expenses, add and change customers, deals and tasks, and archive what they added' },
-  member: { name: 'Member', can: 'Can add and change customers, deals and tasks, and archive what they added' },
-  viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks and members, but no finance, and change nothing' }
+  marketing_manager: { name: 'Marketing manager', can: 'Can write and approve content, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
+  member: { name: 'Member', can: 'Can add and change customers, deals, tasks and content, and archive what they added' },
+  viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks, content and members, but no finance, and change nothing' }
 };
 
 export const stages = { discovery: 'Discovery', qualified: 'Qualified', negotiation: 'Negotiation', won: 'Won', lost: 'Lost' };
 export const noteKinds = { note: 'Note', call: 'Call', meeting: 'Meeting', email: 'Email', message: 'Message' };
 export const invoiceStates = { draft: 'Draft', open: 'Unpaid', overdue: 'Overdue', paid: 'Paid', void: 'Void', discarded: 'Discarded' };
+export const contentStates = { draft: 'Draft', review: 'Waiting for review', approved: 'Approved' };
 export const methods = { bank_transfer: 'Bank transfer', cash: 'Cash', card: 'Card', mobile_money: 'Mobile money', cheque: 'Cheque', other: 'Other' };
 export const categories = {
   goods: 'Goods and materials', rent: 'Rent', pay: 'Pay and wages', supplies: 'Office supplies', travel: 'Travel', marketing: 'Marketing', software: 'Software',
@@ -21,6 +23,7 @@ const labels = {
   name: 'Name', email: 'Email', phone: 'Phone', website: 'Website', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', companyId: 'Company',
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
   customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Received on', reason: 'Reason',
+  title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -33,6 +36,8 @@ const errors = {
   TOO_MUCH: 'This is more than is still owed.',
   NUMBER_TAKEN: 'The next invoice number is already used. Choose a higher one in the invoice settings.',
   NUMBER_TOO_LOW: 'The next number can only go up. Reload the page to see the current one.',
+  ALREADY_DONE: 'This was already done. Reload the page to see it.',
+  SLUG_TAKEN: 'Another page or article already has this web address. Choose a different one.',
   ARCHIVED: 'This record is archived. Restore it first.',
   NOT_FOUND: 'This record does not exist in this business.',
   NOT_ALLOWED: 'You are not allowed to do this. Ask an owner or admin.',
@@ -57,6 +62,8 @@ const errors = {
 const fieldText = ({ code, field }) => {
   if (field === 'lines') return 'Check the items. An invoice needs at least one, and its total must be above zero.';
   if (code === 'INVALID_FIELD' && field === 'dueOn') return 'Check the due date. It cannot be before the invoice date.';
+  if (code === 'INVALID_FIELD' && field === 'slug') return 'Check the web address. Use small letters, numbers and single hyphens, for example about-us.';
+  if (code === 'INVALID_FIELD' && field === 'tags') return 'Check the tags. There can be 20, with up to 50 characters each.';
   if (code === 'INVALID_FIELD' && field === 'tax') return 'Check the tax. It is part of the amount, so it must be smaller.';
   if (code === 'INVALID_FIELD' && field === 'amount') return 'Check the amount. Write it like 1250.50, with no more decimals than the currency has.';
   return (code === 'INVALID_FIELD' || code === 'MISSING_FIELD') && labels[field] ? `Check the field “${labels[field]}”.` : undefined;
@@ -72,6 +79,7 @@ function describeRecord(action) {
   const [thing, verb] = action.split('.');
   if (action === 'finance_settings.created') return 'opened the invoice settings for the first time';
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
+  if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];
   if (action === 'deal.moved') return 'moved a deal to another stage';
   return things[thing] && verbs[verb] ? `${verbs[verb]} ${things[thing]}` : undefined;
 }

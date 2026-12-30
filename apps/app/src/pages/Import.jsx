@@ -13,13 +13,13 @@ const groups = {
   changed: ['Changed sample', 'They came with the demo, and something in them was changed. Choose them only if they are real.'],
   sample: ['Unchanged sample', 'They came with the demo and are not real.']
 };
-const others = { campaigns: ['campaign', 'campaigns'], faqs: ['question and answer', 'questions and answers'] };
+const others = { campaigns: ['campaign', 'campaigns'] };
 
 const KINDS = {
   leads: {
     one: 'lead', many: 'leads', back: ['/customers', 'Back to customers'], after: ['/deals', 'See your deals'],
     about: 'Each lead becomes a company, a contact and a deal.',
-    other: { kind: 'invoices', needs: 'finance.manage', to: '/import-invoices' },
+    needs: 'records.manage', to: '/import',
     name: (lead) => lead.company,
     details: (lead) => [lead.contact, lead.phone, lead.city, lead.source, stages[lead.stage]],
     remarks: (lead) => [lead.unknownStage && 'Its stage is unknown, so it starts at Discovery.', lead.unreadableAmount && `Its amount “${lead.unreadableAmount}” cannot be used and is left out.`],
@@ -28,11 +28,20 @@ const KINDS = {
   invoices: {
     one: 'invoice', many: 'invoices', back: ['/invoices', 'Back to invoices'], after: ['/invoices', 'See your invoices'],
     about: 'Each invoice keeps its number and date, and cannot be changed afterwards. The demo recorded no tax and no due date, so none is added, and nothing counts as overdue.',
-    other: { kind: 'leads', needs: 'records.manage', to: '/import' },
+    needs: 'finance.manage', to: '/import-invoices',
     name: (invoice) => `${invoice.number} · ${invoice.client}`,
     details: (invoice) => [invoice.issuedOn && dayText(invoice.issuedOn), invoice.category, invoice.phone, invoice.paid ? 'Paid' : 'Not paid'],
     remarks: (invoice) => [invoice.problem && `${invoice.problem} It cannot be brought over.`],
     send: ({ key, number, client, phone, category, issuedOn, amount }, currency, paidOn) => ({ key, number, client, phone, category, issuedOn, amount, currency, paidOn })
+  },
+  faqs: {
+    one: 'question', many: 'questions', back: ['/content?show=question', 'Back to questions'], after: ['/content?show=question', 'See your questions'],
+    about: 'Each question arrives with its answer as a draft, so someone can check it first.',
+    needs: 'content.manage', to: '/import-questions',
+    name: (item) => item.question,
+    details: (item) => [item.answer, item.category],
+    remarks: (item) => [item.problem && `${item.problem} It cannot be brought over.`],
+    send: ({ key, question, answer, category }) => ({ key, question, answer, category })
   }
 };
 
@@ -91,7 +100,7 @@ export function Import({ kind, business, onChange }) {
   const dayOf = ({ n, paid }) => (paid ? days[n] || sharedDay : '');
   const noCurrency = selected.filter(({ n, amount }) => amount && !(own[n] || shared)).length;
   const noDay = selected.filter((item) => item.paid && !dayOf(item)).length;
-  const elsewhere = file?.[what.other.kind]?.items.filter((item) => item.kind === 'own').length;
+  const elsewhere = Object.entries(KINDS).filter(([other]) => other !== kind).map(([other, about]) => ({ ...about, n: file?.[other]?.items.filter((item) => item.kind === 'own').length ?? 0 })).filter(({ n }) => n);
 
   const send = () => run(async () => {
     // The demo lists the newest first. The oldest is added first here.
@@ -116,7 +125,7 @@ export function Import({ kind, business, onChange }) {
         <Field label="Data file from the demo" type="file" accept=".json,application/json" onChange={open} disabled={busy} />
         {file?.wrong && <Notice kind="error">This is not a data file from the AI4SMEs demo. Nothing was read or saved.</Notice>}
         {file?.[kind]?.damaged && <Notice kind="error">Some {what.many} in this file are damaged and cannot be shown here. Keep the file.</Notice>}
-        {elsewhere > 0 && <Notice>The file also has {count(elsewhere, KINDS[what.other.kind].one, KINDS[what.other.kind].many)} of yours. {business.can.includes(what.other.needs) ? <Link to={what.other.to}>Bring {elsewhere === 1 ? 'it' : 'them'} over separately</Link> : 'Your role cannot bring these over.'}</Notice>}
+        {elsewhere.map(({ n, one, many, needs, to }) => <Notice key={to}>The file also has {count(n, one, many)} of yours. {business.can.includes(needs) ? <Link to={to}>Bring {n === 1 ? 'it' : 'them'} over separately</Link> : 'Your role cannot bring these over.'}</Notice>)}
         {file?.others?.length > 0 && <Notice>The file also has {file.others.map(({ name, count: n }) => count(n, ...others[name])).join(' and ')} of yours. These cannot be brought over yet, so keep the file.</Notice>}
         {file && !file.wrong && !numbered.length && <p>There are no {what.many} in this file.</p>}
         {result && (

@@ -6,6 +6,7 @@ import { AllowAnonymous, AuthModule, Session } from '@thallesp/nestjs-better-aut
 import { abilitiesOf } from './access.js';
 import { createAuth } from './auth.js';
 import type { Config } from './config.js';
+import { contentControllers } from './content.js';
 import { crmControllers } from './crm.js';
 import { connect } from './database.js';
 import { financeControllers } from './finance.js';
@@ -68,7 +69,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {

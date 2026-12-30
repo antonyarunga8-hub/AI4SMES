@@ -15,13 +15,17 @@ const SAMPLE_INVOICES = [
   { id: 'INV-2026-081', client: 'Amani Retailers', amount: 32000, status: 'Pending', date: '2026-08-01', category: 'Wholesale', phone: '+254 701 445 566' },
   { id: 'INV-2026-080', client: 'Kilimani Medical Center', amount: 88000, status: 'Paid', date: '2026-07-25', category: 'Equipment', phone: '+254 788 990 011' }
 ];
+const SAMPLE_QUESTIONS = [
+  { id: 1, question: 'What are your business opening hours?', answer: 'We are open Monday to Saturday from 8:00 AM to 6:00 PM EAT. AI Customer Service handles inquiries 24/7.', category: 'Hours & Location' },
+  { id: 2, question: 'How do I make a payment via M-Pesa / Mobile Money?', answer: 'Send payment to Paybill 4082210 or Till Number 982121. AI will issue instant receipt confirmation.', category: 'Payments' },
+  { id: 3, question: 'Do you deliver across East Africa?', answer: 'Yes! We ship across Kenya, Uganda, Tanzania, and Rwanda within 24-48 hours.', category: 'Shipping' }
+];
 // Without a phone number for the customer, the demo saved the number of the business itself, or one of these.
 const NOT_THEIRS = ['+254 712 000 111', '+254 700 000 000'];
 const STAGES = { Discovery: 'discovery', Qualified: 'qualified', Negotiation: 'negotiation', 'Closed Won': 'won' };
 // Records that cannot be brought over yet, and the ids of the demo's own samples.
 const OTHERS = {
-  campaigns: [1, 2],
-  faqs: [1, 2, 3]
+  campaigns: [1, 2]
 };
 
 const list = (data, name) => {
@@ -86,6 +90,20 @@ function readInvoice(invoice, ownPhone) {
   };
 }
 
+function readQuestion(item) {
+  // An answer keeps its line breaks.
+  const [question, answer] = [text(item.question), text(item.answer) && String(item.answer).trim()];
+  return {
+    kind: kindOf(item, SAMPLE_QUESTIONS),
+    key: `demo|${text(item.id)}|${question}`.slice(0, 300),
+    question,
+    answer,
+    // The demo gave every question of its owner this category.
+    category: item.category === 'Custom FAQ' ? '' : text(item.category),
+    problem: !answer ? unusable('answer', item.answer) : question.length > 200 ? 'It is longer than 200 characters.' : answer.length > 30000 ? 'Its answer is longer than 30,000 characters.' : ''
+  };
+}
+
 /** What the file contains, or null if it is not such a file. */
 export function readDemoFile(contents) {
   let file;
@@ -98,7 +116,7 @@ export function readDemoFile(contents) {
   let profile = {};
   try { profile = JSON.parse(file.data.ai4smes_profile) ?? {}; } catch { /* Only a hint for the person. */ }
   const kinds = {};
-  for (const [name, readOne, named] of [['leads', readLead, 'company'], ['invoices', (item) => readInvoice(item, text(profile.phone)), 'client']]) {
+  for (const [name, readOne, named] of [['leads', readLead, 'company'], ['invoices', (item) => readInvoice(item, text(profile.phone)), 'client'], ['faqs', readQuestion, 'question']]) {
     const items = list(file.data, name);
     kinds[name] = {
       items: (items ?? []).map(readOne).filter((item) => item[named]),

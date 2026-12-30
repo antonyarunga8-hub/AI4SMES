@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Receipt, Settings as Gear, Users } from 'lucide-react';
+import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Newspaper, Receipt, Settings as Gear, Users } from 'lucide-react';
 import { api } from './api.js';
 import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx';
 import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
+import { Content, ContentItem, EditContent } from './pages/Content.jsx';
 import { Customers, Home, Pipeline, Record, Tasks } from './pages/Crm.jsx';
 import { EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
@@ -37,6 +38,7 @@ const pages = [
   { path: '/tasks', label: 'Tasks', icon: ListChecks, Page: Tasks },
   { path: '/invoices', label: 'Invoices', icon: FileText, Page: Invoices, needs: 'finance.manage' },
   { path: '/expenses', label: 'Expenses', icon: Receipt, Page: Expenses, needs: 'finance.manage' },
+  { path: '/content', label: 'Content', icon: Newspaper, Page: Content },
   { path: '/members', label: 'Members', icon: Users, Page: Members },
   { path: '/activity', label: 'Activity log', icon: History, Page: Activity, needs: 'business.manage' },
   { path: '/settings', label: 'Settings', icon: Gear, Page: Settings, needs: 'business.manage' },
@@ -49,6 +51,9 @@ const pages = [
   { path: '/invoice', under: '/invoices', Page: Invoice, needs: 'finance.manage' },
   { path: '/edit-invoice', under: '/invoices', Page: EditInvoice, needs: 'finance.manage', wide: true },
   { path: '/invoice-settings', under: '/invoices', Page: InvoiceSettings, needs: 'finance.manage' },
+  { path: '/content-item', under: '/content', Page: ContentItem },
+  { path: '/edit-content', under: '/content', Page: EditContent, wide: true },
+  { path: '/import-questions', under: '/content', Page: Import, needs: 'content.manage', kind: 'faqs' },
   { path: '/expense', under: '/expenses', Page: Expense, needs: 'finance.manage' }
 ];
 

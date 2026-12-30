@@ -84,6 +84,8 @@ model organization {
   payments    payment[]
   expenses    expense[]
   finance     financeSettings?
+  contents    content[]
+  versions    contentVersion[]
 }
 
 model member {
@@ -376,4 +378,59 @@ model financeSettings {
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@map("finance_settings")
+}
+
+/// A page, an article, or a question with its answer. Nothing here is online: publishing is not built yet.
+model content {
+  id                String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String
+  kind              String // page, article or question
+  title             String // for a question, the question
+  slug              String? // the end of its web address, for a page or article
+  summary           String?
+  body              String           @default("") // for a question, the answer
+  category          String?
+  tags              String[]
+  searchTitle       String?
+  searchDescription String?
+  status            String           @default("draft") // draft, review or approved
+  statusNote        String? // what to change, if it was sent back
+  decidedById       String? // who approved it or sent it back
+  version           Int              @default(1) // the database counts
+  importKey         String? // which record of an imported file this was, so it is never added twice
+  createdById       String
+  createdAt         DateTime         @default(now()) @db.Timestamptz
+  updatedAt         DateTime         @updatedAt @db.Timestamptz
+  archivedAt        DateTime?        @db.Timestamptz
+  organization      organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  versions          contentVersion[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, slug])
+  @@unique([organizationId, importKey])
+  @@index([organizationId, kind, updatedAt])
+  @@map("content")
+}
+
+/// Every text as it was saved. The database writes these, and nobody can change them.
+model contentVersion {
+  id                String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String
+  contentId         String       @db.Uuid
+  number            Int
+  title             String
+  slug              String?
+  summary           String?
+  body              String
+  category          String?
+  tags              String[]
+  searchTitle       String?
+  searchDescription String?
+  savedById         String?
+  createdAt         DateTime     @default(now()) @db.Timestamptz
+  organization      organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  content           content      @relation(fields: [organizationId, contentId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, contentId, number])
+  @@map("content_version")
 }
