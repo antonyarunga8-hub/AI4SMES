@@ -5,7 +5,7 @@ import { Columns, Pages, Problem, Section, choices, personName, timeText, useSea
 import { navigate, useAddress } from '../router.js';
 import { contentStates } from '../texts.js';
 import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useAction, useLoaded } from '../ui.jsx';
-import { FilePicker } from './Files.jsx';
+import { FilePicker, codeFor } from './Files.jsx';
 
 const KINDS = {
   page: { many: 'Pages', one: 'page', write: 'Write a page', body: 'Text' },
@@ -138,7 +138,7 @@ function Editor({ item, business }) {
             <Field label={question ? 'Question' : 'Title'} maxLength={200} autoComplete="off" dir="auto" required {...typed('title')} />
             {!question && <Field label="Summary" multiline rows={2} maxLength={500} dir="auto" hint="One or two sentences for lists of pages." {...typed('summary')} />}
             <Field label={label} multiline rows={question ? 6 : 16} maxLength={30000} dir="auto" hint="Leave an empty line between paragraphs. Start a line with “## ” for a heading, or “- ” for a list. Write a link as [words](https://example.com)." {...typed('body')} onBlur={(event) => { cursor.current = event.target.selectionStart; }} />
-            <FilePicker business={business} onChoose={addLine} />
+            <FilePicker business={business} onChoose={(file) => addLine(codeFor(file))} />
             <Columns>
               <Field label="Category" name="category" maxLength={100} defaultValue={item.category ?? ''} autoComplete="off" />
               <Field label="Tags" name="tags" maxLength={1000} defaultValue={item.tags?.join(', ') ?? ''} autoComplete="off" hint="Separated by commas." />

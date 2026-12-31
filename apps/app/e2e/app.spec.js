@@ -362,6 +362,16 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await page.getByRole('link', { name: `${long}.png` }).click();
   await expect(page.getByRole('region', { name: 'Used in' })).toContainText(long);
   await check('file');
+  await page.goto('/posts');
+  await page.getByRole('main').getByRole('link', { name: long }).first().click();
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await page.getByRole('button', { name: 'Add an image' }).click();
+  await page.getByRole('button', { name: `Add to the post: ${long}.png` }).click();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('edit-post-image');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Image' })).toBeVisible();
+  await check('post-image');
   for (const name of ['content', 'import-questions']) {
     await page.goto(`/${name}`);
     if (name === 'content') await expect(page.getByRole('main')).toContainText(long);

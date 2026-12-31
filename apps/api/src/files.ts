@@ -109,6 +109,9 @@ const usedIn = ({ t, organizationId }: Work, fileId: string) => t.content.findMa
   select: { id: true, title: true }, orderBy: { id: 'asc' }, take: 50
 });
 
+/** The posts that show an image. A posted one keeps it, because it says what went out. */
+const postsWith = ({ t, organizationId }: Work, fileId: string) => t.post.findMany({ where: { organizationId, images: { has: fileId } }, select: { id: true, name: true }, orderBy: { id: 'asc' }, take: 50 });
+
 @Controller('api/v1/businesses/:business/files')
 export class FileController {
   constructor(@Inject(Workspace) private readonly workspace: Workspace) {}
@@ -119,7 +122,7 @@ export class FileController {
       const page = Math.min(Math.max(Number.parseInt(String(query.page ?? 1), 10) || 1, 1), 10_000);
       const words = typeof query.search === 'string' ? query.search.trim().slice(0, 100).replaceAll('\0', '') : '';
       const has = { contains: words.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
-      const where: Prisma.fileWhereInput = { organizationId, ...(words && { OR: [{ name: has }, { description: has }] }) };
+      const where: Prisma.fileWhereInput = { organizationId, ...(query.images === '1' && { type: { not: 'application/pdf' } }), ...(words && { OR: [{ name: has }, { description: has }] }) };
       const items = await t.file.findMany({ where, omit: withoutData, orderBy: { id: 'desc' }, skip: (page - 1) * PAGE, take: PAGE });
       const { _sum: { size } } = await t.file.aggregate({ where: { organizationId }, _sum: { size: true } });
       return { items: present(items), total: await t.file.count({ where }), page, pageSize: PAGE, used: size ?? 0, storage: STORAGE };
@@ -130,7 +133,7 @@ export class FileController {
   one(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') fileId: string) {
     return this.workspace.run(session, business, async (work) => {
       const found = await find(work, fileId);
-      return { ...present(found), usedIn: await usedIn(work, found.id) };
+      return { ...present(found), usedIn: await usedIn(work, found.id), posts: await postsWith(work, found.id) };
     });
   }
 
@@ -162,14 +165,14 @@ export class FileController {
     });
   }
 
-  /** Deletes a file for good, unless a text still shows it. */
+  /** Deletes a file for good, unless a text or post still shows it. */
   @Delete(':id')
   remove(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') fileId: string) {
     return this.workspace.run(session, business, async (work) => {
       need(work, 'records.write');
       const { id, createdById } = await find(work, fileId);
       if (createdById !== work.userId && !can(work, 'content.manage')) need(work, 'content.manage', 'Your role lets you delete only what you added.');
-      if ((await usedIn(work, id)).length) throw new ConflictException({ code: 'FILE_IN_USE', message: 'A text still shows this file.' });
+      if ((await usedIn(work, id)).length || (await postsWith(work, id)).length) throw new ConflictException({ code: 'FILE_IN_USE', message: 'A text or post still shows this file.' });
       await work.t.file.delete({ where: { id }, select: { id: true } });
       return { id };
     });

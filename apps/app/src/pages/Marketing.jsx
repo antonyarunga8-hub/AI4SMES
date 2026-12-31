@@ -4,6 +4,7 @@ import { Columns, Pages, Picker, Problem, Section, choices, dayText, money, peop
 import { currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
 import { channels, formats, postStates, stages } from '../texts.js';
+import { PostImages } from './Files.jsx';
 import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useLoaded } from '../ui.jsx';
 
 const DAY = 86400000;
@@ -173,18 +174,26 @@ export function EditPost({ business, user }) {
   }, id);
   if (error) return <><Title>Not available</Title><Problem error={error} /></>;
   if (!data || data.id !== id) return <Loading />;
-  const { post } = data;
+  return <PostForm key={id} {...{ id, business }} post={data.post} />;
+}
+
+function PostForm({ id, post, business }) {
+  const records = recordsOf(business);
+  const [images, setImages] = useState(post.files ?? []);
   if (post.archivedAt || !writes(business)) return <><Title>Not available</Title><Notice>{post.archivedAt ? 'Restore this post before you change it.' : 'Your role lets you read posts, not change them.'} <Link to={id ? ofPost(id) : '/posts'}>Back</Link></Notice></>;
-  const save = async (values) => navigate(ofPost((id ? await records.change('posts', post, values) : await records.add('posts', values)).id));
+  const posted = post.status === 'posted';
+  const save = async (typed) => {
+    const values = posted ? typed : { ...typed, images: images.map((image) => image.id) };
+    navigate(ofPost((id ? await records.change('posts', post, values) : await records.add('posts', values)).id));
+  };
   const area = (name, label, rest) => <Field label={label} name={name} multiline defaultValue={post[name] ?? ''} dir="auto" {...rest} />;
   const input = (name, label, rest) => <Field label={label} name={name} defaultValue={post[name] ?? ''} autoComplete="off" {...rest} />;
-  const posted = post.status === 'posted';
   return (
     <>
       <p className="mb-4 text-sm"><Link to={id ? ofPost(id) : '/posts'}>{id ? 'Back without saving' : 'Back to posts'}</Link></p>
       <Title>{id ? 'Change this post' : 'Write a post'}</Title>
-      {posted && <div className="mb-6"><Notice>This was posted, so its text, channel and format stay as they are.</Notice></div>}
-      {['review', 'approved'].includes(post.status) && <div className="mb-6"><Notice>This post is {post.status === 'review' ? 'waiting for a review' : 'approved'}. If you change its text, channel or format, it becomes a draft again.</Notice></div>}
+      {posted && <div className="mb-6"><Notice>This was posted, so its text, images, channel and format stay as they are.</Notice></div>}
+      {['review', 'approved'].includes(post.status) && <div className="mb-6"><Notice>This post is {post.status === 'review' ? 'waiting for a review' : 'approved'}. If you change its text, images, channel or format, it becomes a draft again.</Notice></div>}
       <section className="card max-w-3xl" aria-label="Post">
         <Form button="Save" onSend={save}>
           {input('name', 'What it is about', { maxLength: 200, required: true, dir: 'auto', hint: 'Only your team sees this.' })}
@@ -197,6 +206,7 @@ export function EditPost({ business, user }) {
               {area('text', 'Text of the post', { rows: 8, maxLength: 10000 })}
               {input('callToAction', 'Call to action', { maxLength: 300, dir: 'auto', hint: 'What people should do next, for example “Call us to order”.' })}
               {input('hashtags', 'Hashtags', { maxLength: 500, dir: 'auto', hint: 'For example #bread #bremen.' })}
+              <PostImages business={business} images={images} onChange={setImages} />
             </>
           )}
           <Columns>
@@ -261,6 +271,7 @@ export function OnePost({ business, user }) {
   const may = writes(business) && !post.archivedAt;
   const act = (step, values) => async () => { await records.decidePost(post, step, values); setAsking(''); reload(); };
   const archive = (archived) => async () => { await records.change('posts', post, { archived }); reload(); };
+  const ready = post.text || post.files.length > 0;
   const complete = [post.text, post.callToAction, post.hashtags].filter(Boolean).join('\n\n');
   const copy = async () => { try { await navigator.clipboard.writeText(complete); setCopied(true); } catch { setCopied(false); } };
   return (
@@ -270,13 +281,13 @@ export function OnePost({ business, user }) {
       <div className="space-y-4">
         {post.archivedAt && <Notice>This post is archived. It is hidden from lists and the calendar, and nothing was deleted.</Notice>}
         {post.status === 'draft' && post.statusNote && <Notice><strong>To change:</strong> <span className="whitespace-pre-line">{post.statusNote}</span> ({personName(business, post.decidedById)})</Notice>}
-        {post.status === 'approved' && <Notice>Approved by {personName(business, post.decidedById)}. This app does not post it. Copy the text, post it yourself, then write it down here.</Notice>}
+        {post.status === 'approved' && <Notice>Approved by {personName(business, post.decidedById)}. This app does not post it. Copy the text{post.files.length > 0 && ', download the images'}, post it yourself, then write it down here.</Notice>}
         {post.status === 'posted' && <Notice>{personName(business, post.postedById)} wrote down that this was posted on {dayText(post.postedOn)}. {post.postedLink && <a className="link break-all" href={post.postedLink} target="_blank" rel="noopener noreferrer">See it there</a>}</Notice>}
-        {may && !post.text && <Notice>There is no text yet, so it cannot be reviewed.</Notice>}
+        {may && !ready && <Notice>There is no text or image yet, so it cannot be reviewed.</Notice>}
         <div className="flex flex-wrap gap-2">
           {may && <Link to={`/edit-post?id=${id}`} className="button button-plain">Change</Link>}
-          {may && post.status === 'draft' && post.text && <Step label="Ask for a review" main={!manages(business)} run={act('submit')} />}
-          {may && manages(business) && ['draft', 'review'].includes(post.status) && post.text && <Step label="Approve" main run={act('approve')} />}
+          {may && post.status === 'draft' && ready && <Step label="Ask for a review" main={!manages(business)} run={act('submit')} />}
+          {may && manages(business) && ['draft', 'review'].includes(post.status) && ready && <Step label="Approve" main run={act('approve')} />}
           {may && post.status === 'approved' && asking !== 'posted' && <button type="button" className="button button-main" onClick={() => setAsking('posted')}>I posted it</button>}
           {may && post.status === 'posted' && !post.measuredOn && <Confirm key="unposted" label="It was not posted" question={`Take back that ${post.name} was posted? It is approved again.`} yes="Yes, take it back" onYes={act('unposted')} />}
           {may && manages(business) && ['review', 'approved'].includes(post.status) && asking !== 'return' && <button type="button" className="button button-plain" onClick={() => setAsking('return')}>Send back</button>}
@@ -307,6 +318,19 @@ export function OnePost({ business, user }) {
         {complete && <button type="button" className="button button-plain mt-4" onClick={copy}>Copy text</button>}
         <p role="status" className="mt-2 text-sm">{copied === true && 'Copied.'}{copied === false && 'This browser does not allow copying. Mark the text and copy it yourself.'}</p>
       </Section>
+      {post.files.length > 0 && (
+        <Section title={post.files.length === 1 ? 'Image' : 'Images'}>
+          <ol className="grid gap-6 sm:grid-cols-2">
+            {post.files.map((file) => (
+              <li key={file.id} className="min-w-0 space-y-2">
+                <img src={records.fileAddress(file.id)} alt={file.description ?? ''} width={file.width} height={file.height} className="h-auto max-w-full rounded-xl" />
+                <p className="muted break-words text-sm" dir="auto">{file.description ?? 'No description.'}</p>
+                <a className="button button-plain" href={records.fileAddress(file.id)} download={file.name}>Download<span className="sr-only"> {file.name}</span></a>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )}
       <Section title="Plan">
         <Facts items={[['Channel', channels[post.channel]], ['Format', formats[post.format]], ['Day to post it', plannedText(post)], ['Ready by', post.dueOn && dayText(post.dueOn)], ['Responsible', personName(business, post.assigneeId)],
           ['Campaign', post.campaign && <Link to={ofCampaign(post.campaign.id)}>{post.campaign.name}</Link>], ['Who it is for', post.audience], ['How it should look', post.direction]]} />

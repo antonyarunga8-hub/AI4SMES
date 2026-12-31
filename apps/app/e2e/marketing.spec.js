@@ -39,7 +39,7 @@ test('a post is planned in a campaign, reviewed, and written down as posted', as
   await page.getByLabel('Channel').selectOption('Facebook');
   await press(page, 'Save');
   await title(page, 'Rye is back');
-  await expect(page.getByText('There is no text yet, so it cannot be reviewed.')).toBeVisible();
+  await expect(page.getByText('There is no text or image yet, so it cannot be reviewed.')).toBeVisible();
   await page.getByRole('link', { name: 'Change', exact: true }).click();
   await fill(page, { 'Text of the post': 'Fresh rye bread.\nFrom Tuesday.', 'Call to action': 'Call us to order' });
   await press(page, 'Save');
@@ -99,6 +99,64 @@ test('a post is planned in a campaign, reviewed, and written down as posted', as
   await expect(page.getByRole('link', { name: /Write a post|demo/ })).toHaveCount(0);
   await open(ada, 'Activity log');
   for (const line of ['Ben Mori wrote a new post', 'Ben Mori asked for a review of a post', 'Ada Berg made a post a draft again', 'Ada Berg approved a post', 'Ben Mori wrote down that a post went out', 'Ben Mori took back that a post went out']) await expect(ada.page.getByText(line).first()).toBeVisible();
+});
+
+test('a post shows images in an order, and keeps them once it went out', async ({ person }, info) => {
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await start(ada);
+  const shot = await page.screenshot({ type: 'jpeg' });
+  await page.goto('/edit-post');
+  await fill(page, { 'What it is about': 'Our ovens' });
+  const upload = async (name, description, mimeType = 'image/jpeg') => {
+    await press(page, 'Add an image');
+    await page.getByLabel('New image').setInputFiles({ name, mimeType, buffer: shot });
+    await page.getByLabel('Description of the file').fill(description);
+    await press(page, 'Add file');
+  };
+  await upload('prices.pdf', 'Prices', 'application/pdf');
+  await expect(page.getByRole('alert')).toContainText('A post cannot show a PDF.');
+  await press(page, 'Close');
+  await upload('oven.jpg', 'The old oven');
+  await upload('bread.jpg', 'Fresh bread');
+  const items = page.getByRole('group', { name: 'Images' }).getByRole('listitem');
+  await expect(items).toContainText(['oven.jpg', 'bread.jpg']);
+  await press(page, 'Move up bread.jpg');
+  await expect(items).toContainText(['bread.jpg', 'oven.jpg']);
+  await expect(page.getByLabel('What it is about')).toHaveValue('Our ovens');
+  await picture(page, info, 'edit-post-images');
+  await press(page, 'Save');
+  await title(page, 'Our ovens');
+  const address = page.url();
+  const shown = page.getByRole('region', { name: 'Images' }).getByRole('img');
+  await expect(shown).toHaveCount(2);
+  expect(await shown.evaluateAll((all) => all.map((one) => [one.alt, one.naturalWidth > 0]))).toEqual([['Fresh bread', true], ['The old oven', true]]);
+  await picture(page, info, 'post-images');
+
+  // An approval covers the images.
+  await press(page, 'Approve');
+  await expect(page.getByText('Copy the text, download the images, post it yourself')).toBeVisible();
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await press(page, 'Take out oven.jpg');
+  await press(page, 'Save');
+  await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download bread.jpg' }).click();
+  expect((await download).suggestedFilename()).toBe('bread.jpg');
+  await press(page, 'Approve');
+  await press(page, 'I posted it');
+  await press(page, 'Write it down');
+  await expect(page.getByText('wrote down that this was posted')).toBeVisible();
+  await page.goto('/files');
+  await page.getByRole('link', { name: 'bread.jpg' }).click();
+  await expect(page.getByRole('region', { name: 'Used in' })).toContainText('Our ovens · post');
+  await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  await page.goto('/files');
+  await page.getByRole('link', { name: 'oven.jpg' }).click();
+  await expect(page.getByRole('button', { name: 'Delete' })).toBeVisible();
+  await page.goto(address);
+  await page.getByRole('link', { name: 'Change', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Images' })).toHaveCount(0);
 });
 
 test('a 90-day plan suggests posts, and can be changed and removed', async ({ person }, info) => {

@@ -185,6 +185,47 @@ test('a file is deleted only by those who may, and never while a text shows it',
   for (const line of ['ada file.created', 'ada file.deleted', 'ben file.deleted']) assert.ok(log.includes(line), line);
 });
 
+test('a post shows images, which belong to its approval and stay while it needs them', async () => {
+  const post = (path, values, person = ada) => person.go(path.includes('/') ? 'POST' : 'PATCH', at(`posts/${path}`), values);
+  const [one, two] = [ok(await add(jpeg(), { description: 'Bread' }), 201), ok(await add(png(), { name: 'two.png' }), 201)];
+  const paper = ok(await add(pdf), 201);
+  const his = ok(await cleo.go('POST', `${at('files', cleo)}?name=x`, jpeg(), { 'content-type': 'application/octet-stream' }), 201);
+  const make = (images) => ada.go('POST', at('posts'), { name: 'Rye', channel: 'instagram', format: 'image', images });
+  for (const wrong of [[paper.id], [his.id], [one.id, one.id], ['x'], [null], 'x', Array(11).fill(one.id)]) assert.equal(refused(await make(wrong), 400).field, 'images', String(wrong));
+  assert.deepEqual(ok(await make([]), 201).images, []);
+  let item = ok(await make([two.id, one.id]), 201);
+  const seen = ok(await ada.get(at(`posts/${item.id}`)));
+  assert.deepEqual(seen.files.map((file) => [file.name, file.description, 'data' in file]), [['two.png', null, false], ['photo.jpg', 'Bread', false]]);
+  assert.deepEqual(ok(await ada.get(at('files?images=1&search=photo'))).items.some((file) => file.id === paper.id), false);
+
+  // An image needs no text. Another image, or another order, needs a new approval.
+  item = ok(await post(`${item.id}/approve`, { updatedAt: item.updatedAt }), 201);
+  item = ok(await post(item.id, { updatedAt: item.updatedAt, images: [two.id, one.id], plannedOn: '2030-01-01' }));
+  assert.equal(item.status, 'approved');
+  item = ok(await post(item.id, { updatedAt: item.updatedAt, images: [one.id, two.id] }));
+  assert.equal(item.status, 'draft');
+  const drop = (file) => ada.go('DELETE', at(`files/${file.id}`), {});
+  refused(await drop(one), 409, 'FILE_IN_USE');
+  assert.deepEqual(ok(await ada.get(at(`files/${one.id}`))).posts, [{ id: item.id, name: 'Rye' }]);
+  await assert.rejects(as(ada, (t) => t.file.deleteMany({ where: { id: one.id } })), /still shows this file/);
+  item = ok(await post(item.id, { updatedAt: item.updatedAt, images: [one.id] }));
+  ok(await drop(two));
+  item = ok(await post(`${item.id}/approve`, { updatedAt: item.updatedAt }), 201);
+  item = ok(await post(`${item.id}/posted`, { updatedAt: item.updatedAt, postedOn: '2026-01-05' }), 201);
+  refused(await post(item.id, { updatedAt: item.updatedAt, images: [] }), 409, 'POSTED');
+  item = ok(await post(item.id, { updatedAt: item.updatedAt, images: [one.id], name: 'Rye bread' }));
+
+  const set = (images) => as(ada, (t) => t.post.updateMany({ where: { id: item.id }, data: { images } }));
+  await assert.rejects(set([]), /posted text cannot change/);
+  await assert.rejects(set([his.id]), /does not exist/);
+  // One person uses a file while another deletes it. Whoever is second is refused.
+  for (let round = 0; round < 5; round++) {
+    const file = ok(await add(jpeg()), 201);
+    const both = await Promise.allSettled([as(ada, (t) => t.post.create({ data: { organizationId: ada.organizationId, name: 'x', channel: 'x', format: 'image', images: [file.id], createdById: ada.id } })), as(ada, (t) => t.file.deleteMany({ where: { id: file.id } }))]);
+    assert.equal(both.filter((answer) => answer.status === 'fulfilled').length, 1);
+  }
+});
+
 test('the database keeps the same rules without the server', async () => {
   const photo = ok(await add(jpeg()), 201);
   const row = (values, person = ada) => ({ data: { organizationId: ada.organizationId, name: 'x', type: 'application/pdf', size: 1, data: new Uint8Array(bytes(pdf)), createdById: person.id, ...values }, select: { id: true, size: true } });

@@ -555,6 +555,7 @@ model post {
   text           String       @default("")
   callToAction   String?
   hashtags       String?
+  images         String[]     @default([]) @db.Uuid // files, in the order people see them
   audience       String?
   direction      String? // how it should look, for the people who make it
   plannedOn      DateTime?    @db.Date

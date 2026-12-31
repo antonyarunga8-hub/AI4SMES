@@ -58,14 +58,15 @@ const errors = {
   QUOTE_CHOSEN: 'This quote is chosen. Choose another one first.',
   NOT_ORDERED: 'Nothing is on its way for this purchase. Reload the page.',
   TOO_MANY_SUPPLIERS: 'There can be at most 100 suppliers on the list.',
-  POSTED: 'This was already posted, so its text cannot change. Reload the page.',
+  POSTED: 'This was already posted, so its text and images cannot change. Reload the page.',
   NOT_POSTED: 'Only something that was posted has results. Reload the page.',
   HAS_RESULTS: 'Results were entered for this post. Remove them first.',
   PLAN_EXISTS: 'Another plan already covers some of these 90 days. Choose a later first day.',
   NOT_A_FILE: 'This file cannot be used. Choose a complete JPEG, PNG or WebP image, or a PDF.',
+  NOT_AN_IMAGE: 'Choose an image. A post cannot show a PDF.',
   TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
-  STORAGE_FULL: 'The storage of this business is full. Delete files that no text shows.',
-  FILE_IN_USE: 'A text still shows this file. Reload the page to see which one.',
+  STORAGE_FULL: 'The storage of this business is full. Delete files that no text or post shows.',
+  FILE_IN_USE: 'A text or post still shows this file. Reload the page to see which one.',
   FILE_MISSING: 'This text shows an image or file that was deleted. Change the text and take it out.',
   NO_WEBSITE: 'Your website is not open, so nobody could read this. Open it first, then publish.',
   NOT_APPROVED: 'Only an approved text can be published. Reload the page to see its status.',
@@ -107,6 +108,7 @@ const fieldText = ({ code, field }) => {
   if (code === 'INVALID_FIELD' && field === 'answeredOn') return 'Check the day of the answer. It cannot be before the day you asked, or in the future.';
   if (code === 'INVALID_FIELD' && field === 'quantity') return 'Check the quantity. Write a number above zero, for example 2.5.';
   if (code === 'INVALID_FIELD' && ['askedOn', 'arrivedOn'].includes(field)) return 'Check the day. It cannot be in the future.';
+  if (field === 'images') return 'Check the images. One of them was deleted, or there are more than 10.';
   if (field === 'publishAt') return 'Choose a time that is still to come, within the next two years.';
   if (field === 'address') return 'Check the address. Use 3 to 50 small letters from a to z, numbers and single hyphens, for example berg-bakery.';
   if (code === 'INVALID_FIELD' && field === 'tags') return 'Check the tags. There can be 20, with up to 50 characters each.';
