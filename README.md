@@ -94,9 +94,9 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
 - **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. Approved texts can be published at once or at a planned time
 - **Public website**: each business can open one at `/site/<address>`, with pages, articles and questions. Visitors see only published copies, so a new draft changes nothing for them. It is plain HTML without scripts or cookies. Until the app has a host, it is reachable only from your computer, and search engines are asked to stay away
-- **Images and files**: JPEG and PNG images and PDFs in texts, up to 5 MB each and 100 MB for each business. They are kept in the database, so no other storage is needed. The app makes images smaller, and the server removes what cameras hide in them, such as the place. A PDF stays as it is, and nothing is checked for viruses. Visitors can open a file only while a published text shows it
+- **Images and files**: JPEG and PNG images and PDFs in texts, and images in posts, up to 5 MB each and 100 MB for each business. They are kept in the database, so no other storage is needed. The app makes images smaller, and the server removes what cameras hide in them, such as the place. A PDF stays as it is, and nothing is checked for viruses. Visitors can open a file only while a published text shows it
 - **Questions from the demo**: arrive as drafts, so someone can check them first
-- **Marketing**: a calendar by month, week and day, campaigns with an objective, and posts for each channel. A post can be reviewed, approved or sent back, and a changed text needs a new approval. The app is connected to no social network and posts nothing: a person posts it and writes that down
+- **Marketing**: a calendar by month, week and day, campaigns with an objective, and posts for each channel. A post can be reviewed, approved or sent back, and a changed text or image needs a new approval. A post can show up to 10 images in an order, and keeps them once it went out. The app is connected to no social network and posts nothing: a person posts it and writes that down
 - **90-day plan**: three themes, an objective for each week, and suggested posts, all editable. The suggestions come from a fixed list in English, not from AI. Removing a plan keeps every post someone has worked on
 - **Results and budgets**: people type in how many a post reached, and its reactions, clicks and enquiries. An empty field stays unknown and does not count as zero. A deal or an expense can name its campaign, so a campaign shows what it brought and cost. Amounts in different currencies are not compared, and nothing is read from a network
 - **Purchasing**: suppliers, and purchases that go from the first idea to a complete delivery. People write down whom they asked and what each supplier answered. The app marks the lowest price in each currency and the earliest delivery, and asks for a reason if a cheaper quote is not taken. A purchase needs an approval before it becomes a numbered order, which can be printed and no longer changed. The app finds, checks and contacts no supplier, and pays nobody
@@ -139,6 +139,7 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/content/<id>/publish` or `withdraw` | Puts an approved text on the website, or takes it off |
 | `POST …/content/<id>/schedule` | Plans when an approved text goes online (`publishAt`), or cancels that with `null`. The running server looks for due texts every 15 seconds and publishes them with the rights of the person who planned it. After a pause, it catches up |
 | `GET …/calendar?from=&to=` | Posts, campaigns, plans and website texts of up to 101 days |
+| `POST …/posts`, `PATCH …/posts/<id>` | `images` is a list of up to 10 file ids, in the order people see them |
 | `POST …/posts/<id>/submit`, `approve` or `return` | Works as for content |
 | `POST …/posts/<id>/posted` or `unposted` | Writes down that a person posted it, with `postedOn` and perhaps `postedLink`, or takes that back. Nothing is sent |
 | `POST …/posts/<id>/results` | Saves `reach`, `reactions`, `clicks` and `enquiries` as typed in, with the day they are from (`measuredOn`). Without numbers, the results are removed |
@@ -147,10 +148,10 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `GET` or `POST …/plans`, `PATCH …/plans/<id>`, `POST …/plans/<id>/remove` | 90-day plans. A new one takes `startsOn`, `weekdays` from 0, Sunday, and `channels` |
 | `GET` or `PUT …/site` | The settings of the website |
 | `GET …/content/<id>/versions`, `GET …/versions/<number>` | Every text that was saved |
-| `GET …/files?search=&page=`, `GET …/files/<id>` | Images and PDFs, 24 per page, and the texts that show one |
+| `GET …/files?search=&page=`, `GET …/files/<id>` | Images and PDFs, 24 per page, and the texts and posts that show one. `images=1` leaves out PDFs |
 | `GET …/files/<id>/data` | The file itself |
 | `POST …/files?name=&description=` | Adds a file. The body is the file itself |
-| `DELETE …/files/<id>` | Deletes a file for good. While a text shows it, the answer is 409. Send `{}` as the body |
+| `DELETE …/files/<id>` | Deletes a file for good. While a text or post shows it, the answer is 409. Send `{}` as the body |
 | `POST …/content/<id>/restore` | Puts the version with this `number` back as a new draft |
 
 Every change to an invoice or content also needs the `updatedAt` you read, so the same payment sent twice counts once.

@@ -221,7 +221,7 @@ export class MarketingController {
         if (before.status !== 'approved') stop('NOT_APPROVED', 'Only an approved post can be posted.');
         if (+values.postedOn > +utcToday() + DAY) refuse('INVALID_FIELD', 'postedOn', 'This day is still to come.');
       }
-      if (['submit', 'approve'].includes(step) && !before.text) refuse('MISSING_FIELD', 'text', 'There is no text yet.');
+      if (['submit', 'approve'].includes(step) && !before.text && !before.images.length) refuse('MISSING_FIELD', 'text', 'There is no text or image yet.');
       // The author may take back what is waiting for a review.
       if (step === 'return' && !can(work, 'content.manage') && (before.status === 'approved' || before.createdById !== userId)) need(work, 'content.manage');
       const data = ['posted', 'unposted'].includes(step)

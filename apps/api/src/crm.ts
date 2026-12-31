@@ -10,6 +10,7 @@ export const CHANNELS = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube
 const FORMATS = ['text', 'image', 'carousel', 'story', 'short_video', 'long_video', 'article', 'newsletter', 'infographic', 'advert', 'banner', 'other'];
 export const STAGES = ['discovery', 'qualified', 'negotiation', 'won', 'lost'];
 const PAGE = 50;
+const MOST_IMAGES = 10; // the database refuses more too
 const SHOWN = 200; // related records on one screen
 
 type Row = Record<string, any>;
@@ -110,6 +111,13 @@ const KINDS: Record<string, Kind> = {
     related: { tasks, notes, quotes: { ...current, orderBy: { id: 'desc' }, include: { purchase: { select: { id: true, name: true, status: true, number: true, quoteId: true } } } } }
   }
 };
+/** Reads what a person sent. The images of a post are a list, everything else is text. */
+function readFor(kind: Kind, body: Record<string, unknown>, isNew: boolean): Row {
+  if (kind.model !== 'post' || !('images' in body)) return read(body, kind.rules, isNew);
+  const { images, ...fields } = body;
+  if (!Array.isArray(images) || images.length > MOST_IMAGES || !images.every(isId) || new Set(images).size !== images.length) return refuse('INVALID_FIELD', 'images', `Send up to ${MOST_IMAGES} different images.`);
+  return { ...read(fields, kind.rules, isNew), images };
+}
 const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign', supplierId: 'supplier' };
 
 const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn', 'measuredOn', 'checkedOn', 'neededOn', 'askedOn', 'answeredOn', 'deliverOn', 'validUntil', 'arrivedOn'];
@@ -166,6 +174,7 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
     }
   }
   if (kind.model === 'post') {
+    if (values.images?.length && await t.file.count({ where: { organizationId, id: { in: values.images }, type: { not: 'application/pdf' } } }) !== values.images.length) refuse('INVALID_FIELD', 'images', 'One of these images does not exist.');
     if ('text' in values) values.text = values.text?.replaceAll('\r\n', '\n') ?? '';
     if (!('plannedOn' in values ? values.plannedOn : before?.plannedOn)) {
       if (values.plannedTime) refuse('MISSING_FIELD', 'plannedOn', 'A time needs a day.');
@@ -246,7 +255,10 @@ function controllerFor(path: string): Type {
       return this.workspace.run(session, business, async (work) => {
         if (kind.ability) need(work, kind.ability);
         // Prisma refuses an empty list of related records.
-        return present(await find(work, kind, recordId, kind.include || kind.related ? { ...kind.include, ...kind.related } : undefined));
+        const found = await find(work, kind, recordId, kind.include || kind.related ? { ...kind.include, ...kind.related } : undefined);
+        if (kind.model !== 'post') return present(found);
+        const files = found.images.length ? await work.t.file.findMany({ where: { organizationId: work.organizationId, id: { in: found.images } }, omit: { data: true } }) : [];
+        return present({ ...found, files: found.images.map((image: string) => files.find((file) => file.id === image)) });
       });
     }
 
@@ -255,7 +267,7 @@ function controllerFor(path: string): Type {
       return this.workspace.run(session, business, async (work) => {
         need(work, kind.ability ?? 'records.write');
         const { allowDuplicate, ...fields } = asObject(body);
-        const values = await prepare(work, kind, read(kind.model === 'deal' ? { stage: 'discovery', ...fields } : fields, kind.rules, true));
+        const values = await prepare(work, kind, readFor(kind, kind.model === 'deal' ? { stage: 'discovery', ...fields } : fields, true));
         if (allowDuplicate !== true && ['company', 'contact', 'supplier'].includes(kind.model)) {
           const existing = await twin(work, kind.model, values);
           if (existing) throw new ConflictException({ code: 'DUPLICATE', message: 'A similar record exists.', existing });
@@ -273,12 +285,12 @@ function controllerFor(path: string): Type {
         const before = await find(work, kind, recordId);
         const seen = new Date(typeof updatedAt === 'string' ? updatedAt : NaN);
         if (Number.isNaN(+seen)) refuse('MISSING_FIELD', 'updatedAt', 'Say which version you are changing.');
-        const data = await prepare(work, kind, read(fields, kind.rules, false), before);
+        const data = await prepare(work, kind, readFor(kind, fields, false), before);
         if (typeof archived === 'boolean') {
           if (!kind.ability && before.createdById !== work.userId) need(work, kind.manage ?? 'records.manage', 'Your role lets you archive or restore only what you added.');
           data.archivedAt = archived ? before.archivedAt ?? new Date() : null;
         } else if (before.archivedAt) throw new ConflictException({ code: 'ARCHIVED', message: 'Restore this record first.' });
-        if (before.status === 'posted' && ['channel', 'format', 'text', 'callToAction', 'hashtags'].some((field) => field in data && data[field] !== before[field])) throw new ConflictException({ code: 'POSTED', message: 'This was posted, so its text stays.' });
+        if (before.status === 'posted' && ['channel', 'format', 'text', 'callToAction', 'hashtags', 'images'].some((field) => field in data && String(data[field] ?? '') !== String(before[field] ?? ''))) throw new ConflictException({ code: 'POSTED', message: 'This was posted, so its text and images stay.' });
         if (kind.model === 'task' && typeof done === 'boolean') data.doneAt = done ? before.doneAt ?? new Date() : null;
         // Two changes in the same millisecond must still count as two versions.
         data.updatedAt = new Date(Math.max(Date.now(), +before.updatedAt + 1));
