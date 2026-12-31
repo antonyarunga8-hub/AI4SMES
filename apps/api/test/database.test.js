@@ -71,15 +71,18 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app contact': work,
     'ai4smes_app content': work,
     'ai4smes_app content_version': 'SELECT', // and INSERT of the current version
+    'ai4smes_app credit_note': 'INSERT,SELECT',
     'ai4smes_app deal': work,
     'ai4smes_app delivery': 'INSERT,SELECT',
     'ai4smes_app expense': work,
     'ai4smes_app file': 'DELETE,INSERT,SELECT',
     'ai4smes_app finance_settings': work,
     'ai4smes_app invoice': work,
+    'ai4smes_app letterhead': work,
     'ai4smes_app member': 'SELECT',
     'ai4smes_app money_lock': 'INSERT,SELECT',
     'ai4smes_app note': work,
+    'ai4smes_app offer': work,
     'ai4smes_app organization': 'SELECT',
     'ai4smes_app payment': 'INSERT,SELECT', // and UPDATE of the columns below
     'ai4smes_app plan': work,

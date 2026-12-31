@@ -15,12 +15,13 @@ const Figure = ({ label, amount, currency, alarm }) => (
 const isMore = (amount) => /[1-9]/.test(amount);
 
 function Owed({ sums }) {
-  const owed = sums.filter(({ unpaid }) => isMore(unpaid));
+  const owed = sums.filter(({ unpaid, toReturn }) => isMore(unpaid) || isMore(toReturn));
   if (!owed.length) return <p className="muted text-sm">Nothing is owed to you.</p>;
-  return owed.map(({ currency, unpaid, overdue }) => (
+  return owed.map(({ currency, unpaid, overdue, toReturn }) => (
     <dl key={currency} className="mt-3 grid grid-cols-2 gap-5 first:mt-0">
       <Figure label="Unpaid" amount={unpaid} currency={currency} />
       <Figure label="Of this, overdue" amount={overdue} currency={currency} alarm={isMore(overdue)} />
+      {isMore(toReturn) && <Figure label="To give back to customers" amount={toReturn} currency={currency} />}
     </dl>
   ));
 }
@@ -38,7 +39,7 @@ function Month({ business }) {
   const [year, number] = month.split('-').map(Number);
   const to = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
   const { data, error } = useLoaded(() => recordsOf(business).finance('summary', { today: today(), from: `${month}-01`, to }), month);
-  const busy = data?.filter((s) => ['invoiced', 'received', 'spent'].some((name) => isMore(s[name])));
+  const busy = data?.filter((s) => ['invoiced', 'credited', 'received', 'spent'].some((name) => isMore(s[name])));
   return (
     <Section title="By month">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -56,6 +57,8 @@ function Month({ business }) {
           <Figure label="Tax on invoices" amount={sums.invoicedTax} currency={currency} />
           <Figure label="Tax in expenses" amount={sums.spentTax} currency={currency} />
           <Figure label="Received minus spent" amount={sums.difference} currency={currency} />
+          {isMore(sums.credited) && <Figure label="Credited" amount={sums.credited} currency={currency} />}
+          {isMore(sums.creditedTax) && <Figure label="Tax on credit notes" amount={sums.creditedTax} currency={currency} />}
         </dl>
       ))}
       <p className="muted mt-4 text-sm">This adds up what is written down here. It is not a profit figure or a tax return.</p>
@@ -95,11 +98,11 @@ export function Invoices({ business }) {
                 <li key={invoice.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:justify-between sm:gap-6">
                   <div className="min-w-0">
                     <Link to={addressOf(invoice.id)} className="link break-words">{invoice.number ?? 'Draft'} · {invoice.customerName}</Link>
-                    <p className="muted text-sm">{dayText(invoice.issuedOn)}{state !== 'paid' && invoice.dueOn && <>, due {dayText(invoice.dueOn)}</>}</p>
+                    <p className="muted text-sm">{dayText(invoice.issuedOn)}{state !== 'paid' && state !== 'credited' && invoice.dueOn && <>, due {dayText(invoice.dueOn)}</>}</p>
                   </div>
                   <div className="shrink-0 text-sm sm:text-right">
                     <p className="font-semibold">{money({ amount: invoice.total, currency: invoice.currency })}</p>
-                    <p className={state === 'overdue' ? 'font-semibold text-red-700 dark:text-red-300' : 'muted'}>{invoiceStates[state]}{invoice.status === 'open' && isMore(invoice.paid) && `, ${money({ amount: invoice.due, currency: invoice.currency })} left`}</p>
+                    <p className={state === 'overdue' ? 'font-semibold text-red-700 dark:text-red-300' : 'muted'}>{invoiceStates[state]}{invoice.status === 'open' && (isMore(invoice.paid) || isMore(invoice.credited)) && `, ${money({ amount: invoice.due, currency: invoice.currency })} left`}</p>
                   </div>
                 </li>
               );
@@ -111,11 +114,25 @@ export function Invoices({ business }) {
       <Month business={business} />
       <p className="mt-6 text-sm"><Link to="/import-invoices">Bring invoices over from the demo</Link></p>
       <p className="mt-3 text-sm"><a className="link" href={records.exportAddress('invoices')} download>Download all issued invoices as CSV</a></p>
+      <p className="mt-3 text-sm"><a className="link" href={records.exportAddress('credit-notes')} download>Download all credit notes as CSV</a></p>
     </>
   );
 }
 
 const LINE = ['description', 'quantity', 'unitPrice', 'taxRate'];
+// An imported invoice may not say whether tax was in it. Then a person decides.
+const linesOf = (record, tax) => record.lines.map((line) => Object.fromEntries(LINE.map((field) => [field, line[field] ?? tax])));
+/** The fields of the items are named "0.description" and so on. */
+function withLines(values) {
+  const lines = {};
+  const rest = {};
+  for (const [name, value] of Object.entries(values)) {
+    const [key, field] = name.split('.');
+    if (field) (lines[key] ??= {})[field] = value;
+    else rest[name] = value;
+  }
+  return { ...rest, lines: Object.values(lines) };
+}
 
 function Lines({ given, currency }) {
   const [lines, setLines] = useState(() => given.map((line, key) => ({ ...line, key })));
@@ -143,39 +160,39 @@ function Lines({ given, currency }) {
   );
 }
 
-function InvoiceForm({ business, invoice, isCopy }) {
+const KINDS = {
+  invoices: { one: 'invoice', title: 'Invoice', last: 'dueOn', lastLabel: 'Due', addressOf },
+  offers: { one: 'quote', title: 'Quote', last: 'validUntil', lastLabel: 'Valid until', addressOf: (id) => `/quote?id=${id}` }
+};
+
+/** Writes an invoice or a quote. `start` fills in a new one. */
+export function DraftForm({ kind, business, invoice, isCopy, start }) {
+  const { one, title, last, lastLabel, addressOf: address } = KINDS[kind];
   const [currency, setCurrency] = useState(invoice?.currency ?? business.currency);
   const records = recordsOf(business);
   const save = async (values) => {
-    // The fields of the items are named "0.description" and so on.
-    const lines = {};
-    const rest = {};
-    for (const [name, value] of Object.entries(values)) {
-      const [key, field] = name.split('.');
-      if (field) (lines[key] ??= {})[field] = value;
-      else rest[name] = value;
-    }
-    const draft = { ...rest, lines: Object.values(lines) };
-    const saved = invoice && !isCopy ? await records.saveDraft(invoice, draft) : await records.add('invoices', draft);
-    navigate(addressOf(saved.id));
+    const draft = withLines(values);
+    const saved = invoice && !isCopy ? await records.saveDraft(kind, invoice, draft) : await records.add(kind, draft);
+    navigate(address(saved.id));
   };
-  const lines = invoice?.lines.map((line) => Object.fromEntries(LINE.map((field) => [field, line[field]]))) ?? [{ quantity: '1' }];
+  const lines = invoice ? linesOf(invoice) : [{ quantity: '1' }];
   return (
-    <section className="card" aria-label="Invoice">
+    <section className="card" aria-label={title}>
       <Form button="Save draft" onSend={save}>
         <Columns>
-          <Picker label="Company" name="companyId" kind="companies" business={business} chosen={invoice?.company} />
-          <Picker label="Contact" name="contactId" kind="contacts" business={business} chosen={invoice?.contact} />
-          <Field label="Name on the invoice" name="customerName" maxLength={200} defaultValue={invoice?.customerName ?? ''} autoComplete="off" hint="Leave it empty to use the name of the company or contact." />
+          <Picker label="Company" name="companyId" kind="companies" business={business} chosen={(invoice ?? start)?.company} />
+          <Picker label="Contact" name="contactId" kind="contacts" business={business} chosen={(invoice ?? start)?.contact} />
+          {kind === 'offers' && <Picker label="Deal" name="dealId" kind="deals" business={business} chosen={invoice?.deal ?? start?.deal} />}
+          <Field label={`Name on the ${one}`} name="customerName" maxLength={200} defaultValue={invoice?.customerName ?? ''} autoComplete="off" hint="Leave it empty to use the name of the company or contact." />
           <Field label="Their tax number" name="customerTaxNumber" maxLength={50} defaultValue={invoice?.customerTaxNumber ?? ''} autoComplete="off" />
           <Field label="Their address" name="customerAddress" multiline maxLength={500} defaultValue={invoice?.customerAddress ?? ''} />
           <Field label="Currency" name="currency" options={currencies} value={currency} onChange={(event) => setCurrency(event.target.value)} />
-          <Field label="Invoice date" name="issuedOn" type="date" defaultValue={isCopy || !invoice ? today() : invoice.issuedOn} required />
-          <Field label="Due" name="dueOn" type="date" defaultValue={isCopy ? '' : invoice?.dueOn ?? ''} required />
+          <Field label={`${title} date`} name="issuedOn" type="date" defaultValue={isCopy || !invoice ? today() : invoice.issuedOn} required />
+          <Field label={lastLabel} name={last} type="date" defaultValue={isCopy ? '' : invoice?.[last] ?? ''} required />
         </Columns>
         <Lines given={lines} currency={currency} />
-        <Field label="Message on the invoice" name="message" multiline maxLength={2000} defaultValue={invoice?.message ?? ''} />
-        <p className="muted text-sm">The total is worked out when you save. Nothing is final until you issue the invoice.</p>
+        <Field label={`Message on the ${one}`} name="message" multiline maxLength={2000} defaultValue={invoice?.message ?? ''} />
+        <p className="muted text-sm">The total is worked out when you save. Nothing is final until you issue the {one}.</p>
       </Form>
     </section>
   );
@@ -190,19 +207,25 @@ export function EditInvoice({ business }) {
   if (error) return <>{back}<Title>Not available</Title><Problem error={error} /></>;
   if (id && data?.id !== id) return <Loading />;
   if (id && !copied && data.status !== 'draft') return <>{back}<Title>Not available</Title><Notice>This invoice was already issued or discarded, so it cannot be changed.</Notice></>;
-  return <>{back}<Title>{id && !copied ? 'Change draft' : 'Write an invoice'}</Title><InvoiceForm key={id ?? 'new'} business={business} invoice={data} isCopy={Boolean(copied)} /></>;
+  return <>{back}<Title>{id && !copied ? 'Change draft' : 'Write an invoice'}</Title><DraftForm key={id ?? 'new'} kind="invoices" business={business} invoice={data} isCopy={Boolean(copied)} /></>;
 }
 
-/** The invoice as the customer sees it. A draft shows today's settings. */
-function Sheet({ invoice, seller }) {
+const headings = {
+  Invoice: { draft: 'Draft, not an invoice yet', discarded: 'Discarded draft', void: 'Invoice, void' },
+  Quote: { draft: 'Draft, not a quote yet', discarded: 'Discarded draft', withdrawn: 'Quote, withdrawn' }
+};
+export const sellerOf = (invoice) => ({ name: invoice.sellerName, address: invoice.sellerAddress, taxNumber: invoice.sellerTaxNumber, taxName: invoice.taxName, paymentDetails: invoice.paymentDetails });
+
+/** An invoice, quote or credit note as the customer sees it. A draft shows today's settings. */
+export function Sheet({ invoice, seller, title = 'Invoice', facts = [['Due', invoice.dueOn && dayText(invoice.dueOn)]] }) {
   const { currency } = invoice;
   // An imported invoice may not say whether tax was in it.
   const knowsTax = invoice.taxes.length > 0;
   const amount = (value) => money({ amount: value, currency });
-  const heading = { draft: 'Draft, not an invoice yet', discarded: 'Discarded draft', void: 'Invoice, void' }[invoice.status] ?? 'Invoice';
+  const heading = headings[title]?.[invoice.status] ?? title;
   const sum = (label, value, strong) => <div className={`flex flex-wrap justify-between gap-x-4 ${strong ? 'text-lg font-bold' : ''}`}><dt>{label}</dt><dd className="ml-auto">{amount(value)}</dd></div>;
   return (
-    <section aria-label="Invoice" className="card print:border-0 print:p-0">
+    <section aria-label={title} className="card print:border-0 print:p-0">
       <div className="flex flex-wrap justify-between gap-6">
         <div className="min-w-0 break-words">
           <p className="font-bold">{seller.name}</p>
@@ -212,7 +235,7 @@ function Sheet({ invoice, seller }) {
         <div>
           <p className="text-lg font-bold">{heading}</p>
           <dl className="text-sm">
-            {[['Number', invoice.number], ['Date', dayText(invoice.issuedOn)], ['Due', invoice.dueOn && dayText(invoice.dueOn)]].filter(([, value]) => value).map(([label, value]) => <div key={label} className="flex gap-2"><dt className="muted">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+            {[['Number', invoice.number], ['Date', dayText(invoice.issuedOn)], ...facts].filter(([, value]) => value).map(([label, value]) => <div key={label} className="flex gap-2"><dt className="muted">{label}</dt><dd className="font-semibold">{value}</dd></div>)}
           </dl>
         </div>
       </div>
@@ -237,7 +260,9 @@ function Sheet({ invoice, seller }) {
         {knowsTax && sum('Without tax', invoice.net)}
         {invoice.taxes.map(({ rate, net, tax }) => <React.Fragment key={rate}>{sum(`${seller.taxName} ${rate}% on ${amount(net)}`, tax)}</React.Fragment>)}
         {sum('Total', invoice.total, true)}
-        {isMore(invoice.paid) && <>{sum('Paid', invoice.paid)}{sum('Left to pay', invoice.due, true)}</>}
+        {isMore(invoice.credited ?? '') && sum('Credited', invoice.credited)}
+        {isMore(invoice.paid ?? '') && sum('Paid', invoice.paid)}
+        {(isMore(invoice.credited ?? '') || isMore(invoice.paid ?? '')) && (isMore(invoice.toReturn) ? sum('You get back', invoice.toReturn, true) : sum('Left to pay', invoice.due, true))}
       </dl>
       {invoice.message && <p className="mt-6 whitespace-pre-line break-words">{invoice.message}</p>}
       {seller.paymentDetails && <div className="mt-6 break-words"><p className="muted text-sm">How to pay</p><p className="whitespace-pre-line">{seller.paymentDetails}</p></div>}
@@ -246,6 +271,7 @@ function Sheet({ invoice, seller }) {
 }
 
 function Payments({ invoice, business, act }) {
+  const back = invoice.status === 'refund';
   return (
     <Section title="Payments">
       {!invoice.payments.length && <p className="muted text-sm">None written down yet.</p>}
@@ -253,20 +279,20 @@ function Payments({ invoice, business, act }) {
         {invoice.payments.map((payment) => (
           <li key={payment.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 break-words">
-              <p className={`font-semibold ${payment.cancelledAt ? 'line-through' : ''}`}>{money(payment)}</p>
+              <p className={`font-semibold ${payment.cancelledAt ? 'line-through' : ''}`}>{payment.refund && 'Given back: '}{money(payment)}</p>
               <p className="muted text-sm">{[dayText(payment.paidOn), methods[payment.method], payment.reference, `entered by ${personName(business, payment.createdById)}`, payment.cancelledAt && 'cancelled'].filter(Boolean).join(' · ')}</p>
             </div>
-            {!payment.cancelledAt && <Confirm label={<>Cancel<span className="sr-only"> the payment of {money(payment)}</span></>} question="Cancel this payment, because it was entered by mistake? It stays visible, and no money is sent back." yes="Yes, cancel it" onYes={() => act(`payments/${payment.id}/cancel`)} />}
+            {!payment.cancelledAt && <Confirm label={<>Cancel<span className="sr-only"> {payment.refund ? 'the entry about' : 'the payment of'} {money(payment)}</span></>} question={payment.refund ? 'Cancel this entry, because it was made by mistake? It stays visible, and no money moves.' : 'Cancel this payment, because it was entered by mistake? It stays visible, and no money is sent back.'} yes="Yes, cancel it" onYes={() => act(`payments/${payment.id}/cancel`)} />}
           </li>
         ))}
       </ul>
-      {invoice.status === 'open' && (
+      {(invoice.status === 'open' || back) && (
         <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800">
-          <Form key={invoice.updatedAt} button="Write down payment" onSend={(values) => act('payments', values)}>
-            <p className="muted text-sm">For money you have already received. This does not collect any.</p>
+          <Form key={invoice.updatedAt} button={back ? 'Write down money given back' : 'Write down payment'} onSend={(values) => act(back ? 'refunds' : 'payments', values)}>
+            <p className="muted text-sm">{back ? `The customer paid more than is left of the invoice, so ${money({ amount: invoice.toReturn, currency: invoice.currency })} goes back. This is for money you have already given back. The app does not send any.` : 'For money you have already received. This does not collect any.'}</p>
             <Columns>
-              <Field label={`Amount in ${invoice.currency}`} name="amount" inputMode="decimal" defaultValue={invoice.due} autoComplete="off" required />
-              <Field label="Received on" name="paidOn" type="date" defaultValue={today()} required />
+              <Field label={`Amount in ${invoice.currency}`} name="amount" inputMode="decimal" defaultValue={back ? invoice.toReturn : invoice.due} autoComplete="off" required />
+              <Field label={back ? 'Given back on' : 'Received on'} name="paidOn" type="date" defaultValue={today()} required />
               <Field label="How" name="method" options={choices(methods)} />
               <Field label="Reference" name="reference" maxLength={100} autoComplete="off" hint="For example the number on your bank statement." />
             </Columns>
@@ -277,20 +303,61 @@ function Payments({ invoice, business, act }) {
   );
 }
 
+const creditAddress = (invoice, { id }) => `/credit-note?invoice=${invoice.id}&id=${id}`;
+
+function WriteCredit({ invoice, act, onClose }) {
+  const partly = isMore(invoice.credited);
+  const [part, setPart] = useState(partly);
+  return (
+    <Section title="Write a credit note">
+      <p className="muted mb-4 text-sm">A credit note takes back all of an invoice, or some of it, when it was wrong or goods came back. It gets its own number and cannot be changed or cancelled afterwards. The app does not send it.</p>
+      <Form button="Write the credit note" onSend={(values) => act('credit-notes', part ? withLines(values) : { ...values, whole: 'yes' })}>
+        <Columns>
+          <Field label="Credit note date" name="issuedOn" type="date" defaultValue={today()} required />
+          <Field label="Reason" name="reason" maxLength={300} autoComplete="off" hint="The customer sees it." required />
+          {!partly && <Field label="What to credit" options={[{ value: 'whole', label: 'The whole invoice' }, { value: 'part', label: 'Some of it' }]} onChange={(event) => setPart(event.target.value === 'part')} />}
+        </Columns>
+        {part && <><p className="muted text-sm">Keep only what you take back, with its quantity and price.</p><Lines given={linesOf(invoice, '0')} currency={invoice.currency} /></>}
+      </Form>
+      <button type="button" className="button button-plain mt-3" onClick={onClose}>Close without a credit note</button>
+    </Section>
+  );
+}
+
+export function CreditNote({ business }) {
+  const { value } = useAddress();
+  const id = value('invoice') ?? '';
+  const { data: invoice, error } = useLoaded(() => recordsOf(business).one('invoices', id), id);
+  const back = <p className="mb-4 text-sm print:hidden"><Link to={addressOf(id)}>Back to the invoice</Link></p>;
+  const credit = invoice?.creditNotes.find((one) => one.id === value('id'));
+  if (error || (invoice && !credit)) return <>{back}<Title>Not available</Title><Problem error={error ?? { code: 'NOT_FOUND' }} /></>;
+  if (!invoice) return <Loading />;
+  const { customerName, customerAddress, customerTaxNumber } = invoice;
+  return (
+    <>
+      {back}
+      <div className="print:hidden"><Title intro={`Written by ${personName(business, credit.createdById)}, ${timeText(credit.createdAt)}`}>Credit note {credit.number}</Title></div>
+      <Sheet title="Credit note" invoice={{ ...credit, customerName, customerAddress, customerTaxNumber, message: `Reason: ${credit.reason}` }} seller={{ ...sellerOf(invoice), paymentDetails: null }} facts={[['For invoice', invoice.number], ['Of', dayText(invoice.issuedOn)]]} />
+      <button type="button" className="button button-main mt-6 print:hidden" onClick={() => window.print()}>Print or save as PDF</button>
+    </>
+  );
+}
+
 export function Invoice({ business }) {
   const id = useAddress().value('id') ?? '';
   const records = recordsOf(business);
   const { data, error, reload } = useLoaded(async () => ({ invoice: await records.one('invoices', id), settings: await records.finance('settings') }), id);
-  const [voiding, setVoiding] = useState(false);
+  const [open, setOpen] = useState(null); // what is being written: void or credit
   const back = <p className="mb-4 text-sm print:hidden"><Link to="/invoices">Back to invoices</Link></p>;
   if (error) return <>{back}<Title>Not available</Title><Problem error={error} /></>;
   if (data?.invoice.id !== id) return <Loading />;
   const { invoice, settings } = data;
   const draft = invoice.status === 'draft';
   const seller = invoice.number
-    ? { name: invoice.sellerName, address: invoice.sellerAddress, taxNumber: invoice.sellerTaxNumber, taxName: invoice.taxName, paymentDetails: invoice.paymentDetails }
+    ? sellerOf(invoice)
     : { name: settings.sellerName ?? business.name, address: settings.sellerAddress, taxNumber: settings.taxNumber, taxName: settings.taxName, paymentDetails: settings.paymentDetails };
-  const act = async (action, values) => { await records.act(invoice, action, values); setVoiding(false); reload(); };
+  const act = async (action, values) => { await records.act(invoice, action, values); setOpen(null); reload(); };
+  const mayCredit = invoice.number && invoice.status !== 'void' && invoice.status !== 'credited' && invoice.credited !== invoice.total;
   const state = stateOf(invoice);
   return (
     <>
@@ -299,20 +366,28 @@ export function Invoice({ business }) {
       {invoice.status === 'void' && <div className="mb-6 print:hidden"><Notice>This invoice is void: {invoice.voidReason}. It keeps its number, and nothing is owed.</Notice></div>}
       {draft && !settings.sellerAddress && <div className="mb-6"><Notice>Your address is missing. Many countries require it on an invoice, often with a tax number. <Link to="/invoice-settings">Add your details</Link></Notice></div>}
       <Sheet invoice={invoice} seller={seller} />
+      {invoice.offers.length > 0 && <p className="mt-4 text-sm print:hidden">Made from <Link to={`/quote?id=${invoice.offers[0].id}`}>quote Q-{String(invoice.offers[0].number).padStart(4, '0')}</Link>.</p>}
       <div className="mt-6 flex flex-wrap gap-2 print:hidden">
         {draft && <Confirm label="Issue" question={`Issue this invoice over ${money({ amount: invoice.total, currency: invoice.currency })}, dated ${dayText(invoice.issuedOn)}? It gets the next number, and cannot be changed afterwards. The app does not send it.`} yes="Yes, issue it" onYes={() => act('issue')} />}
         {draft && <Link to={`/edit-invoice?id=${id}`} className="button button-plain">Change</Link>}
         {!draft && invoice.number && <button type="button" className="button button-main" onClick={() => window.print()}>Print or save as PDF</button>}
         <Link to={`/edit-invoice?copy=${id}`} className="button button-plain">Copy to a new draft</Link>
         {draft && <Confirm label="Discard" question="Discard this draft? It cannot be restored, but it can be copied." yes="Yes, discard" onYes={() => act('void')} />}
-        {invoice.status === 'open' && !isMore(invoice.paid) && !voiding && <button type="button" className="button button-plain" onClick={() => setVoiding(true)}>Make void</button>}
+        {mayCredit && !open && <button type="button" className="button button-plain" onClick={() => setOpen('credit')}>Write a credit note</button>}
+        {invoice.status === 'open' && !isMore(invoice.paid) && !isMore(invoice.credited) && !open && <button type="button" className="button button-plain" onClick={() => setOpen('void')}>Make void</button>}
       </div>
       <div className="print:hidden">
-        {voiding && (
+        {open === 'credit' && <WriteCredit invoice={invoice} act={act} onClose={() => setOpen(null)} />}
+        {open === 'void' && (
           <Section title="Make this invoice void">
-            <p className="muted mb-4 text-sm">For an invoice that should not have been issued. Some countries require a credit note instead, which the app cannot write yet. This cannot be undone.</p>
+            <p className="muted mb-4 text-sm">For an invoice that should not have been issued. Some countries require a credit note instead. This cannot be undone.</p>
             <Form button="Make void" onSend={(values) => act('void', values)}><Field label="Reason" name="reason" maxLength={300} autoComplete="off" required /></Form>
-            <button type="button" className="button button-plain mt-3" onClick={() => setVoiding(false)}>Keep the invoice</button>
+            <button type="button" className="button button-plain mt-3" onClick={() => setOpen(null)}>Keep the invoice</button>
+          </Section>
+        )}
+        {invoice.creditNotes.length > 0 && (
+          <Section title="Credit notes">
+            <ul className="space-y-2">{invoice.creditNotes.map((credit) => <li key={credit.id} className="break-words"><Link to={creditAddress(invoice, credit)}>{credit.number}</Link><span className="muted text-sm"> · {dayText(credit.issuedOn)} · {money({ amount: credit.total, currency: credit.currency })} · {credit.reason}</span></li>)}</ul>
           </Section>
         )}
         {invoice.number && (invoice.status !== 'void' || invoice.payments.length > 0) && <Payments {...{ invoice, business, act }} />}
@@ -335,7 +410,7 @@ export function InvoiceSettings({ business }) {
   return (
     <>
       <p className="mb-4 text-sm"><Link to="/invoices">Back to invoices</Link></p>
-      <Title intro="What appears on your invoices. Invoices that were already issued stay as they are.">Invoice settings</Title>
+      <Title intro="What appears on your invoices and quotes. Those that were already issued stay as they are.">Invoice settings</Title>
       <Problem error={error} />
       {!data && !error && <Loading />}
       {data && (

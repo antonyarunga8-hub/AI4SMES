@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Megaphone, Newspaper, Receipt, Settings as Gear, ShoppingCart, Users } from 'lucide-react';
+import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Megaphone, Newspaper, Receipt, ScrollText, Settings as Gear, ShoppingCart, Users } from 'lucide-react';
 import { api } from './api.js';
 import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx';
 import { Automation, Automations, EditAutomation } from './pages/Automations.jsx';
@@ -7,10 +7,11 @@ import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './
 import { Content, ContentItem, EditContent } from './pages/Content.jsx';
 import { Customers, Home, Pipeline, Record, Suppliers, Tasks } from './pages/Crm.jsx';
 import { Files, OneFile } from './pages/Files.jsx';
-import { EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
+import { CreditNote, EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
 import { Calendar, Campaign, Campaigns, EditPost, MarketingPlan, OnePost, Posts, Results } from './pages/Marketing.jsx';
 import { EditPurchase, Purchase, Purchases } from './pages/Purchasing.jsx';
+import { EditQuote, Quote, Quotes } from './pages/Quotes.jsx';
 import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -41,6 +42,7 @@ const pages = [
   { path: '/customers', label: 'Customers', icon: Contact, Page: Customers },
   { path: '/deals', label: 'Deals', icon: Handshake, Page: Pipeline, wide: true },
   { path: '/tasks', label: 'Tasks', icon: ListChecks, Page: Tasks },
+  { path: '/quotes', label: 'Quotes', icon: ScrollText, Page: Quotes },
   { path: '/invoices', label: 'Invoices', icon: FileText, Page: Invoices, needs: 'finance.manage' },
   { path: '/expenses', label: 'Expenses', icon: Receipt, Page: Expenses, needs: 'finance.manage' },
   { path: '/purchases', label: 'Purchasing', icon: ShoppingCart, Page: Purchases },
@@ -62,6 +64,9 @@ const pages = [
   { path: '/edit-purchase', under: '/purchases', Page: EditPurchase, wide: true },
   { path: '/suppliers', under: '/purchases', Page: Suppliers },
   { path: '/supplier', under: '/purchases', Page: Record, kind: 'suppliers' },
+  { path: '/quote', under: '/quotes', Page: Quote },
+  { path: '/edit-quote', under: '/quotes', Page: EditQuote, needs: 'records.write', wide: true },
+  { path: '/credit-note', under: '/invoices', Page: CreditNote, needs: 'finance.manage' },
   { path: '/invoice', under: '/invoices', Page: Invoice, needs: 'finance.manage' },
   { path: '/edit-invoice', under: '/invoices', Page: EditInvoice, needs: 'finance.manage', wide: true },
   { path: '/invoice-settings', under: '/invoices', Page: InvoiceSettings, needs: 'finance.manage' },

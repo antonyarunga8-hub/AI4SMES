@@ -42,9 +42,12 @@ export function recordsOf({ id }) {
     change: (kind, record, values) => request('PATCH', `${base}/${kind}/${record.id}`, { updatedAt: record.updatedAt, ...values }),
     finance: (part, query = {}) => get(`${base}/finance/${part}?${new URLSearchParams(query)}`),
     saveFinanceSettings: (values) => request('PATCH', `${base}/finance/settings`, values),
-    saveDraft: ({ id: draftId, updatedAt }, values) => request('PUT', `${base}/invoices/${draftId}`, { ...values, updatedAt }),
-    /** Issues, voids or pays an invoice, or cancels one of its payments. */
+    /** `kind` is invoices, or offers, which is what the server calls quotes for customers. */
+    saveDraft: (kind, { id: draftId, updatedAt }, values) => request('PUT', `${base}/${kind}/${draftId}`, { ...values, updatedAt }),
+    /** Issues, voids, credits or pays an invoice, or cancels one of its payments. */
     act: (invoice, action, values) => post(`${base}/invoices/${invoice.id}/${action}`, { ...values, updatedAt: invoice.updatedAt }),
+    /** Issues or withdraws a quote, writes down the answer, or makes an invoice from it. */
+    decideOffer: (offer, step, values) => post(`${base}/offers/${offer.id}/${step}`, { ...values, updatedAt: offer.updatedAt }),
     savePurchase: ({ id: purchaseId, updatedAt }, values) => request('PUT', `${base}/purchases/${purchaseId}`, { ...values, updatedAt }),
     /** Asks a supplier, writes down an answer or delivery, or chooses, approves, orders or cancels. */
     buy: (purchase, action, values) => post(`${base}/purchases/${purchase.id}/${action}`, { ...values, updatedAt: purchase.updatedAt }),

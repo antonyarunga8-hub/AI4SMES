@@ -15,11 +15,14 @@ const LARGEST = 10n ** 15n; // keeps every sum inside what the database can stor
 const ABILITY = 'finance.manage';
 
 const matches = (pattern: RegExp) => (value: string) => (pattern.test(value) ? value : undefined);
-const invoiceRules: Rules = {
-  currency: { check: currency, required: true }, issuedOn: { check: day, required: true }, dueOn: { check: day, required: true },
+const documentRules: Rules = {
+  currency: { check: currency, required: true }, issuedOn: { check: day, required: true },
   companyId: { check: id }, contactId: { check: id }, customerName: { check: line(200) }, customerAddress: { check: text(500) }, customerTaxNumber: { check: line(50) },
   message: { check: text(2000) }
 };
+const invoiceRules: Rules = { ...documentRules, dueOn: { check: day, required: true } };
+export const offerRules: Rules = { ...documentRules, validUntil: { check: day, required: true }, dealId: { check: id } };
+const creditRules: Rules = { issuedOn: { check: day, required: true }, reason: { check: line(300), required: true } };
 const lineRules: Rules = {
   description: { check: line(300), required: true },
   quantity: { check: matches(/^\d{1,6}(\.\d{1,3})?$/), required: true },
@@ -74,15 +77,19 @@ export function addUp(given: Row[], unit: string) {
 }
 
 /** What is still owed and the status follow from the payments. Nobody sets them. */
-function show(invoice: Row): Row {
-  const { voidedAt, issuedAt, paidMinor, totalMinor, currency: unit } = invoice;
-  const status = voidedAt ? (issuedAt ? 'void' : 'discarded') : !issuedAt ? 'draft' : paidMinor >= totalMinor ? 'paid' : 'open';
+function show({ balanceMinor, ...invoice }: Row): Row {
+  const { voidedAt, issuedAt, creditedMinor, totalMinor, currency: unit } = invoice;
+  const settled = creditedMinor >= totalMinor ? 'credited' : 'paid';
+  const status = voidedAt ? (issuedAt ? 'void' : 'discarded') : !issuedAt ? 'draft' : balanceMinor > 0n ? 'open' : balanceMinor < 0n ? 'refund' : settled;
   // A payment is always in the currency of its invoice.
   const paid = invoice.payments && { payments: invoice.payments.map((payment: Row) => ({ ...payment, currency: unit })) };
-  return { ...present({ ...invoice, ...paid, dueMinor: status === 'open' ? totalMinor - paidMinor : 0n }), status };
+  const credited = invoice.creditNotes && { creditNotes: invoice.creditNotes.map(showCredit) };
+  return { ...present({ ...invoice, ...paid, ...credited, dueMinor: status === 'open' ? balanceMinor : 0n, toReturnMinor: status === 'refund' ? -balanceMinor : 0n }), status };
 }
+const showCredit = (credit: Row): Row => ({ ...present(credit), number: numbered('CN', credit.number) });
+export const numbered = (kind: string, number: number) => `${kind}-${String(number).padStart(4, '0')}`;
 
-const payments = { payments: { orderBy: { id: 'asc' as const } } };
+const payments = { payments: { orderBy: { id: 'asc' as const } }, creditNotes: { orderBy: { number: 'asc' as const } }, offers: { select: { id: true, number: true } } };
 
 async function find({ t, organizationId }: Work, invoiceId: string) {
   const found = isId(invoiceId) && await t.invoice.findFirst({ where: { organizationId, id: invoiceId }, include: { ...payments, company: { select: { id: true, name: true } }, contact: { select: { id: true, name: true } } } });
@@ -98,25 +105,31 @@ async function change({ t, organizationId }: Work, before: { id: string; updated
   if (!count) throw new ConflictException({ code: 'CHANGED_MEANWHILE', message: 'Someone else changed this invoice.' });
 }
 
-const mustBe = (state: boolean, code: string, message: string) => {
+export const mustBe = (state: boolean, code: string, message: string) => {
   if (!state) throw new ConflictException({ code, message });
 };
 
-async function draft({ t, organizationId }: Work, body: unknown) {
-  const { lines: given, updatedAt: _, ...fields } = asObject(body);
-  const { companyId, contactId, ...values } = read(fields, invoiceRules, true);
+const readLines = (given: unknown) => {
   if (!Array.isArray(given) || !given.length || given.length > MOST_LINES) return refuse('MISSING_FIELD', 'lines', `Send 1 to ${MOST_LINES} lines.`);
-  if (values.dueOn < values.issuedOn) refuse('INVALID_FIELD', 'dueOn', 'The due date cannot be before the invoice date.');
+  return given.map((item) => read(asObject(item), lineRules, true));
+};
+
+/** Reads an invoice or a quote. `last` is the day that cannot come before its date. */
+export async function readDraft({ t, organizationId }: Work, body: unknown, rules: Rules, last: 'dueOn' | 'validUntil'): Promise<Row> {
+  const { lines: given, updatedAt: _, ...fields } = asObject(body);
+  const { companyId, contactId, ...values } = read(fields, rules, true);
+  if (values[last] < values.issuedOn) refuse('INVALID_FIELD', last, 'This date cannot be before the other one.');
   const company = companyId && (await t.company.findFirst({ where: { organizationId, id: companyId } }) ?? refuse('INVALID_FIELD', 'companyId', 'This record does not exist.'));
   const contact = contactId && (await t.contact.findFirst({ where: { organizationId, id: contactId } }) ?? refuse('INVALID_FIELD', 'contactId', 'This record does not exist.'));
-  const customerName = values.customerName ?? company?.name ?? contact?.name ?? refuse('MISSING_FIELD', 'customerName', 'Say who the invoice is for.');
-  const lines = given.map((item) => read(asObject(item), lineRules, true));
+  const customerName = values.customerName ?? company?.name ?? contact?.name ?? refuse('MISSING_FIELD', 'customerName', 'Say who this is for.');
+  const lines = readLines(given);
   // Fields that were left out are cleared, because a draft is always saved as a whole.
   return {
     customerAddress: null, customerTaxNumber: null, message: null, ...values, customerName, companyId: companyId ?? null, contactId: contactId ?? null,
     ...addUp(lines, values.currency)
-  } as unknown as Omit<Prisma.invoiceUncheckedCreateInput, 'organizationId' | 'createdById'>;
+  };
 }
+const draft = async (work: Work, body: unknown) => await readDraft(work, body, invoiceRules, 'dueOn') as Omit<Prisma.invoiceUncheckedCreateInput, 'organizationId' | 'createdById'>;
 
 export async function settingsOf({ t, organizationId }: Work) {
   // Two people may open finance for the first time at the same moment.
@@ -124,7 +137,7 @@ export async function settingsOf({ t, organizationId }: Work) {
   return t.financeSettings.findUniqueOrThrow({ where: { organizationId } });
 }
 
-const dayOr = (value: unknown, otherwise: Date) => (typeof value === 'string' && (day(value) as Date | undefined)) || otherwise;
+export const dayOr = (value: unknown, otherwise: Date) => (typeof value === 'string' && (day(value) as Date | undefined)) || otherwise;
 export const utcToday = () => new Date(new Date().toISOString().slice(0, 10));
 
 @Controller('api/v1/businesses/:business/invoices')
@@ -144,10 +157,11 @@ class InvoiceController {
     return this.run(session, business, async ({ t, organizationId }) => {
       const page = Math.min(Math.max(Number.parseInt(String(query.page ?? 1), 10) || 1, 1), 10_000);
       const issued = { issuedAt: { not: null }, voidedAt: null };
-      const open = { ...issued, paidMinor: { lt: t.invoice.fields.totalMinor } };
+      const open = { ...issued, balanceMinor: { gt: 0 } };
       const states: Record<string, Prisma.invoiceWhereInput> = {
         draft: { issuedAt: null, voidedAt: null }, open, overdue: { ...open, dueOn: { lt: dayOr(query.today, utcToday()) } },
-        paid: { ...issued, paidMinor: { equals: t.invoice.fields.totalMinor } }, void: { voidedAt: { not: null } }
+        paid: { ...issued, balanceMinor: 0, creditedMinor: { lt: t.invoice.fields.totalMinor } }, credited: { ...issued, balanceMinor: 0, creditedMinor: { equals: t.invoice.fields.totalMinor } },
+        refund: { ...issued, balanceMinor: { lt: 0 } }, void: { voidedAt: { not: null } }
       };
       const where: Prisma.invoiceWhereInput = { organizationId, ...(Object.hasOwn(states, String(query.status)) ? states[String(query.status)] : { voidedAt: null }) };
       const words = typeof query.search === 'string' ? query.search.trim().slice(0, 100).replaceAll('\0', '').replace(/[\\%_]/g, '\\$&') : '';
@@ -211,6 +225,7 @@ class InvoiceController {
       const before = await find(work, invoiceId);
       mustBe(!before.voidedAt, 'ALREADY_VOID', 'This invoice is already void.');
       mustBe(!before.paidMinor, 'HAS_PAYMENTS', 'Cancel its payments first.');
+      mustBe(!before.creditedMinor, 'HAS_CREDIT', 'It has a credit note.');
       const { reason } = read(fields, { reason: { check: line(300), required: Boolean(before.issuedAt) } }, true);
       await change(work, before, updatedAt, { voidedAt: new Date(), voidReason: reason ?? null, importKey: null });
       return show(await find(work, invoiceId));
@@ -220,6 +235,16 @@ class InvoiceController {
   /** Writes down money that has arrived. It does not collect any. */
   @Post(':id/payments')
   pay(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') invoiceId: string, @Body() body: unknown) {
+    return this.write(session, business, invoiceId, body, false);
+  }
+
+  /** Writes down money that was given back after a credit note. It does not send any. */
+  @Post(':id/refunds')
+  payBack(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') invoiceId: string, @Body() body: unknown) {
+    return this.write(session, business, invoiceId, body, true);
+  }
+
+  private write(session: CurrentSession, business: string, invoiceId: string, body: unknown, refund: boolean) {
     return this.run(session, business, async (work) => {
       const { updatedAt, ...fields } = asObject(body);
       const { amount: given, ...values } = read(fields, paymentRules, true);
@@ -230,8 +255,8 @@ class InvoiceController {
       if (+values.paidOn > +utcToday() + 86_400_000) refuse('INVALID_FIELD', 'paidOn', 'The payment cannot be in the future.');
       // The version makes sure that the same payment sent twice counts once.
       await change(work, before, updatedAt, {});
-      mustBe(before.paidMinor + amountMinor <= before.totalMinor, 'TOO_MUCH', 'This is more than is still owed.');
-      await work.t.payment.create({ data: { ...values, amountMinor, invoiceId, organizationId: work.organizationId, createdById: work.userId } as Prisma.paymentUncheckedCreateInput });
+      mustBe(amountMinor <= (refund ? -before.balanceMinor : before.balanceMinor), refund ? 'TOO_MUCH_BACK' : 'TOO_MUCH', refund ? 'This is more than the customer gets back.' : 'This is more than is still owed.');
+      await work.t.payment.create({ data: { ...values, refund, amountMinor, invoiceId, organizationId: work.organizationId, createdById: work.userId } as Prisma.paymentUncheckedCreateInput });
       return show(await find(work, invoiceId));
     });
   }
@@ -242,8 +267,39 @@ class InvoiceController {
     return this.run(session, business, async (work) => {
       const before = await find(work, invoiceId);
       if (!before.payments.some((payment) => payment.id === paymentId && !payment.cancelledAt)) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This payment does not exist.' });
+      const { refund, amountMinor } = before.payments.find((payment) => payment.id === paymentId)!;
+      mustBe(refund || before.paidMinor >= amountMinor, 'HAS_REFUND', 'Money of this payment was given back. Cancel that first.');
       await change(work, before, asObject(body).updatedAt, {});
       await work.t.payment.updateMany({ where: { organizationId: work.organizationId, id: paymentId }, data: { cancelledAt: new Date() } });
+      return show(await find(work, invoiceId));
+    });
+  }
+
+  /** Takes back all of an issued invoice, or some items of it. The credit note is final at once and gets the next number. */
+  @Post(':id/credit-notes')
+  credit(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') invoiceId: string, @Body() body: unknown) {
+    return this.run(session, business, async (work) => {
+      const { t, organizationId, userId } = work;
+      const { updatedAt, lines, whole, ...fields } = asObject(body);
+      const { issuedOn, reason } = read(fields, creditRules, true);
+      const before = await find(work, invoiceId);
+      mustBe(Boolean(before.issuedAt) && !before.voidedAt, 'CANNOT_CREDIT', 'Only an issued invoice can be credited.');
+      if (issuedOn < before.issuedOn) refuse('INVALID_FIELD', 'issuedOn', 'A credit note cannot be older than its invoice.');
+      if (+issuedOn > +utcToday() + 86_400_000) refuse('INVALID_FIELD', 'issuedOn', 'A credit note cannot be in the future.');
+      if (whole === 'yes') mustBe(!before.creditedMinor, 'ALREADY_CREDITED', 'Part of this invoice was already credited.');
+      const { netMinor, taxMinor, totalMinor, ...items } = whole === 'yes' ? before : addUp(readLines(lines), before.currency);
+      if (totalMinor <= 0n) refuse('INVALID_FIELD', 'lines', 'The total must be above zero.');
+      const known = (before.taxes as Tax[]).map((tax) => tax.rate);
+      if ((items.taxes as Tax[]).some(({ rate }) => !known.includes(rate) && (known.length || rate !== '0'))) refuse('OTHER_TAX', 'taxRate', 'This tax is not on the invoice.');
+      const earlier = before.creditNotes.reduce((sum, credit) => sum + credit.taxMinor, 0n);
+      mustBe(before.creditedMinor + totalMinor <= before.totalMinor && earlier + taxMinor <= before.taxMinor, 'TOO_MUCH_CREDIT', 'This is more than is left of the invoice.');
+      await change(work, before, updatedAt, {});
+      await settingsOf(work);
+      // As with invoices, others wait here, so there are no gaps.
+      const { nextCredit } = await t.financeSettings.update({ where: { organizationId }, data: { nextCredit: { increment: 1 } } });
+      await t.creditNote.create({
+        data: { organizationId, invoiceId, createdById: userId, number: nextCredit - 1, issuedOn, reason, currency: before.currency, lines: items.lines as object[], taxes: items.taxes as object[], netMinor, taxMinor, totalMinor }
+      });
       return show(await find(work, invoiceId));
     });
   }
@@ -290,11 +346,13 @@ class FinanceController {
       // Sums are read as text, because they may be larger than JavaScript's numbers.
       const rows = await work.t.$queryRaw<{ currency: string; name: string; sum: string }[]>`
         WITH "sums" AS (
-          SELECT "currency", 'unpaid' AS "name", "totalMinor" - "paidMinor" AS "minor" FROM "invoice" WHERE "organizationId" = ${organizationId} AND "issuedAt" IS NOT NULL AND "voidedAt" IS NULL
-          UNION ALL SELECT "currency", 'overdue', "totalMinor" - "paidMinor" FROM "invoice" WHERE "organizationId" = ${organizationId} AND "issuedAt" IS NOT NULL AND "voidedAt" IS NULL AND "dueOn" < ${today}::date
+          SELECT "currency", CASE WHEN "balanceMinor" > 0 THEN 'unpaid' ELSE 'toReturn' END AS "name", abs("balanceMinor") AS "minor" FROM "invoice" WHERE "organizationId" = ${organizationId} AND "issuedAt" IS NOT NULL AND "voidedAt" IS NULL
+          UNION ALL SELECT "currency", 'overdue', "balanceMinor" FROM "invoice" WHERE "organizationId" = ${organizationId} AND "issuedAt" IS NOT NULL AND "voidedAt" IS NULL AND "balanceMinor" > 0 AND "dueOn" < ${today}::date
+          UNION ALL SELECT "currency", v."name", v."minor" FROM "credit_note", LATERAL (VALUES ('credited', "totalMinor"), ('creditedTax', "taxMinor")) v("name", "minor")
+            WHERE "organizationId" = ${organizationId} AND "issuedOn" BETWEEN ${from}::date AND ${to}::date
           UNION ALL SELECT "currency", v."name", v."minor" FROM "invoice", LATERAL (VALUES ('invoiced', "totalMinor"), ('invoicedTax', "taxMinor")) v("name", "minor")
             WHERE "organizationId" = ${organizationId} AND "issuedAt" IS NOT NULL AND "voidedAt" IS NULL AND "issuedOn" BETWEEN ${from}::date AND ${to}::date
-          UNION ALL SELECT i."currency", 'received', p."amountMinor" FROM "payment" p JOIN "invoice" i ON i."organizationId" = p."organizationId" AND i."id" = p."invoiceId"
+          UNION ALL SELECT i."currency", 'received', CASE WHEN p."refund" THEN -p."amountMinor" ELSE p."amountMinor" END FROM "payment" p JOIN "invoice" i ON i."organizationId" = p."organizationId" AND i."id" = p."invoiceId"
             WHERE p."organizationId" = ${organizationId} AND p."cancelledAt" IS NULL AND p."paidOn" BETWEEN ${from}::date AND ${to}::date
           UNION ALL SELECT "currency", v."name", v."minor" FROM "expense", LATERAL (VALUES ('spent', "amountMinor"), ('spentTax', coalesce("taxMinor", 0))) v("name", "minor")
             WHERE "organizationId" = ${organizationId} AND "archivedAt" IS NULL AND "spentOn" BETWEEN ${from}::date AND ${to}::date
@@ -302,7 +360,7 @@ class FinanceController {
         SELECT "currency", "name", sum("minor")::text AS "sum" FROM "sums" GROUP BY 1, 2 ORDER BY 1`;
       return [...new Set(rows.map((row) => row.currency))].map((unit) => {
         const sum = (name: string) => BigInt(rows.find((row) => row.currency === unit && row.name === name)?.sum ?? 0);
-        const names = ['unpaid', 'overdue', 'invoiced', 'invoicedTax', 'received', 'spent', 'spentTax'];
+        const names = ['unpaid', 'overdue', 'toReturn', 'invoiced', 'invoicedTax', 'credited', 'creditedTax', 'received', 'spent', 'spentTax'];
         return { currency: unit, ...Object.fromEntries(names.map((name) => [name, fromMinor(sum(name), unit)])), difference: fromMinor(sum('received') - sum('spent'), unit) };
       });
     });
@@ -315,7 +373,18 @@ class FinanceController {
     return this.workspace.run(session, business, async (work) => {
       need(work, ABILITY);
       const invoices = await work.t.invoice.findMany({ where: { organizationId: work.organizationId, issuedAt: { not: null } }, orderBy: { issuedAt: 'asc' } });
-      return csv(['number', 'issuedOn', 'dueOn', 'status', 'customerName', 'customerTaxNumber', 'net', 'tax', 'total', 'paid', 'due', 'currency', 'voidReason'], invoices.map(show));
+      return csv(['number', 'issuedOn', 'dueOn', 'status', 'customerName', 'customerTaxNumber', 'net', 'tax', 'total', 'credited', 'paid', 'due', 'toReturn', 'currency', 'voidReason'], invoices.map(show));
+    });
+  }
+
+  @Get('export/credit-notes.csv')
+  @Header('content-type', 'text/csv; charset=utf-8')
+  exportCredits(@Session() session: CurrentSession, @Param('business') business: string) {
+    return this.workspace.run(session, business, async (work) => {
+      need(work, ABILITY);
+      const credits = await work.t.creditNote.findMany({ where: { organizationId: work.organizationId }, orderBy: { number: 'asc' }, include: { invoice: { select: { number: true, customerName: true, customerTaxNumber: true } } } });
+      return csv(['number', 'issuedOn', 'invoiceNumber', 'customerName', 'customerTaxNumber', 'net', 'tax', 'total', 'currency', 'reason'],
+        credits.map(({ invoice: { number, ...customer }, ...credit }) => ({ ...showCredit(credit), ...customer, invoiceNumber: number })));
     });
   }
 }

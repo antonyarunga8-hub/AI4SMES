@@ -120,7 +120,7 @@ function readFor(kind: Kind, body: Record<string, unknown>, isNew: boolean): Row
 }
 const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign', supplierId: 'supplier' };
 
-const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn', 'measuredOn', 'checkedOn', 'neededOn', 'askedOn', 'answeredOn', 'deliverOn', 'validUntil', 'arrivedOn'];
+const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn', 'measuredOn', 'checkedOn', 'neededOn', 'askedOn', 'answeredOn', 'deliverOn', 'validUntil', 'arrivedOn', 'decidedOn'];
 const MINOR = /Minor$/;
 
 /** Amounts leave the server as exact text with their currency, and days without a time. */

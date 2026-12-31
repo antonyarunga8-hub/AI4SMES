@@ -2,8 +2,8 @@
 export const roles = {
   owner: { name: 'Owner', can: 'Can do everything, including adding owners and changing the country and currency' },
   admin: { name: 'Admin', can: 'Can do everything except adding owners and changing the country and currency' },
-  sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, archive what others added, and import and export' },
-  finance_manager: { name: 'Finance manager', can: 'Can work with invoices, payments and expenses, approve purchases and write orders, add and change customers, deals and tasks, and archive what they added' },
+  sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, issue quotes, archive what others added, and import and export' },
+  finance_manager: { name: 'Finance manager', can: 'Can work with quotes, invoices, credit notes, payments and expenses, approve purchases and write orders, add and change customers, deals and tasks, and archive what they added' },
   marketing_manager: { name: 'Marketing manager', can: 'Can write, approve and publish content, approve posts, make marketing plans, set campaign budgets, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
   purchasing_manager: { name: 'Purchasing manager', can: 'Can approve purchases, write orders, note that a supplier was checked, archive and export suppliers, add and change customers, deals and tasks, and archive what they added' },
   member: { name: 'Member', can: 'Can add and change customers, deals, tasks, content, posts, campaigns, suppliers and purchases, and archive what they added' },
@@ -12,7 +12,8 @@ export const roles = {
 
 export const stages = { discovery: 'Discovery', qualified: 'Qualified', negotiation: 'Negotiation', won: 'Won', lost: 'Lost' };
 export const noteKinds = { note: 'Note', call: 'Call', meeting: 'Meeting', email: 'Email', message: 'Message' };
-export const invoiceStates = { draft: 'Draft', open: 'Unpaid', overdue: 'Overdue', paid: 'Paid', void: 'Void', discarded: 'Discarded' };
+export const invoiceStates = { draft: 'Draft', open: 'Unpaid', overdue: 'Overdue', paid: 'Paid', refund: 'Money to give back', credited: 'Credited', void: 'Void', discarded: 'Discarded' };
+export const quoteStates = { draft: 'Draft', open: 'Waiting for an answer', expired: 'Expired', accepted: 'Accepted', invoiced: 'Has an invoice', declined: 'Declined', withdrawn: 'Withdrawn', discarded: 'Discarded' };
 export const purchaseStates = { draft: 'Draft', review: 'Waiting for approval', approved: 'Approved', ordered: 'Ordered', received: 'Received', cancelled: 'Cancelled' };
 export const contentStates = { draft: 'Draft', review: 'Waiting for review', approved: 'Approved' };
 export const postStates = { draft: 'Draft', review: 'Waiting for review', approved: 'Approved', posted: 'Posted' };
@@ -31,7 +32,7 @@ export const categories = {
 const labels = {
   name: 'Name', email: 'Email', phone: 'Phone', website: 'Website', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', companyId: 'Company',
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
-  customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Received on', reason: 'Reason',
+  customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Day', decidedOn: 'Answered on', decisionNote: 'Remark', dealId: 'Deal', reason: 'Reason',
   publishAt: 'Date and time', language: 'Language', homeId: 'First page', title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
   channel: 'Channel', format: 'Format', callToAction: 'Call to action', hashtags: 'Hashtags', audience: 'Who it is for', direction: 'How it should look', plannedOn: 'Day to post it', plannedTime: 'Time', assigneeId: 'Responsible', ownerId: 'Responsible',
   campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels', budget: 'Budget',
@@ -48,6 +49,18 @@ const errors = {
   NOT_ISSUED: 'Only an issued invoice can be paid.',
   HAS_PAYMENTS: 'Cancel its payments first.',
   TOO_MUCH: 'This is more than is still owed.',
+  TOO_MUCH_BACK: 'This is more than the customer gets back.',
+  TOO_MUCH_CREDIT: 'This is more than is left of the invoice, or more than its tax.',
+  OTHER_TAX: 'Check the tax. Use a rate that is on the invoice.',
+  ALREADY_CREDITED: 'Part of this invoice was already credited. Credit the rest by its items.',
+  CANNOT_CREDIT: 'Only an issued invoice can be credited.',
+  HAS_CREDIT: 'This invoice has a credit note, so it cannot be made void. Credit the rest instead.',
+  HAS_REFUND: 'Money of this payment was given back. Cancel that entry first.',
+  OFFER_NOT_DRAFT: 'This quote was already issued or discarded, so it cannot be changed. Reload the page.',
+  NOT_OPEN: 'This quote is not waiting for an answer any more. Reload the page.',
+  NOT_ANSWERED: 'This quote has no answer yet. Reload the page.',
+  NOT_ACCEPTED: 'Only an accepted quote can become an invoice.',
+  HAS_INVOICE: 'This quote already has an invoice. Reload the page to see it.',
   NUMBER_TAKEN: 'The next invoice number is already used. Choose a higher one in the invoice settings.',
   NUMBER_TOO_LOW: 'The next number can only go up. Reload the page to see the current one.',
   ALREADY_DONE: 'This was already done. Reload the page to see it.',
@@ -99,7 +112,11 @@ const errors = {
 };
 
 const fieldText = ({ code, field }) => {
-  if (field === 'lines') return 'Check the items. An invoice needs at least one, and its total must be above zero.';
+  if (field === 'lines') return 'Check the items. There must be at least one, and the total must be above zero.';
+  if (field === 'customerName') return 'Say who this is for. Choose a company or contact, or write a name of up to 200 characters.';
+  if (code === 'INVALID_FIELD' && field === 'validUntil') return 'Check the last day it is valid. It cannot be before the date of the quote.';
+  if (code === 'INVALID_FIELD' && field === 'issuedOn') return 'Check the date. A credit note cannot be older than its invoice, or in the future.';
+  if (code === 'INVALID_FIELD' && field === 'decidedOn') return 'Check the day of the answer. It cannot be in the future.';
   if (code === 'INVALID_FIELD' && field === 'dueOn') return 'Check the due date. It cannot be before the invoice date.';
   if (code === 'INVALID_FIELD' && field === 'slug') return 'Check the web address. Use small letters, numbers and single hyphens, for example about-us.';
   if (code === 'INVALID_FIELD' && field === 'endsOn') return 'Check the last day. A campaign cannot end before it starts.';
@@ -132,6 +149,9 @@ function describeRecord(action) {
   const [thing, verb] = action.split('.');
   if (action === 'finance_settings.created') return 'opened the invoice settings for the first time';
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
+  if (action === 'credit_note.created') return 'wrote a credit note';
+  if (action === 'payment.refunded') return 'wrote down that money was given back';
+  if (thing === 'offer') return { created: 'wrote a quote', updated: 'changed a quote', issued: 'issued a quote', accepted: 'wrote down that a customer accepted a quote', declined: 'wrote down that a customer declined a quote', reopened: 'took back the answer to a quote', withdrawn: 'withdrew a quote', discarded: 'discarded a draft quote', invoiced: 'made an invoice from a quote' }[verb];
   if (thing === 'file') return { created: 'added an image or file', deleted: 'deleted an image or file' }[verb];
   if (thing === 'post') return { created: 'wrote a new post', updated: 'changed a post', submitted: 'asked for a review of a post', approved: 'approved a post', returned: 'made a post a draft again', posted: 'wrote down that a post went out', unposted: 'took back that a post went out', measured: 'changed the results of a post', archived: 'archived a post', restored: 'restored a post' }[verb];
   if (thing === 'purchase') return { created: 'added a purchase', updated: 'changed a purchase', chosen: 'chose a quote', submitted: 'asked for approval of a purchase', approved: 'approved a purchase', returned: 'made a purchase a draft again', ordered: 'wrote a purchase order', received: 'wrote down that an order is complete', cancelled: 'cancelled a purchase' }[verb];

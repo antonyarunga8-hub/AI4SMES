@@ -6,6 +6,7 @@ import { navigate, useAddress } from '../router.js';
 import { noteKinds, roles, stages } from '../texts.js';
 import { Attention } from './Automations.jsx';
 import { Unpaid } from './Finance.jsx';
+import { DealQuotes } from './Quotes.jsx';
 import { PurchasingTabs, SupplierHistory } from './Purchasing.jsx';
 import { Confirm, Field, Form, Link, Loading, Notice, Title, useAction, useLoaded } from '../ui.jsx';
 
@@ -295,6 +296,7 @@ export function Record({ kind, business, user }) {
       {kind === 'suppliers' && <SupplierHistory supplier={data} business={business} />}
       {data.contacts && <Section title="Contacts"><Related kind="contacts" items={data.contacts} /></Section>}
       {data.deals && <Section title="Deals"><Related kind="deals" items={data.deals} /></Section>}
+      {kind === 'deals' && <DealQuotes deal={data} business={business} />}
       <Section title="Open tasks">
         {data.tasks.length ? <TaskList tasks={data.tasks} business={business} onChange={reload} /> : <p className="muted text-sm">None.</p>}
         {mayAdd && <div className="mt-5 border-t border-slate-200 pt-5 dark:border-slate-800"><AddTask {...{ business, user, subject }} onChange={reload} /></div>}

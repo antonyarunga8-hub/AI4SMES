@@ -92,6 +92,8 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Automatic tasks**: owners and admins can switch on rules that add a task, for example when an invoice is a week late, when nothing happened with a deal, or every Friday. A rule adds tasks and does nothing else. It says beforehand how many it would add, adds one for each occasion and at most 50 a day, and keeps a list of them
 - **Leads from the demo**: reads the file from "Download my data" and shows everything before saving. Sample leads stay out unless chosen, and the person chooses the currency
 - **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
+- **Quotes**: a price for a customer, with the same items and taxes as an invoice and a day until which it is valid. Members write drafts, and owners, admins, sales managers and finance managers issue them. Then a quote has its own number and is fixed. People write down what the customer answered, and an accepted quote can become one draft invoice
+- **Credit notes**: take back all or part of an issued invoice, never more than is left of it. Each has its own number without gaps and cannot be changed. What the customer owes goes down at once. If they already paid more, the app shows what they get back, and a person writes down that the money was returned
 - **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
 - **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. Approved texts can be published at once or at a planned time
@@ -106,9 +108,9 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
 
-The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, AI, reminders by email, automation beyond adding tasks, integrations and mobile apps.
+The app does not send invoices, collect money or know the tax rules of any country. Recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, AI, reminders by email, automation beyond adding tasks, integrations and mobile apps.
 
-`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. Only owners, admins, finance managers and purchasing managers approve purchases, write orders and note that a supplier was checked. Everyone in the business sees purchases with their prices. Only owners and admins decide about automatic tasks. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, payments and expenses. The database also refuses changes by viewers, approvals and orders by other roles, and finance to those who may not see it.
+`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. Only owners, admins, finance managers and purchasing managers approve purchases, write orders and note that a supplier was checked. Everyone in the business sees purchases with their prices. Only owners and admins decide about automatic tasks. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, credit notes, payments and expenses. Everyone in the business sees quotes. The database also refuses changes by viewers, approvals and orders by other roles, and finance to those who may not see it.
 
 #### Addresses for other programs
 
@@ -121,12 +123,17 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/<kind>` | Adds a record. A likely duplicate answers 409 unless `allowDuplicate` is `true` |
 | `PATCH …/<kind>/<id>` | Changes the fields sent. `updatedAt` must be the version you read, or the answer is 409 |
 | `GET …/pipeline` | Deals and exact totals per stage and currency |
-| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses or issued invoices, for those who see finance. Suppliers, for those who approve purchases |
-| `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid` or `void`. `today` is the person's own date |
+| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses, issued invoices or credit notes, for those who see finance. Suppliers, for those who approve purchases |
+| `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid`, `refund`, `credited` or `void`. `today` is the person's own date |
 | `POST …/invoices`, `PUT …/invoices/<id>` | Saves a draft with its `lines`. The server works out every total |
 | `POST …/invoices/<id>/issue` | Gives it the next number and fixes it |
 | `POST …/invoices/<id>/void` | Makes it void, with a `reason`, or discards a draft |
 | `POST …/invoices/<id>/payments` | Writes down a payment. `…/payments/<id>/cancel` cancels one entered by mistake |
+| `POST …/invoices/<id>/credit-notes` | Writes a credit note with `issuedOn`, `reason` and either `lines` or `whole: "yes"` |
+| `POST …/invoices/<id>/refunds` | Writes down money given back, up to what the customer paid too much |
+| `GET …/offers?status=&search=&deal=&today=` | Quotes for customers. The API calls them offers, because a quote there is the price of a supplier |
+| `POST …/offers`, `PUT …/offers/<id>` | Saves a draft with its `lines` |
+| `POST …/offers/<id>/<step>` | `issue`, `accept`, `decline`, `reopen`, `withdraw` or `discard`. `invoice` makes a draft invoice, with `issuedOn` and `dueOn` |
 | `GET …/finance/summary?today=&from=&to=` | What is owed, invoiced, received and spent, for each currency |
 | `GET` or `PATCH …/finance/settings` | What appears on invoices, and the next number |
 | `GET …/attention?today=` | What waits for this person. `today` is the day where they are |

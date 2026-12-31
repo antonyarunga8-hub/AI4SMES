@@ -37,7 +37,7 @@ function matches({ t, organizationId }: Work, rule: automation, from: Date, limi
     invoice_late: () => Prisma.sql`
       SELECT i."id"::text AS "key", i."number" AS "about", NULL::uuid AS "dealId", NULL::uuid AS "supplierId", NULL AS "ownerId"
       FROM "invoice" i
-      WHERE i."organizationId" = ${organizationId} AND i."issuedAt" IS NOT NULL AND i."voidedAt" IS NULL AND i."paidMinor" < i."totalMinor"
+      WHERE i."organizationId" = ${organizationId} AND i."issuedAt" IS NOT NULL AND i."voidedAt" IS NULL AND i."balanceMinor" > 0
         AND i."dueOn" + ${days}::int <= current_date AND ${since(Prisma.sql`i."dueOn" + ${days}::int`)}`,
     order_late: () => Prisma.sql`
       SELECT p."id"::text, 'order ' || p."number", NULL::uuid, q."supplierId", NULL

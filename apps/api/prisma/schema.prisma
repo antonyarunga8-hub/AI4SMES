@@ -98,6 +98,9 @@ model organization {
   deliveries   delivery[]
   automations  automation[]
   madeTasks    automatedTask[]
+  offers       offer[]
+  letterhead   letterhead?
+  creditNotes  creditNote[]
 }
 
 model member {
@@ -170,6 +173,7 @@ model company {
   tasks          task[]
   invoices       invoice[]
   notes          note[]
+  offers         offer[]
 
   @@unique([organizationId, id])
   @@index([organizationId, name])
@@ -194,6 +198,7 @@ model contact {
   tasks          task[]
   invoices       invoice[]
   notes          note[]
+  offers         offer[]
 
   @@unique([organizationId, id])
   @@index([organizationId, name])
@@ -226,6 +231,7 @@ model deal {
   campaign       campaign?    @relation(fields: [organizationId, campaignId], references: [organizationId, id], onDelete: Restrict)
   tasks          task[]
   notes          note[]
+  offers         offer[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, importKey])
@@ -315,7 +321,9 @@ model invoice {
   netMinor          BigInt
   taxMinor          BigInt
   totalMinor        BigInt
-  paidMinor         BigInt       @default(0) // the sum of its payments, kept by the database
+  paidMinor         BigInt       @default(0) // its payments without its refunds, kept by the database
+  creditedMinor     BigInt       @default(0) // the sum of its credit notes, kept by the database
+  balanceMinor      BigInt       @default(0) // what is still owed, kept by the database. Below zero, the customer gets money back
   companyId         String?      @db.Uuid
   contactId         String?      @db.Uuid
   customerName      String // as written on the invoice, whatever happens to the company or contact
@@ -338,6 +346,8 @@ model invoice {
   company           company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
   contact           contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
   payments          payment[]
+  creditNotes       creditNote[]
+  offers            offer[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, number])
@@ -352,6 +362,7 @@ model payment {
   id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String
   invoiceId      String       @db.Uuid
+  refund         Boolean      @default(false) // money given back to the customer
   amountMinor    BigInt
   paidOn         DateTime     @db.Date
   method         String
@@ -400,6 +411,7 @@ model financeSettings {
   paymentDetails String?
   numberPrefix   String       @default("INV-")
   nextNumber     Int          @default(1)
+  nextCredit     Int          @default(1) // the number of the next credit note
   updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
@@ -757,4 +769,87 @@ model automatedTask {
   @@unique([organizationId, taskId])
   @@index([organizationId, automationId, createdAt])
   @@map("automated_task")
+}
+
+// Quotes for customers. In the database they are called offers, because a quote there is the price of a supplier.
+
+model offer {
+  id                String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String
+  number            Int? // given when it is issued, without gaps
+  status            String       @default("draft") // draft, open, accepted, declined, withdrawn or discarded
+  currency          String       @db.Char(3)
+  issuedOn          DateTime     @db.Date
+  validUntil        DateTime     @db.Date
+  lines             Json // as on an invoice
+  taxes             Json
+  netMinor          BigInt
+  taxMinor          BigInt
+  totalMinor        BigInt
+  companyId         String?      @db.Uuid
+  contactId         String?      @db.Uuid
+  dealId            String?      @db.Uuid
+  customerName      String
+  customerAddress   String?
+  customerTaxNumber String?
+  message           String?
+  sellerName        String? // the business as it was on the day of issue
+  sellerAddress     String?
+  sellerTaxNumber   String?
+  taxName           String?
+  issuedAt          DateTime?    @db.Timestamptz
+  decidedOn         DateTime?    @db.Date // when the customer answered
+  decisionNote      String?
+  invoiceId         String?      @db.Uuid // the invoice made from it
+  createdById       String
+  createdAt         DateTime     @default(now()) @db.Timestamptz
+  updatedAt         DateTime     @updatedAt @db.Timestamptz
+  organization      organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company           company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact           contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  deal              deal?        @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Restrict)
+  invoice           invoice?     @relation(fields: [organizationId, invoiceId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, status])
+  @@index([organizationId, companyId])
+  @@index([organizationId, contactId])
+  @@index([organizationId, dealId])
+  @@index([organizationId, invoiceId])
+}
+
+/// What stands on a quote about the business. The database copies it from the invoice settings, which not everyone may see.
+model letterhead {
+  organizationId String       @id
+  sellerName     String?
+  sellerAddress  String?
+  taxNumber      String?
+  taxName        String       @default("Tax")
+  nextOffer      Int          @default(1)
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+}
+
+/// Takes back part or all of an issued invoice. It is written once and never changes.
+model creditNote {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  invoiceId      String       @db.Uuid
+  number         Int
+  issuedOn       DateTime     @db.Date
+  reason         String
+  currency       String       @db.Char(3)
+  lines          Json
+  taxes          Json
+  netMinor       BigInt
+  taxMinor       BigInt
+  totalMinor     BigInt
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  invoice        invoice      @relation(fields: [organizationId, invoiceId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([organizationId, number])
+  @@index([organizationId, invoiceId])
+  @@index([organizationId, issuedOn])
+  @@map("credit_note")
 }
