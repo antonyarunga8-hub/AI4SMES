@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Megaphone, Newspaper, Receipt, Settings as Gear, Users } from 'lucide-react';
+import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Megaphone, Newspaper, Receipt, Settings as Gear, ShoppingCart, Users } from 'lucide-react';
 import { api } from './api.js';
 import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx';
 import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
 import { Content, ContentItem, EditContent } from './pages/Content.jsx';
-import { Customers, Home, Pipeline, Record, Tasks } from './pages/Crm.jsx';
+import { Customers, Home, Pipeline, Record, Suppliers, Tasks } from './pages/Crm.jsx';
 import { Files, OneFile } from './pages/Files.jsx';
 import { EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
 import { Calendar, Campaign, Campaigns, EditPost, MarketingPlan, OnePost, Posts, Results } from './pages/Marketing.jsx';
+import { EditPurchase, Purchase, Purchases } from './pages/Purchasing.jsx';
 import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -41,6 +42,7 @@ const pages = [
   { path: '/tasks', label: 'Tasks', icon: ListChecks, Page: Tasks },
   { path: '/invoices', label: 'Invoices', icon: FileText, Page: Invoices, needs: 'finance.manage' },
   { path: '/expenses', label: 'Expenses', icon: Receipt, Page: Expenses, needs: 'finance.manage' },
+  { path: '/purchases', label: 'Purchasing', icon: ShoppingCart, Page: Purchases },
   { path: '/content', label: 'Content', icon: Newspaper, Page: Content },
   { path: '/marketing', label: 'Marketing', icon: Megaphone, Page: Calendar, wide: true },
   { path: '/members', label: 'Members', icon: Users, Page: Members },
@@ -52,6 +54,10 @@ const pages = [
   { path: '/import-invoices', under: '/invoices', Page: Import, needs: 'finance.manage', kind: 'invoices' },
   { path: '/company', under: '/customers', Page: Record, kind: 'companies' },
   { path: '/deal', under: '/deals', Page: Record, kind: 'deals' },
+  { path: '/purchase', under: '/purchases', Page: Purchase },
+  { path: '/edit-purchase', under: '/purchases', Page: EditPurchase, wide: true },
+  { path: '/suppliers', under: '/purchases', Page: Suppliers },
+  { path: '/supplier', under: '/purchases', Page: Record, kind: 'suppliers' },
   { path: '/invoice', under: '/invoices', Page: Invoice, needs: 'finance.manage' },
   { path: '/edit-invoice', under: '/invoices', Page: EditInvoice, needs: 'finance.manage', wide: true },
   { path: '/invoice-settings', under: '/invoices', Page: InvoiceSettings, needs: 'finance.manage' },

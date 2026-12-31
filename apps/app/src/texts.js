@@ -3,15 +3,17 @@ export const roles = {
   owner: { name: 'Owner', can: 'Can do everything, including adding owners and changing the country and currency' },
   admin: { name: 'Admin', can: 'Can do everything except adding owners and changing the country and currency' },
   sales_manager: { name: 'Sales manager', can: 'Can add and change customers, deals and tasks, archive what others added, and import and export' },
-  finance_manager: { name: 'Finance manager', can: 'Can work with invoices, payments and expenses, add and change customers, deals and tasks, and archive what they added' },
+  finance_manager: { name: 'Finance manager', can: 'Can work with invoices, payments and expenses, approve purchases and write orders, add and change customers, deals and tasks, and archive what they added' },
   marketing_manager: { name: 'Marketing manager', can: 'Can write, approve and publish content, approve posts, make marketing plans, set campaign budgets, archive what others wrote, add and change customers, deals and tasks, and archive what they added' },
-  member: { name: 'Member', can: 'Can add and change customers, deals, tasks content, posts and campaigns, and archive what they added' },
-  viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks, content, marketing and members, but no finance, and change nothing' }
+  purchasing_manager: { name: 'Purchasing manager', can: 'Can approve purchases, write orders, note that a supplier was checked, archive and export suppliers, add and change customers, deals and tasks, and archive what they added' },
+  member: { name: 'Member', can: 'Can add and change customers, deals, tasks, content, posts, campaigns, suppliers and purchases, and archive what they added' },
+  viewer: { name: 'Viewer', can: 'Can see customers, deals, tasks, content, marketing, purchasing with its prices, and members, but no finance, and change nothing' }
 };
 
 export const stages = { discovery: 'Discovery', qualified: 'Qualified', negotiation: 'Negotiation', won: 'Won', lost: 'Lost' };
 export const noteKinds = { note: 'Note', call: 'Call', meeting: 'Meeting', email: 'Email', message: 'Message' };
 export const invoiceStates = { draft: 'Draft', open: 'Unpaid', overdue: 'Overdue', paid: 'Paid', void: 'Void', discarded: 'Discarded' };
+export const purchaseStates = { draft: 'Draft', review: 'Waiting for approval', approved: 'Approved', ordered: 'Ordered', received: 'Received', cancelled: 'Cancelled' };
 export const contentStates = { draft: 'Draft', review: 'Waiting for review', approved: 'Approved' };
 export const postStates = { draft: 'Draft', review: 'Waiting for review', approved: 'Approved', posted: 'Posted' };
 export const channels = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', whatsapp: 'WhatsApp', email: 'Email', website: 'Website', print: 'Print', other: 'Another channel' };
@@ -32,6 +34,7 @@ const labels = {
   channel: 'Channel', format: 'Format', callToAction: 'Call to action', hashtags: 'Hashtags', audience: 'Who it is for', direction: 'How it should look', plannedOn: 'Day to post it', plannedTime: 'Time', assigneeId: 'Responsible', ownerId: 'Responsible',
   campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels', budget: 'Budget',
   reach: 'People reached', reactions: 'Reactions', clicks: 'Clicks', enquiries: 'Enquiries', measuredOn: 'Numbers from',
+  supplierId: 'Supplier', askedOn: 'Asked on', answeredOn: 'Answered on', deliverOn: 'They deliver on', validUntil: 'Price valid until', arrivedOn: 'Arrived on', neededOn: 'Needed by', checkedOn: 'Checked on', checkNote: 'How you checked', choiceReason: 'Why not the cheapest', offers: 'Products and services', paymentTerms: 'Payment terms', contactName: 'Contact person', unit: 'Unit',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -46,6 +49,15 @@ const errors = {
   NUMBER_TOO_LOW: 'The next number can only go up. Reload the page to see the current one.',
   ALREADY_DONE: 'This was already done. Reload the page to see it.',
   SLUG_TAKEN: 'Another page or article already has this web address. Choose a different one.',
+  PURCHASE_CLOSED: 'This was already ordered, received or cancelled, so it cannot change. Reload the page.',
+  WRONG_STEP: 'This purchase is at another step now. Reload the page to see it.',
+  NO_QUOTE_CHOSEN: 'Choose a quote first.',
+  NO_PRICE: 'This supplier has not given a price.',
+  ALREADY_ASKED: 'This supplier is already on the list.',
+  ALREADY_ANSWERED: 'This answer was already written down. Reload the page to see it.',
+  QUOTE_CHOSEN: 'This quote is chosen. Choose another one first.',
+  NOT_ORDERED: 'Nothing is on its way for this purchase. Reload the page.',
+  TOO_MANY_SUPPLIERS: 'There can be at most 100 suppliers on the list.',
   POSTED: 'This was already posted, so its text cannot change. Reload the page.',
   NOT_POSTED: 'Only something that was posted has results. Reload the page.',
   HAS_RESULTS: 'Results were entered for this post. Remove them first.',
@@ -90,6 +102,11 @@ const fieldText = ({ code, field }) => {
   if (['reach', 'reactions', 'clicks', 'enquiries'].includes(field)) return `Check the field “${labels[field]}”. Write a whole number without dots or commas, for example 1200.`;
   if (code === 'INVALID_FIELD' && field === 'budget') return 'Check the budget. Write it like 1250.50, with no more decimals than the currency has.';
   if (code === 'MISSING_FIELD' && field === 'plannedOn') return 'Choose the day too, or leave the time empty.';
+  if (field === 'items') return 'Check the items. There must be 1 to 100.';
+  if (['checkedOn', 'checkNote'].includes(field)) return 'Say when the supplier was checked and how, or leave both empty. The day cannot be in the future.';
+  if (code === 'INVALID_FIELD' && field === 'answeredOn') return 'Check the day of the answer. It cannot be before the day you asked, or in the future.';
+  if (code === 'INVALID_FIELD' && field === 'quantity') return 'Check the quantity. Write a number above zero, for example 2.5.';
+  if (code === 'INVALID_FIELD' && ['askedOn', 'arrivedOn'].includes(field)) return 'Check the day. It cannot be in the future.';
   if (field === 'publishAt') return 'Choose a time that is still to come, within the next two years.';
   if (field === 'address') return 'Check the address. Use 3 to 50 small letters from a to z, numbers and single hyphens, for example berg-bakery.';
   if (code === 'INVALID_FIELD' && field === 'tags') return 'Check the tags. There can be 20, with up to 50 characters each.';
@@ -102,7 +119,7 @@ export const errorText = (error) => errors[error?.code] ?? fieldText(error ?? {}
 
 const fields = { name: 'name', countryCode: 'country', currency: 'currency' };
 
-const things = { company: 'a company', contact: 'a contact', deal: 'a deal', task: 'a task', note: 'a note', invoice: 'an invoice', payment: 'a payment', expense: 'an expense', finance_settings: 'the invoice settings', campaign: 'a campaign' };
+const things = { company: 'a company', contact: 'a contact', deal: 'a deal', task: 'a task', note: 'a note', invoice: 'an invoice', payment: 'a payment', expense: 'an expense', finance_settings: 'the invoice settings', campaign: 'a campaign', supplier: 'a supplier' };
 const verbs = { created: 'added', updated: 'changed', archived: 'archived', restored: 'restored', completed: 'completed', reopened: 'reopened', issued: 'issued', voided: 'voided', discarded: 'discarded', cancelled: 'cancelled' };
 function describeRecord(action) {
   const [thing, verb] = action.split('.');
@@ -110,6 +127,9 @@ function describeRecord(action) {
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
   if (thing === 'file') return { created: 'added an image or file', deleted: 'deleted an image or file' }[verb];
   if (thing === 'post') return { created: 'wrote a new post', updated: 'changed a post', submitted: 'asked for a review of a post', approved: 'approved a post', returned: 'made a post a draft again', posted: 'wrote down that a post went out', unposted: 'took back that a post went out', measured: 'changed the results of a post', archived: 'archived a post', restored: 'restored a post' }[verb];
+  if (thing === 'purchase') return { created: 'added a purchase', updated: 'changed a purchase', chosen: 'chose a quote', submitted: 'asked for approval of a purchase', approved: 'approved a purchase', returned: 'made a purchase a draft again', ordered: 'wrote a purchase order', received: 'wrote down that an order is complete', cancelled: 'cancelled a purchase' }[verb];
+  if (thing === 'quote') return { created: 'wrote down that a supplier was asked for a price', answered: 'wrote down a quote', declined: 'wrote down that a supplier declined', archived: 'removed a quote' }[verb];
+  if (action === 'delivery.created') return 'wrote down a delivery';
   if (thing === 'plan') return { created: 'made a 90-day plan', updated: 'changed a 90-day plan', archived: 'removed a 90-day plan' }[verb];
   if (thing === 'publication') return { published: 'published a text on the website', withdrawn: 'took a text off the website' }[verb];
   if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];

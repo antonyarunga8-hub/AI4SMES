@@ -84,7 +84,7 @@ This starts the same server together with its screens. Open http://localhost:300
 
 #### What works there now
 
-- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and seven roles: owner, admin, sales manager, finance manager, marketing manager, member and viewer
+- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and eight roles: owner, admin, sales manager, finance manager, marketing manager, purchasing manager, member and viewer
 - **Customers**: contacts and companies with search, a warning about duplicates, and CSV export
 - **Deals**: five stages from Discovery to Won or Lost. Amounts are exact, and each keeps its own currency
 - **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
@@ -99,17 +99,18 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Marketing**: a calendar by month, week and day, campaigns with an objective, and posts for each channel. A post can be reviewed, approved or sent back, and a changed text needs a new approval. The app is connected to no social network and posts nothing: a person posts it and writes that down
 - **90-day plan**: three themes, an objective for each week, and suggested posts, all editable. The suggestions come from a fixed list in English, not from AI. Removing a plan keeps every post someone has worked on
 - **Results and budgets**: people type in how many a post reached, and its reactions, clicks and enquiries. An empty field stays unknown and does not count as zero. A deal or an expense can name its campaign, so a campaign shows what it brought and cost. Amounts in different currencies are not compared, and nothing is read from a network
+- **Purchasing**: suppliers, and purchases that go from the first idea to a complete delivery. People write down whom they asked and what each supplier answered. The app marks the lowest price in each currency and the earliest delivery, and asks for a reason if a cheaper quote is not taken. A purchase needs an approval before it becomes a numbered order, which can be printed and no longer changed. The app finds, checks and contacts no supplier, and pays nobody
 - **Campaigns from the demo**: each becomes a draft post without a day, because the demo posted nothing
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
 
-The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, marketing, suppliers, AI, automation, integrations and mobile apps.
+The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, AI, automation, integrations and mobile apps.
 
-`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, payments and expenses. The database enforces all three.
+`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. Only owners, admins, finance managers and purchasing managers approve purchases, write orders and note that a supplier was checked. Everyone in the business sees purchases with their prices. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, payments and expenses. The database also refuses changes by viewers, approvals and orders by other roles, and finance to those who may not see it.
 
 #### Addresses for other programs
 
-Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, where the kind is `companies`, `contacts`, `deals`, `tasks`, `notes`, `expenses`, `campaigns` or `posts`.
+Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, where the kind is `companies`, `contacts`, `deals`, `tasks`, `notes`, `expenses`, `campaigns`, `posts` or `suppliers`.
 
 | Request | Result |
 |---|---|
@@ -118,7 +119,7 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/<kind>` | Adds a record. A likely duplicate answers 409 unless `allowDuplicate` is `true` |
 | `PATCH …/<kind>/<id>` | Changes the fields sent. `updatedAt` must be the version you read, or the answer is 409 |
 | `GET …/pipeline` | Deals and exact totals per stage and currency |
-| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses or issued invoices, for those who see finance |
+| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses or issued invoices, for those who see finance. Suppliers, for those who approve purchases |
 | `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid` or `void`. `today` is the person's own date |
 | `POST …/invoices`, `PUT …/invoices/<id>` | Saves a draft with its `lines`. The server works out every total |
 | `POST …/invoices/<id>/issue` | Gives it the next number and fixes it |
@@ -126,6 +127,12 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/invoices/<id>/payments` | Writes down a payment. `…/payments/<id>/cancel` cancels one entered by mistake |
 | `GET …/finance/summary?today=&from=&to=` | What is owed, invoiced, received and spent, for each currency |
 | `GET` or `PATCH …/finance/settings` | What appears on invoices, and the next number |
+| `GET …/purchases?status=&search=` | `status` is `draft`, `review`, `approved`, `ordered`, `received` or `cancelled` |
+| `POST …/purchases`, `PUT …/purchases/<id>` | Saves a purchase with its `items`. A change needs a new approval |
+| `POST …/purchases/<id>/quotes` | Writes down that a supplier was asked. `…/quotes/<id>/answer` saves the price or that they declined, and `…/remove` takes it off the list |
+| `POST …/purchases/<id>/choose`, `submit`, `approve`, `return`, `order` or `cancel` | The steps of a purchase. `order` gives it the next number and fixes it. Nothing is sent |
+| `POST …/purchases/<id>/deliveries` | Writes down what arrived. With `complete`, the order is finished |
+| `GET …/suppliers/<id>/history` | How often a supplier was asked, answered, and delivered on time or late |
 | `GET …/content?kind=&status=&search=&archived=1` | `kind` is `page`, `article` or `question`. `status` is `draft`, `review` or `approved` |
 | `POST …/content`, `PATCH …/content/<id>` | Saves a text. Changing it makes it a draft again |
 | `POST …/content/<id>/submit`, `approve` or `return` | Asks for a review, approves, or makes it a draft again with a `note` |

@@ -14,13 +14,13 @@ const SHOWN = 200; // related records on one screen
 
 type Row = Record<string, any>;
 /** `ability` is needed for everything with this kind, if it is given. `manage` is needed to archive what others added. */
-type Kind = { model: 'company' | 'contact' | 'deal' | 'task' | 'note' | 'expense' | 'campaign' | 'post'; ability?: Ability; manage?: Ability; rules: Rules; search: (words: string) => object[]; order: object[]; include?: object; related?: object };
+type Kind = { model: 'company' | 'contact' | 'deal' | 'task' | 'note' | 'expense' | 'campaign' | 'post' | 'supplier'; ability?: Ability; manage?: Ability; rules: Rules; search: (words: string) => object[]; order: object[]; include?: object; related?: object };
 
 const contains = (words: string) => ({ contains: words, mode: 'insensitive' as const });
 const named = { select: { id: true, name: true } };
 const current = { where: { archivedAt: null }, take: SHOWN };
 const name = { check: line(200), required: true };
-const subjects = { companyId: { check: id }, contactId: { check: id }, dealId: { check: id } };
+const subjects = { companyId: { check: id }, contactId: { check: id }, dealId: { check: id }, supplierId: { check: id } };
 const byDue = [{ dueOn: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }];
 const byPlan = [{ plannedOn: { sort: 'asc', nulls: 'last' } }, { plannedTime: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }];
 const tasks = { ...current, where: { archivedAt: null, doneAt: null }, orderBy: byDue };
@@ -59,7 +59,7 @@ const KINDS: Record<string, Kind> = {
     rules: { name, dueOn: { check: day }, assigneeId: { check: line(100) }, ...subjects },
     search: (words) => [{ name: contains(words) }],
     order: byDue,
-    include: { company: named, contact: named, deal: named }
+    include: { company: named, contact: named, deal: named, supplier: named }
   },
   notes: {
     model: 'note',
@@ -97,11 +97,22 @@ const KINDS: Record<string, Kind> = {
     search: (words) => [{ name: contains(words) }, { text: contains(words) }, { hashtags: contains(words) }, { campaign: { name: contains(words) } }],
     order: byPlan,
     include: { campaign: named }
+  },
+  suppliers: {
+    model: 'supplier',
+    manage: 'purchasing.manage',
+    rules: {
+      name, category: { check: line(100) }, offers: { check: text(2000) }, contactName: { check: line(200) }, website: { check: website }, email: { check: email }, phone: { check: phone },
+      city: { check: line(100) }, countryCode: { check: country }, paymentTerms: { check: line(300) }, checkedOn: { check: day }, checkNote: { check: line(300) }
+    },
+    search: (words) => ['name', 'category', 'offers', 'contactName', 'email', 'phone', 'city'].map((field) => ({ [field]: contains(words) })),
+    order: [{ name: 'asc' }, { id: 'asc' }],
+    related: { tasks, notes, quotes: { ...current, orderBy: { id: 'desc' }, include: { purchase: { select: { id: true, name: true, status: true, number: true, quoteId: true } } } } }
   }
 };
-const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign' };
+const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign', supplierId: 'supplier' };
 
-const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn', 'measuredOn'];
+const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn', 'measuredOn', 'checkedOn', 'neededOn', 'askedOn', 'answeredOn', 'deliverOn', 'validUntil', 'arrivedOn'];
 const MINOR = /Minor$/;
 
 /** Amounts leave the server as exact text with their currency, and days without a time. */
@@ -136,7 +147,13 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
   }
   if (kind.model === 'note' || kind.model === 'task') {
     const count = Object.keys(subjects).filter((field) => (field in values ? values[field] : before?.[field])).length;
-    if (count > 1 || (kind.model === 'note' && !count)) refuse('INVALID_FIELD', 'companyId', 'Choose one company, contact or deal.');
+    if (count > 1 || (kind.model === 'note' && !count)) refuse('INVALID_FIELD', 'companyId', 'Choose one company, contact, deal or supplier.');
+  }
+  if (kind.model === 'supplier' && ('checkedOn' in values || 'checkNote' in values)) {
+    const [on, how] = ['checkedOn', 'checkNote'].map((field) => (field in values ? values[field] : before?.[field]) ?? null);
+    if (+(on ?? 0) !== +(before?.checkedOn ?? 0) || how !== (before?.checkNote ?? null)) need(work, 'purchasing.manage', 'Your role cannot note that a supplier was checked.');
+    if (Boolean(on) !== Boolean(how)) refuse('MISSING_FIELD', on ? 'checkNote' : 'checkedOn', 'Say when the supplier was checked, and how.');
+    if (on && +on > Date.now() + 86_400_000) refuse('INVALID_FIELD', 'checkedOn', 'This day has not come yet.');
   }
   if (kind.model === 'campaign') {
     const [start, end] = ['startsOn', 'endsOn'].map((field) => (field in values ? values[field] : before?.[field]));
@@ -181,14 +198,14 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
   return values;
 }
 
-/** Someone who may already be saved: the same email or phone number, or for a company the same name. */
+/** Someone who may already be saved: the same email or phone number, or for a company or supplier the same name. */
 async function twin({ t, organizationId }: Work, model: string, values: Row): Promise<Row | undefined> {
   const digits = values.phone?.replace(/\D/g, '') ?? null;
   const [found] = await t.$queryRaw<Row[]>`
-    SELECT "id", "name" FROM ${Prisma.raw(model === 'company' ? '"company"' : '"contact"')}
+    SELECT "id", "name" FROM ${Prisma.raw(`"${model}"`)}
     WHERE "organizationId" = ${organizationId} AND "archivedAt" IS NULL
       AND ("email" = ${values.email ?? null} OR regexp_replace("phone", '[^0-9]', '', 'g') = ${digits}
-        OR (${model === 'company'} AND lower("name") = lower(${values.name})))
+        OR (${model !== 'contact'} AND lower("name") = lower(${values.name})))
     ORDER BY "id" LIMIT 1`;
   return found;
 }
@@ -239,7 +256,7 @@ function controllerFor(path: string): Type {
         need(work, kind.ability ?? 'records.write');
         const { allowDuplicate, ...fields } = asObject(body);
         const values = await prepare(work, kind, read(kind.model === 'deal' ? { stage: 'discovery', ...fields } : fields, kind.rules, true));
-        if (allowDuplicate !== true && (kind.model === 'company' || kind.model === 'contact')) {
+        if (allowDuplicate !== true && ['company', 'contact', 'supplier'].includes(kind.model)) {
           const existing = await twin(work, kind.model, values);
           if (existing) throw new ConflictException({ code: 'DUPLICATE', message: 'A similar record exists.', existing });
         }
@@ -304,10 +321,10 @@ class SalesController {
   @Header('content-type', 'text/csv; charset=utf-8')
   export(@Session() session: CurrentSession, @Param('business') business: string, @Param('file') file: string) {
     return this.workspace.run(session, business, async (work) => {
-      const columns = { 'companies.csv': ['name', 'website', 'email', 'phone', 'city', 'countryCode', 'createdAt'], 'contacts.csv': ['name', 'jobTitle', 'email', 'phone', 'source', 'company', 'createdAt'], 'deals.csv': ['name', 'stage', 'amount', 'currency', 'expectedClose', 'closedAt', 'lostReason', 'source', 'company', 'contact', 'createdAt', 'campaign'], 'expenses.csv': ['spentOn', 'name', 'category', 'paidTo', 'amount', 'tax', 'currency', 'reference', 'createdAt', 'campaign'] }[file];
+      const columns = { 'companies.csv': ['name', 'website', 'email', 'phone', 'city', 'countryCode', 'createdAt'], 'contacts.csv': ['name', 'jobTitle', 'email', 'phone', 'source', 'company', 'createdAt'], 'deals.csv': ['name', 'stage', 'amount', 'currency', 'expectedClose', 'closedAt', 'lostReason', 'source', 'company', 'contact', 'createdAt', 'campaign'], 'expenses.csv': ['spentOn', 'name', 'category', 'paidTo', 'amount', 'tax', 'currency', 'reference', 'createdAt', 'campaign'], 'suppliers.csv': ['name', 'category', 'offers', 'contactName', 'website', 'email', 'phone', 'city', 'countryCode', 'paymentTerms', 'checkedOn', 'checkNote', 'createdAt'] }[file];
       if (!columns) throw new NotFoundException({ code: 'NOT_FOUND', message: 'This file does not exist.' });
       const kind = KINDS[file.slice(0, -4)];
-      need(work, kind.ability ?? 'records.manage');
+      need(work, kind.ability ?? kind.manage ?? 'records.manage');
       const rows: Row[] = present(await table(work, kind.model).findMany({ where: { organizationId: work.organizationId, archivedAt: null }, include: kind.include, orderBy: { id: 'asc' } }));
       return csv(columns, rows);
     });

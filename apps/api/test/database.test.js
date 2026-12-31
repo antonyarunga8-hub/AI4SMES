@@ -70,6 +70,7 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app content': work,
     'ai4smes_app content_version': 'SELECT', // and INSERT of the current version
     'ai4smes_app deal': work,
+    'ai4smes_app delivery': 'INSERT,SELECT',
     'ai4smes_app expense': work,
     'ai4smes_app file': 'DELETE,INSERT,SELECT',
     'ai4smes_app finance_settings': work,
@@ -82,7 +83,10 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app plan': work,
     'ai4smes_app post': work,
     'ai4smes_app publication': all, // a public copy; the text itself stays
+    'ai4smes_app purchase': work,
+    'ai4smes_app quote': work,
     'ai4smes_app site': work,
+    'ai4smes_app supplier': work,
     'ai4smes_app task': work,
     'ai4smes_login account': all,
     'ai4smes_login invitation': all,
