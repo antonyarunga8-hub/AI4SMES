@@ -283,6 +283,18 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await page.getByRole('link', { name: 'CN-0001' }).click();
   await expect(page.getByRole('heading', { name: 'Credit note CN-0001', level: 1 })).toBeVisible();
   await check('credit-note');
+  await page.goto('/edit-recurring-invoice');
+  for (const [label, value] of Object.entries({ 'Name on the invoice': long, 'Days to pay': '365', 'Description 1': long, 'Price 1': '999999999999.99', 'Tax % 1': '9.975' })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('edit-recurring-invoice');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Switch on' }).click();
+  await expect(page.getByText('It wrote 1 draft.')).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('recurring-invoice');
+  await page.goto('/recurring-invoices');
+  await expect(page.getByRole('main')).toContainText(long);
+  await check('recurring-invoices');
   await page.goto('/edit-quote');
   for (const [label, value] of Object.entries({ 'Name on the quote': long, 'Valid until': '2099-01-31', 'Description 1': long, 'Price 1': '999999999999.99', 'Tax % 1': '9.975' })) await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByRole('heading', { level: 1 }).focus();

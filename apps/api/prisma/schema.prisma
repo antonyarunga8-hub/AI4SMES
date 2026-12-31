@@ -63,44 +63,45 @@ model verification {
 }
 
 model organization {
-  id           String           @id
-  name         String
-  slug         String           @unique
-  logo         String?
-  createdAt    DateTime         @default(now()) @db.Timestamptz
-  metadata     String?
-  countryCode  String // ISO 3166-1, for example DE
-  currency     String           @db.Char(3) // ISO 4217, for example EUR
-  members      member[]
-  invitations  invitation[]
-  auditEvents  auditEvent[]
-  companies    company[]
-  contacts     contact[]
-  deals        deal[]
-  tasks        task[]
-  notes        note[]
-  moneyLock    moneyLock?
-  invoices     invoice[]
-  payments     payment[]
-  expenses     expense[]
-  finance      financeSettings?
-  contents     content[]
-  versions     contentVersion[]
-  site         site?
-  publications publication[]
-  files        file[]
-  campaigns    campaign[]
-  posts        post[]
-  plans        plan[]
-  suppliers    supplier[]
-  purchases    purchase[]
-  quotes       quote[]
-  deliveries   delivery[]
-  automations  automation[]
-  madeTasks    automatedTask[]
-  offers       offer[]
-  letterhead   letterhead?
-  creditNotes  creditNote[]
+  id                String             @id
+  name              String
+  slug              String             @unique
+  logo              String?
+  createdAt         DateTime           @default(now()) @db.Timestamptz
+  metadata          String?
+  countryCode       String // ISO 3166-1, for example DE
+  currency          String             @db.Char(3) // ISO 4217, for example EUR
+  members           member[]
+  invitations       invitation[]
+  auditEvents       auditEvent[]
+  companies         company[]
+  contacts          contact[]
+  deals             deal[]
+  tasks             task[]
+  notes             note[]
+  moneyLock         moneyLock?
+  invoices          invoice[]
+  payments          payment[]
+  expenses          expense[]
+  finance           financeSettings?
+  contents          content[]
+  versions          contentVersion[]
+  site              site?
+  publications      publication[]
+  files             file[]
+  campaigns         campaign[]
+  posts             post[]
+  plans             plan[]
+  suppliers         supplier[]
+  purchases         purchase[]
+  quotes            quote[]
+  deliveries        delivery[]
+  automations       automation[]
+  madeTasks         automatedTask[]
+  offers            offer[]
+  letterhead        letterhead?
+  creditNotes       creditNote[]
+  recurringInvoices recurringInvoice[]
 }
 
 model member {
@@ -155,50 +156,52 @@ enum actorType {
 // People are kept as plain ids, so a record outlives a membership. Nothing is deleted, only archived.
 
 model company {
-  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId String
-  name           String
-  website        String?
-  email          String?
-  phone          String?
-  city           String?
-  countryCode    String?
-  createdById    String
-  createdAt      DateTime     @default(now()) @db.Timestamptz
-  updatedAt      DateTime     @updatedAt @db.Timestamptz
-  archivedAt     DateTime?    @db.Timestamptz
-  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  contacts       contact[]
-  deals          deal[]
-  tasks          task[]
-  invoices       invoice[]
-  notes          note[]
-  offers         offer[]
+  id                String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String
+  name              String
+  website           String?
+  email             String?
+  phone             String?
+  city              String?
+  countryCode       String?
+  createdById       String
+  createdAt         DateTime           @default(now()) @db.Timestamptz
+  updatedAt         DateTime           @updatedAt @db.Timestamptz
+  archivedAt        DateTime?          @db.Timestamptz
+  organization      organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  contacts          contact[]
+  deals             deal[]
+  tasks             task[]
+  invoices          invoice[]
+  notes             note[]
+  offers            offer[]
+  recurringInvoices recurringInvoice[]
 
   @@unique([organizationId, id])
   @@index([organizationId, name])
 }
 
 model contact {
-  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  organizationId String
-  name           String
-  jobTitle       String?
-  email          String?
-  phone          String?
-  source         String? // where they came from, in the user's words
-  companyId      String?      @db.Uuid
-  createdById    String
-  createdAt      DateTime     @default(now()) @db.Timestamptz
-  updatedAt      DateTime     @updatedAt @db.Timestamptz
-  archivedAt     DateTime?    @db.Timestamptz
-  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
-  deals          deal[]
-  tasks          task[]
-  invoices       invoice[]
-  notes          note[]
-  offers         offer[]
+  id                String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String
+  name              String
+  jobTitle          String?
+  email             String?
+  phone             String?
+  source            String? // where they came from, in the user's words
+  companyId         String?            @db.Uuid
+  createdById       String
+  createdAt         DateTime           @default(now()) @db.Timestamptz
+  updatedAt         DateTime           @updatedAt @db.Timestamptz
+  archivedAt        DateTime?          @db.Timestamptz
+  organization      organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company           company?           @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  deals             deal[]
+  tasks             task[]
+  invoices          invoice[]
+  notes             note[]
+  offers            offer[]
+  recurringInvoices recurringInvoice[]
 
   @@unique([organizationId, id])
   @@index([organizationId, name])
@@ -310,22 +313,22 @@ model moneyLock {
 
 /// A draft until `issuedAt` is set. After that the database refuses every change except payments and voiding.
 model invoice {
-  id                String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId    String
   number            String? // given when it is issued, without gaps
-  currency          String       @db.Char(3)
-  issuedOn          DateTime     @db.Date
-  dueOn             DateTime?    @db.Date // unknown only for some imported invoices
+  currency          String            @db.Char(3)
+  issuedOn          DateTime          @db.Date
+  dueOn             DateTime?         @db.Date // unknown only for some imported invoices
   lines             Json // description, quantity, unitPrice, taxRate and net, as exact text
   taxes             Json // for each rate: rate, net and tax, as exact text
   netMinor          BigInt
   taxMinor          BigInt
   totalMinor        BigInt
-  paidMinor         BigInt       @default(0) // its payments without its refunds, kept by the database
-  creditedMinor     BigInt       @default(0) // the sum of its credit notes, kept by the database
-  balanceMinor      BigInt       @default(0) // what is still owed, kept by the database. Below zero, the customer gets money back
-  companyId         String?      @db.Uuid
-  contactId         String?      @db.Uuid
+  paidMinor         BigInt            @default(0) // its payments without its refunds, kept by the database
+  creditedMinor     BigInt            @default(0) // the sum of its credit notes, kept by the database
+  balanceMinor      BigInt            @default(0) // what is still owed, kept by the database. Below zero, the customer gets money back
+  companyId         String?           @db.Uuid
+  contactId         String?           @db.Uuid
   customerName      String // as written on the invoice, whatever happens to the company or contact
   customerAddress   String?
   customerTaxNumber String?
@@ -335,23 +338,27 @@ model invoice {
   sellerTaxNumber   String?
   taxName           String?
   paymentDetails    String?
-  issuedAt          DateTime?    @db.Timestamptz
-  voidedAt          DateTime?    @db.Timestamptz
+  issuedAt          DateTime?         @db.Timestamptz
+  voidedAt          DateTime?         @db.Timestamptz
   voidReason        String?
   importKey         String? // which record of an imported file this was, so it is never added twice
+  recurringId       String?           @db.Uuid // what wrote it
+  recurringOn       DateTime?         @db.Date // for which day, so that each day counts once
   createdById       String
-  createdAt         DateTime     @default(now()) @db.Timestamptz
-  updatedAt         DateTime     @updatedAt @db.Timestamptz
-  organization      organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  company           company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
-  contact           contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  createdAt         DateTime          @default(now()) @db.Timestamptz
+  updatedAt         DateTime          @updatedAt @db.Timestamptz
+  organization      organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company           company?          @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact           contact?          @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
   payments          payment[]
   creditNotes       creditNote[]
   offers            offer[]
+  recurring         recurringInvoice? @relation(fields: [organizationId, recurringId], references: [organizationId, id], onDelete: Restrict)
 
   @@unique([organizationId, id])
   @@unique([organizationId, number])
   @@unique([organizationId, importKey])
+  @@unique([organizationId, recurringId, recurringOn])
   @@index([organizationId, issuedOn])
   @@index([organizationId, companyId])
   @@index([organizationId, contactId])
@@ -852,4 +859,45 @@ model creditNote {
   @@index([organizationId, invoiceId])
   @@index([organizationId, issuedOn])
   @@map("credit_note")
+}
+
+/// Writes a draft invoice every few weeks or months. A person checks and issues each one.
+model recurringInvoice {
+  id                String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId    String
+  every             Int
+  unit              String // week or month
+  startsOn          DateTime     @db.Date // the first day. Every later day is counted from here
+  endsOn            DateTime?    @db.Date
+  dueInDays         Int
+  nextOn            DateTime?    @db.Date // unknown while it is switched off or over
+  lastOn            DateTime?    @db.Date // the last day it wrote a draft for
+  enabled           Boolean      @default(false)
+  enabledAt         DateTime?    @db.Timestamptz
+  enabledById       String? // it works with the rights of this person
+  currency          String       @db.Char(3)
+  lines             Json // as on an invoice
+  taxes             Json
+  netMinor          BigInt
+  taxMinor          BigInt
+  totalMinor        BigInt
+  companyId         String?      @db.Uuid
+  contactId         String?      @db.Uuid
+  customerName      String
+  customerAddress   String?
+  customerTaxNumber String?
+  message           String?
+  createdById       String
+  createdAt         DateTime     @default(now()) @db.Timestamptz
+  updatedAt         DateTime     @updatedAt @db.Timestamptz
+  archivedAt        DateTime?    @db.Timestamptz
+  organization      organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company           company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact           contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  invoices          invoice[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, companyId])
+  @@index([organizationId, contactId])
+  @@map("recurring_invoice")
 }

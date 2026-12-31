@@ -78,6 +78,7 @@ export function Invoices({ business }) {
       <Title>Invoices</Title>
       <div className="flex flex-wrap gap-2">
         <Link to="/edit-invoice" className="button button-main">Write an invoice</Link>
+        <Link to="/recurring-invoices" className="button button-plain">Recurring invoices</Link>
         <Link to="/invoice-settings" className="button button-plain">Invoice settings</Link>
       </div>
       {sums && <Section title="Owed to you today"><Owed sums={sums} /></Section>}
@@ -162,12 +163,29 @@ function Lines({ given, currency }) {
 
 const KINDS = {
   invoices: { one: 'invoice', title: 'Invoice', last: 'dueOn', lastLabel: 'Due', addressOf },
-  offers: { one: 'quote', title: 'Quote', last: 'validUntil', lastLabel: 'Valid until', addressOf: (id) => `/quote?id=${id}` }
+  offers: { one: 'quote', title: 'Quote', last: 'validUntil', lastLabel: 'Valid until', addressOf: (id) => `/quote?id=${id}` },
+  'recurring-invoices': { one: 'invoice', title: 'Recurring invoice', addressOf: (id) => `/recurring-invoice?id=${id}` }
 };
 
-/** Writes an invoice or a quote. `start` fills in a new one. */
+function Schedule({ found }) {
+  return (
+    <fieldset className="space-y-5">
+      <legend className="mb-1 text-lg font-bold">When</legend>
+      <Columns>
+        <Field label="Every" name="every" type="number" inputMode="numeric" min={1} max={52} step={1} defaultValue={found?.every ?? 1} required />
+        <Field label="Weeks or months" name="unit" options={[{ value: 'month', label: 'Months' }, { value: 'week', label: 'Weeks' }]} defaultValue={found?.unit ?? 'month'} />
+        <Field label="First day" name="startsOn" type="date" defaultValue={found?.startsOn ?? today()} hint="Later days are counted from here. A month without the 31st uses its last day." required />
+        <Field label="Last day" name="endsOn" type="date" defaultValue={found?.endsOn ?? ''} hint="Leave it empty if it goes on." />
+        <Field label="Days to pay" name="dueInDays" type="number" inputMode="numeric" min={0} max={365} step={1} defaultValue={found?.dueInDays ?? ''} hint="0 means due on the same day." required />
+      </Columns>
+    </fieldset>
+  );
+}
+
+/** Writes an invoice, a quote or a recurring invoice. `start` fills in a new one. */
 export function DraftForm({ kind, business, invoice, isCopy, start }) {
   const { one, title, last, lastLabel, addressOf: address } = KINDS[kind];
+  const recurs = kind === 'recurring-invoices';
   const [currency, setCurrency] = useState(invoice?.currency ?? business.currency);
   const records = recordsOf(business);
   const save = async (values) => {
@@ -178,7 +196,8 @@ export function DraftForm({ kind, business, invoice, isCopy, start }) {
   const lines = invoice ? linesOf(invoice) : [{ quantity: '1' }];
   return (
     <section className="card" aria-label={title}>
-      <Form button="Save draft" onSend={save}>
+      <Form button={recurs ? 'Save' : 'Save draft'} onSend={save}>
+        {recurs && <Schedule found={isCopy ? null : invoice} />}
         <Columns>
           <Picker label="Company" name="companyId" kind="companies" business={business} chosen={(invoice ?? start)?.company} />
           <Picker label="Contact" name="contactId" kind="contacts" business={business} chosen={(invoice ?? start)?.contact} />
@@ -187,12 +206,12 @@ export function DraftForm({ kind, business, invoice, isCopy, start }) {
           <Field label="Their tax number" name="customerTaxNumber" maxLength={50} defaultValue={invoice?.customerTaxNumber ?? ''} autoComplete="off" />
           <Field label="Their address" name="customerAddress" multiline maxLength={500} defaultValue={invoice?.customerAddress ?? ''} />
           <Field label="Currency" name="currency" options={currencies} value={currency} onChange={(event) => setCurrency(event.target.value)} />
-          <Field label={`${title} date`} name="issuedOn" type="date" defaultValue={isCopy || !invoice ? today() : invoice.issuedOn} required />
-          <Field label={lastLabel} name={last} type="date" defaultValue={isCopy ? '' : invoice?.[last] ?? ''} required />
+          {!recurs && <Field label={`${title} date`} name="issuedOn" type="date" defaultValue={isCopy || !invoice ? today() : invoice.issuedOn} required />}
+          {!recurs && <Field label={lastLabel} name={last} type="date" defaultValue={isCopy ? '' : invoice?.[last] ?? ''} required />}
         </Columns>
         <Lines given={lines} currency={currency} />
         <Field label={`Message on the ${one}`} name="message" multiline maxLength={2000} defaultValue={invoice?.message ?? ''} />
-        <p className="muted text-sm">The total is worked out when you save. Nothing is final until you issue the {one}.</p>
+        <p className="muted text-sm">The total is worked out when you save. {recurs ? 'It begins switched off, and it only writes drafts. You issue each invoice yourself.' : `Nothing is final until you issue the ${one}.`}</p>
       </Form>
     </section>
   );
@@ -367,11 +386,13 @@ export function Invoice({ business }) {
       {draft && !settings.sellerAddress && <div className="mb-6"><Notice>Your address is missing. Many countries require it on an invoice, often with a tax number. <Link to="/invoice-settings">Add your details</Link></Notice></div>}
       <Sheet invoice={invoice} seller={seller} />
       {invoice.offers.length > 0 && <p className="mt-4 text-sm print:hidden">Made from <Link to={`/quote?id=${invoice.offers[0].id}`}>quote Q-{String(invoice.offers[0].number).padStart(4, '0')}</Link>.</p>}
+      {invoice.recurring && <p className="mt-4 text-sm print:hidden">Written by {invoice.recurring.archivedAt ? 'a recurring invoice that was removed' : <Link to={`/recurring-invoice?id=${invoice.recurring.id}`}>a recurring invoice</Link>}.</p>}
       <div className="mt-6 flex flex-wrap gap-2 print:hidden">
         {draft && <Confirm label="Issue" question={`Issue this invoice over ${money({ amount: invoice.total, currency: invoice.currency })}, dated ${dayText(invoice.issuedOn)}? It gets the next number, and cannot be changed afterwards. The app does not send it.`} yes="Yes, issue it" onYes={() => act('issue')} />}
         {draft && <Link to={`/edit-invoice?id=${id}`} className="button button-plain">Change</Link>}
         {!draft && invoice.number && <button type="button" className="button button-main" onClick={() => window.print()}>Print or save as PDF</button>}
         <Link to={`/edit-invoice?copy=${id}`} className="button button-plain">Copy to a new draft</Link>
+        {!invoice.recurring && <Link to={`/edit-recurring-invoice?copy=${id}`} className="button button-plain">Repeat this invoice</Link>}
         {draft && <Confirm label="Discard" question="Discard this draft? It cannot be restored, but it can be copied." yes="Yes, discard" onYes={() => act('void')} />}
         {mayCredit && !open && <button type="button" className="button button-plain" onClick={() => setOpen('credit')}>Write a credit note</button>}
         {invoice.status === 'open' && !isMore(invoice.paid) && !isMore(invoice.credited) && !open && <button type="button" className="button button-plain" onClick={() => setOpen('void')}>Make void</button>}

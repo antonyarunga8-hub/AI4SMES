@@ -32,13 +32,13 @@ export const categories = {
 const labels = {
   name: 'Name', email: 'Email', phone: 'Phone', website: 'Website', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', companyId: 'Company',
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
-  customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Day', decidedOn: 'Answered on', decisionNote: 'Remark', dealId: 'Deal', reason: 'Reason',
+  customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Day', every: 'Every', decidedOn: 'Answered on', decisionNote: 'Remark', dealId: 'Deal', reason: 'Reason',
   publishAt: 'Date and time', language: 'Language', homeId: 'First page', title: 'Title', summary: 'Summary', body: 'Text', category: 'Category', slug: 'Web address', tags: 'Tags', searchTitle: 'Title for search engines', searchDescription: 'Description for search engines', note: 'What should change',
   channel: 'Channel', format: 'Format', callToAction: 'Call to action', hashtags: 'Hashtags', audience: 'Who it is for', direction: 'How it should look', plannedOn: 'Day to post it', plannedTime: 'Time', assigneeId: 'Responsible', ownerId: 'Responsible',
   campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels', budget: 'Budget',
   reach: 'People reached', reactions: 'Reactions', clicks: 'Clicks', enquiries: 'Enquiries', measuredOn: 'Numbers from',
   supplierId: 'Supplier', askedOn: 'Asked on', answeredOn: 'Answered on', deliverOn: 'They deliver on', validUntil: 'Price valid until', arrivedOn: 'Arrived on', neededOn: 'Needed by', checkedOn: 'Checked on', checkNote: 'How you checked', choiceReason: 'Why not the cheapest', offers: 'Products and services', paymentTerms: 'Payment terms', contactName: 'Contact person', unit: 'Unit',
-  trigger: 'When', days: 'Days', taskName: 'Task to add', dueInDays: 'Days to do it',
+  trigger: 'When', days: 'Days', taskName: 'Task to add', dueInDays: 'Number of days',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -89,6 +89,9 @@ const errors = {
   PUBLISHED: 'This text is on your website. Take it offline first.',
   ADDRESS_TAKEN: 'Another website already has this address. Choose a different one.',
   TOO_MANY_RULES: 'There can be at most 20 rules. Remove one first.',
+  RECURRING_ON: 'Switch this recurring invoice off before you change it. Reload the page to see it.',
+  RECURRING_OVER: 'Its last day has passed. Change the last day first.',
+  TOO_MANY_RECURRING: 'There can be at most 200 recurring invoices. Remove one first.',
   SWITCHED_ON: 'Switch the rule off before you change it. Reload the page to see it.',
   ARCHIVED: 'This record is archived. Restore it first.',
   NOT_FOUND: 'This record does not exist in this business.',
@@ -119,7 +122,7 @@ const fieldText = ({ code, field }) => {
   if (code === 'INVALID_FIELD' && field === 'decidedOn') return 'Check the day of the answer. It cannot be in the future.';
   if (code === 'INVALID_FIELD' && field === 'dueOn') return 'Check the due date. It cannot be before the invoice date.';
   if (code === 'INVALID_FIELD' && field === 'slug') return 'Check the web address. Use small letters, numbers and single hyphens, for example about-us.';
-  if (code === 'INVALID_FIELD' && field === 'endsOn') return 'Check the last day. A campaign cannot end before it starts.';
+  if (code === 'INVALID_FIELD' && field === 'endsOn') return 'Check the last day. It cannot be before the first day.';
   if (code === 'INVALID_FIELD' && field === 'postedOn') return 'Check the day. It cannot be in the future.';
   if (field === 'measuredOn') return 'Check the day. It cannot be before the day it was posted, or in the future.';
   if (['reach', 'reactions', 'clicks', 'enquiries'].includes(field)) return `Check the field “${labels[field]}”. Write a whole number without dots or commas, for example 1200.`;
@@ -151,6 +154,7 @@ function describeRecord(action) {
   if (action === 'invoice.discarded') return 'discarded a draft invoice';
   if (action === 'credit_note.created') return 'wrote a credit note';
   if (action === 'payment.refunded') return 'wrote down that money was given back';
+  if (thing === 'recurring_invoice') return { created: 'added a recurring invoice', updated: 'changed a recurring invoice', started: 'switched on a recurring invoice', paused: 'switched off a recurring invoice', archived: 'removed a recurring invoice' }[verb];
   if (thing === 'offer') return { created: 'wrote a quote', updated: 'changed a quote', issued: 'issued a quote', accepted: 'wrote down that a customer accepted a quote', declined: 'wrote down that a customer declined a quote', reopened: 'took back the answer to a quote', withdrawn: 'withdrew a quote', discarded: 'discarded a draft quote', invoiced: 'made an invoice from a quote' }[verb];
   if (thing === 'file') return { created: 'added an image or file', deleted: 'deleted an image or file' }[verb];
   if (thing === 'post') return { created: 'wrote a new post', updated: 'changed a post', submitted: 'asked for a review of a post', approved: 'approved a post', returned: 'made a post a draft again', posted: 'wrote down that a post went out', unposted: 'took back that a post went out', measured: 'changed the results of a post', archived: 'archived a post', restored: 'restored a post' }[verb];
@@ -171,6 +175,7 @@ export function describe({ action, actor, actorType, subject, changedFields }) {
   const who = actor ?? (actorType === 'system' ? 'The system' : 'A former member');
   const whom = subject ?? 'a former member';
   if (action === 'task.automated') return `A rule that ${who} switched on added a task`;
+  if (action === 'invoice.automated') return `A recurring invoice that ${who} switched on wrote a draft`;
   const what = {
     'organization.created': 'created the business',
     'organization.updated': `changed the ${changedFields.map((field) => fields[field] ?? field).join(' and ')} of the business`,

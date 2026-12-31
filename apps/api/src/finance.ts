@@ -15,11 +15,12 @@ const LARGEST = 10n ** 15n; // keeps every sum inside what the database can stor
 const ABILITY = 'finance.manage';
 
 const matches = (pattern: RegExp) => (value: string) => (pattern.test(value) ? value : undefined);
-const documentRules: Rules = {
-  currency: { check: currency, required: true }, issuedOn: { check: day, required: true },
+export const customerRules: Rules = {
+  currency: { check: currency, required: true },
   companyId: { check: id }, contactId: { check: id }, customerName: { check: line(200) }, customerAddress: { check: text(500) }, customerTaxNumber: { check: line(50) },
   message: { check: text(2000) }
 };
+const documentRules: Rules = { ...customerRules, issuedOn: { check: day, required: true } };
 const invoiceRules: Rules = { ...documentRules, dueOn: { check: day, required: true } };
 export const offerRules: Rules = { ...documentRules, validUntil: { check: day, required: true }, dealId: { check: id } };
 const creditRules: Rules = { issuedOn: { check: day, required: true }, reason: { check: line(300), required: true } };
@@ -89,7 +90,7 @@ function show({ balanceMinor, ...invoice }: Row): Row {
 const showCredit = (credit: Row): Row => ({ ...present(credit), number: numbered('CN', credit.number) });
 export const numbered = (kind: string, number: number) => `${kind}-${String(number).padStart(4, '0')}`;
 
-const payments = { payments: { orderBy: { id: 'asc' as const } }, creditNotes: { orderBy: { number: 'asc' as const } }, offers: { select: { id: true, number: true } } };
+const payments = { payments: { orderBy: { id: 'asc' as const } }, creditNotes: { orderBy: { number: 'asc' as const } }, offers: { select: { id: true, number: true } }, recurring: { select: { id: true, archivedAt: true } } };
 
 async function find({ t, organizationId }: Work, invoiceId: string) {
   const found = isId(invoiceId) && await t.invoice.findFirst({ where: { organizationId, id: invoiceId }, include: { ...payments, company: { select: { id: true, name: true } }, contact: { select: { id: true, name: true } } } });
@@ -114,11 +115,11 @@ const readLines = (given: unknown) => {
   return given.map((item) => read(asObject(item), lineRules, true));
 };
 
-/** Reads an invoice or a quote. `last` is the day that cannot come before its date. */
-export async function readDraft({ t, organizationId }: Work, body: unknown, rules: Rules, last: 'dueOn' | 'validUntil'): Promise<Row> {
+/** Reads an invoice, a quote or a recurring invoice. The day `last` cannot come before the day `first`. */
+export async function readDraft({ t, organizationId }: Work, body: unknown, rules: Rules, last: string, first = 'issuedOn'): Promise<Row> {
   const { lines: given, updatedAt: _, ...fields } = asObject(body);
   const { companyId, contactId, ...values } = read(fields, rules, true);
-  if (values[last] < values.issuedOn) refuse('INVALID_FIELD', last, 'This date cannot be before the other one.');
+  if (values[last] && values[last] < values[first]) refuse('INVALID_FIELD', last, 'This date cannot be before the other one.');
   const company = companyId && (await t.company.findFirst({ where: { organizationId, id: companyId } }) ?? refuse('INVALID_FIELD', 'companyId', 'This record does not exist.'));
   const contact = contactId && (await t.contact.findFirst({ where: { organizationId, id: contactId } }) ?? refuse('INVALID_FIELD', 'contactId', 'This record does not exist.'));
   const customerName = values.customerName ?? company?.name ?? contact?.name ?? refuse('MISSING_FIELD', 'customerName', 'Say who this is for.');

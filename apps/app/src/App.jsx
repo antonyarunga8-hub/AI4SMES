@@ -12,6 +12,7 @@ import { Import } from './pages/Import.jsx';
 import { Calendar, Campaign, Campaigns, EditPost, MarketingPlan, OnePost, Posts, Results } from './pages/Marketing.jsx';
 import { EditPurchase, Purchase, Purchases } from './pages/Purchasing.jsx';
 import { EditQuote, Quote, Quotes } from './pages/Quotes.jsx';
+import { EditRecurring, Recurring, RecurringInvoices } from './pages/Recurring.jsx';
 import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -66,6 +67,9 @@ const pages = [
   { path: '/supplier', under: '/purchases', Page: Record, kind: 'suppliers' },
   { path: '/quote', under: '/quotes', Page: Quote },
   { path: '/edit-quote', under: '/quotes', Page: EditQuote, needs: 'records.write', wide: true },
+  { path: '/recurring-invoices', under: '/invoices', Page: RecurringInvoices, needs: 'finance.manage' },
+  { path: '/recurring-invoice', under: '/invoices', Page: Recurring, needs: 'finance.manage' },
+  { path: '/edit-recurring-invoice', under: '/invoices', Page: EditRecurring, needs: 'finance.manage', wide: true },
   { path: '/credit-note', under: '/invoices', Page: CreditNote, needs: 'finance.manage' },
   { path: '/invoice', under: '/invoices', Page: Invoice, needs: 'finance.manage' },
   { path: '/edit-invoice', under: '/invoices', Page: EditInvoice, needs: 'finance.manage', wide: true },

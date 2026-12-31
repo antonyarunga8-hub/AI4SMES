@@ -27,7 +27,7 @@ test('a post is planned in a campaign, reviewed, and written down as posted', as
   await press(page, 'Add campaign');
   await fill(page, { Name: 'Winter bread', Objective: '20 orders for rye', 'First day': '2030-01-31', 'Last day': '2030-01-01' });
   await press(page, 'Save');
-  await expect(page.getByRole('alert')).toContainText('cannot end before it starts');
+  await expect(page.getByRole('alert')).toContainText('cannot be before the first day');
   await fill(page, { 'First day': '2030-01-01', 'Last day': '2030-01-31' });
   await press(page, 'Save');
   await title(page, 'Winter bread');
