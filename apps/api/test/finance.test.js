@@ -138,7 +138,7 @@ test('an issued invoice cannot be changed, even without the server', async () =>
   const update = (data) => asMember(direct, who, (t) => t.invoice.updateMany({ where: { id: invoice.id }, data }));
   for (const data of [{ customerName: 'x' }, { totalMinor: 1n, netMinor: 1n }, { lines: [] }, { number: 'B-1' }, { issuedAt: null, number: null }, { issuedOn: new Date('2020-01-01') }]) await assert.rejects(update(data), /issued invoice cannot be changed|violates check/, JSON.stringify(Object.keys(data)));
   await assert.rejects(update({ paidMinor: 10000n }), /sum of the payments/);
-  await assert.rejects(asMember(direct, who, (t) => t.payment.create({ data: { ...{ organizationId: who.organizationId, createdById: ada.id }, invoiceId: invoice.id, amountMinor: 10001n, paidOn: new Date('2026-11-05'), method: 'cash' } })), /invoice_paid_in_range/);
+  await assert.rejects(asMember(direct, who, (t) => t.payment.create({ data: { ...{ organizationId: who.organizationId, createdById: ada.id }, invoiceId: invoice.id, amountMinor: 10001n, paidOn: new Date('2026-11-05'), method: 'cash' } })), /more than is still owed/);
   await assert.rejects(asMember(direct, who, (t) => t.payment.updateMany({ data: { amountMinor: 1n } })), /permission denied/);
   for (const model of ['invoice', 'payment', 'expense', 'financeSettings']) await assert.rejects(asMember(direct, who, (t) => t[model].deleteMany()), /permission denied/, model);
   await assert.rejects(asMember(direct, who, (t) => t.financeSettings.updateMany({ data: { nextNumber: 1 } })), /cannot go down/);
@@ -224,8 +224,8 @@ test('expenses, lists, and exact sums for a month', async () => {
   await cleo.draft({ ...dates, customerName: 'Draft' });
 
   assert.deepEqual(await cleo.list('finance/summary?today=2026-10-31&from=2026-10-01&to=2026-10-31'), [
-    { currency: 'EUR', unpaid: '0.11', overdue: '0.11', invoiced: '20.11', invoicedTax: '0.01', received: '20.00', spent: '10.70', spentTax: '0.70', difference: '9.30' },
-    { currency: 'JPY', unpaid: '5500', overdue: '0', invoiced: '5500', invoicedTax: '500', received: '0', spent: '0', spentTax: '0', difference: '0' }
+    { currency: 'EUR', unpaid: '0.11', overdue: '0.11', toReturn: '0.00', invoiced: '20.11', invoicedTax: '0.01', credited: '0.00', creditedTax: '0.00', received: '20.00', spent: '10.70', spentTax: '0.70', difference: '9.30' },
+    { currency: 'JPY', unpaid: '5500', overdue: '0', toReturn: '0', invoiced: '5500', invoicedTax: '500', credited: '0', creditedTax: '0', received: '0', spent: '0', spentTax: '0', difference: '0' }
   ]);
   assert.equal((await cleo.list('finance/summary?today=2026-10-31&from=2026-09-01&to=2026-09-30')).find((s) => s.currency === 'EUR').difference, '-10.70');
   const names = async (query) => (await cleo.list(`invoices?today=2026-10-31&${query}`)).items.map((i) => i.customerName).sort().join();
@@ -239,7 +239,7 @@ test('expenses, lists, and exact sums for a month', async () => {
   assert.equal(await names('search=%25'), '');
 
   const file = (await cleo.get(`${cleo.base}/export/invoices.csv`)).json;
-  assert.match(file, /\r\nINV-0002,2026-10-05,2026-10-20,paid,Paid,,20\.00,0\.00,20\.00,20\.00,0\.00,EUR,\r\n/);
+  assert.match(file, /\r\nINV-0002,2026-10-05,2026-10-20,paid,Paid,,20\.00,0\.00,20\.00,0\.00,20\.00,0\.00,0\.00,EUR,\r\n/);
   assert.match(file, /\r\nINV-0004,[^\r]*,void,Void,/);
   assert.ok(!file.includes('Draft'));
   assert.match((await cleo.get(`${cleo.base}/export/expenses.csv`)).json, /\r\n2026-10-03,Flour,goods,Mill,10\.70,0\.70,EUR,R-1,20/);

@@ -33,7 +33,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
 
   // A member sees no settings, log or invitations, also not by address.
   const menu = ben.page.getByRole('navigation').getByRole('link');
-  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Purchasing', 'Content', 'Marketing', 'Members']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Quotes', 'Purchasing', 'Content', 'Marketing', 'Members']);
   await ben.page.goto('/activity');
   await expect(ben.page).toHaveURL('/');
   await open(ben, 'Members');
@@ -55,7 +55,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await page.getByRole('button', { name: 'Save role' }).click();
   await expect(page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
   await ben.page.reload();
-  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Invoices', 'Expenses', 'Purchasing', 'Content', 'Marketing', 'Members', 'Activity log', 'Settings']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Quotes', 'Invoices', 'Expenses', 'Purchasing', 'Content', 'Marketing', 'Members', 'Activity log', 'Settings']);
   await open(ben, 'Settings');
   await expect(ben.page.getByLabel('Country')).toHaveCount(0);
   await ben.page.getByLabel('Business name').fill('Berg & Co');
@@ -273,6 +273,29 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await expect(page.getByRole('heading', { name: 'Invoice INV-0001' })).toBeVisible();
   await page.getByRole('heading', { level: 1 }).focus();
   await check('invoice');
+  await page.getByRole('button', { name: 'Write a credit note' }).click();
+  await page.getByLabel('Reason').fill(long);
+  await page.getByLabel('What to credit').selectOption('Some of it');
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('write-credit-note');
+  await page.getByLabel('What to credit').selectOption('The whole invoice');
+  await page.getByRole('button', { name: 'Write the credit note' }).click();
+  await page.getByRole('link', { name: 'CN-0001' }).click();
+  await expect(page.getByRole('heading', { name: 'Credit note CN-0001', level: 1 })).toBeVisible();
+  await check('credit-note');
+  await page.goto('/edit-quote');
+  for (const [label, value] of Object.entries({ 'Name on the quote': long, 'Valid until': '2099-01-31', 'Description 1': long, 'Price 1': '999999999999.99', 'Tax % 1': '9.975' })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('edit-quote');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Issue' }).click();
+  await page.getByRole('button', { name: 'Yes, issue it' }).click();
+  await expect(page.getByRole('heading', { name: 'Quote Q-0001' })).toBeVisible();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('quote');
+  await page.goto('/quotes');
+  await expect(page.getByRole('main')).toContainText(long);
+  await check('quotes');
   await page.goto('/expenses');
   await page.getByRole('button', { name: 'Add expense' }).click();
   await page.getByLabel('What for').fill(long);
