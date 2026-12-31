@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Contact, FileText, Handshake, History, House, ListChecks, LogOut, Megaphone, Newspaper, Receipt, Settings as Gear, ShoppingCart, Users } from 'lucide-react';
 import { api } from './api.js';
 import { Forgot, Frame, Login, Logo, Register, Reset } from './pages/Account.jsx';
+import { Automation, Automations, EditAutomation } from './pages/Automations.jsx';
 import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
 import { Content, ContentItem, EditContent } from './pages/Content.jsx';
 import { Customers, Home, Pipeline, Record, Suppliers, Tasks } from './pages/Crm.jsx';
@@ -54,6 +55,9 @@ const pages = [
   { path: '/import-invoices', under: '/invoices', Page: Import, needs: 'finance.manage', kind: 'invoices' },
   { path: '/company', under: '/customers', Page: Record, kind: 'companies' },
   { path: '/deal', under: '/deals', Page: Record, kind: 'deals' },
+  { path: '/automations', under: '/tasks', Page: Automations },
+  { path: '/automation', under: '/tasks', Page: Automation },
+  { path: '/edit-automation', under: '/tasks', Page: EditAutomation },
   { path: '/purchase', under: '/purchases', Page: Purchase },
   { path: '/edit-purchase', under: '/purchases', Page: EditPurchase, wide: true },
   { path: '/suppliers', under: '/purchases', Page: Suppliers },

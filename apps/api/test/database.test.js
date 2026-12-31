@@ -64,6 +64,8 @@ test('each account has exactly the permissions listed here', async () => {
   const work = 'INSERT,SELECT,UPDATE';
   assert.deepEqual(Object.fromEntries(rows.map((r) => [`${r.rolname} ${r.relname}`, r.allowed]).sort()), {
     'ai4smes_app audit_event': 'SELECT',
+    'ai4smes_app automated_task': 'INSERT,SELECT',
+    'ai4smes_app automation': work,
     'ai4smes_app campaign': work,
     'ai4smes_app company': work,
     'ai4smes_app contact': work,

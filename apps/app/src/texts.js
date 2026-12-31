@@ -20,6 +20,8 @@ export const channels = { instagram: 'Instagram', facebook: 'Facebook', linkedin
 export const formats = {
   text: 'Text', image: 'Image', carousel: 'Several images', story: 'Story', short_video: 'Short video', long_video: 'Long video', article: 'Article', newsletter: 'Newsletter', infographic: 'Infographic', advert: 'Advert', banner: 'Banner', other: 'Something else'
 };
+export const triggers = { invoice_late: 'An invoice is late', order_late: 'An order is late', deal_won: 'A deal is won', deal_quiet: 'Nothing happens with a deal', weekly: 'Every week', monthly: 'Every month' };
+export const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const methods = { bank_transfer: 'Bank transfer', cash: 'Cash', card: 'Card', mobile_money: 'Mobile money', cheque: 'Cheque', other: 'Other' };
 export const categories = {
   goods: 'Goods and materials', rent: 'Rent', pay: 'Pay and wages', supplies: 'Office supplies', travel: 'Travel', marketing: 'Marketing', software: 'Software',
@@ -35,6 +37,7 @@ const labels = {
   campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels', budget: 'Budget',
   reach: 'People reached', reactions: 'Reactions', clicks: 'Clicks', enquiries: 'Enquiries', measuredOn: 'Numbers from',
   supplierId: 'Supplier', askedOn: 'Asked on', answeredOn: 'Answered on', deliverOn: 'They deliver on', validUntil: 'Price valid until', arrivedOn: 'Arrived on', neededOn: 'Needed by', checkedOn: 'Checked on', checkNote: 'How you checked', choiceReason: 'Why not the cheapest', offers: 'Products and services', paymentTerms: 'Payment terms', contactName: 'Contact person', unit: 'Unit',
+  trigger: 'When', days: 'Days', taskName: 'Task to add', dueInDays: 'Days to do it',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
 
@@ -72,6 +75,8 @@ const errors = {
   NOT_APPROVED: 'Only an approved text can be published. Reload the page to see its status.',
   PUBLISHED: 'This text is on your website. Take it offline first.',
   ADDRESS_TAKEN: 'Another website already has this address. Choose a different one.',
+  TOO_MANY_RULES: 'There can be at most 20 rules. Remove one first.',
+  SWITCHED_ON: 'Switch the rule off before you change it. Reload the page to see it.',
   ARCHIVED: 'This record is archived. Restore it first.',
   NOT_FOUND: 'This record does not exist in this business.',
   NOT_ALLOWED: 'You are not allowed to do this. Ask an owner or admin.',
@@ -136,6 +141,7 @@ function describeRecord(action) {
   if (thing === 'publication') return { published: 'published a text on the website', withdrawn: 'took a text off the website' }[verb];
   if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];
   if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', scheduled: 'planned when a text goes online', unscheduled: 'cancelled a planned time for a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];
+  if (thing === 'automation') return { created: 'added a rule for automatic tasks', updated: 'changed a rule for automatic tasks', started: 'switched on a rule for automatic tasks', paused: 'switched off a rule for automatic tasks', archived: 'removed a rule for automatic tasks' }[verb];
   if (action === 'deal.moved') return 'moved a deal to another stage';
   return things[thing] && verbs[verb] ? `${verbs[verb]} ${things[thing]}` : undefined;
 }
@@ -144,6 +150,7 @@ function describeRecord(action) {
 export function describe({ action, actor, actorType, subject, changedFields }) {
   const who = actor ?? (actorType === 'system' ? 'The system' : 'A former member');
   const whom = subject ?? 'a former member';
+  if (action === 'task.automated') return `A rule that ${who} switched on added a task`;
   const what = {
     'organization.created': 'created the business',
     'organization.updated': `changed the ${changedFields.map((field) => fields[field] ?? field).join(' and ')} of the business`,

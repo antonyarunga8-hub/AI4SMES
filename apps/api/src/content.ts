@@ -117,12 +117,12 @@ export async function publishDue(database: Database) {
   }
 }
 
-/** Looks for due texts now and then. The returned function stops that, after finishing what has begun. */
-export function startClock(database: Database, every = 15_000) {
+/** Does something now and then, never twice at once. The returned function stops that, after finishing what has begun. */
+export function startClock(work: () => Promise<void>, every: number) {
   let running: Promise<void> | null = null;
   const look = () => {
-    running ??= publishDue(database)
-      .catch((error: Error) => console.error(`Planned texts could not be checked: ${error.message}`))
+    running ??= work()
+      .catch((error: Error) => console.error(`Planned work could not be checked: ${error.message}`))
       .finally(() => { running = null; });
   };
   const timer = setInterval(look, every);

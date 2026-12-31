@@ -50,6 +50,10 @@ export function recordsOf({ id }) {
     buy: (purchase, action, values) => post(`${base}/purchases/${purchase.id}/${action}`, { ...values, updatedAt: purchase.updatedAt }),
     supplierHistory: (supplierId) => get(`${base}/suppliers/${encodeURIComponent(supplierId)}/history`),
     pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
+    /** What waits for this person, on the day where they are. */
+    attention: (day) => get(`${base}/attention?today=${day}`),
+    /** Switches a rule on or off, or removes it. */
+    decideRule: (rule, step) => post(`${base}/automations/${rule.id}/${step}`, { updatedAt: rule.updatedAt }),
     /** Submits, approves, returns, publishes, plans or withdraws content, or restores one of its versions. */
     decide: (item, step, values) => post(`${base}/content/${item.id}/${step}`, { ...values, updatedAt: item.updatedAt }),
     /** The settings of the public website. */

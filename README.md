@@ -88,6 +88,8 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Customers**: contacts and companies with search, a warning about duplicates, and CSV export
 - **Deals**: five stages from Discovery to Won or Lost. Amounts are exact, and each keeps its own currency
 - **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
+- **Reminders**: the home page shows each person what waits for them, such as late tasks, posts to go out today, texts to review and late orders. It is worked out from the records each time and shows only what their role may see. No emails or messages are sent
+- **Automatic tasks**: owners and admins can switch on rules that add a task, for example when an invoice is a week late, when nothing happened with a deal, or every Friday. A rule adds tasks and does nothing else. It says beforehand how many it would add, adds one for each occasion and at most 50 a day, and keeps a list of them
 - **Leads from the demo**: reads the file from "Download my data" and shows everything before saving. Sample leads stay out unless chosen, and the person chooses the currency
 - **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
 - **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
@@ -104,9 +106,9 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
 
-The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, AI, automation, integrations and mobile apps.
+The app does not send invoices, collect money or know the tax rules of any country. Credit notes, quotes, recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, AI, reminders by email, automation beyond adding tasks, integrations and mobile apps.
 
-`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. Only owners, admins, finance managers and purchasing managers approve purchases, write orders and note that a supplier was checked. Everyone in the business sees purchases with their prices. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, payments and expenses. The database also refuses changes by viewers, approvals and orders by other roles, and finance to those who may not see it.
+`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. Only owners, admins, finance managers and purchasing managers approve purchases, write orders and note that a supplier was checked. Everyone in the business sees purchases with their prices. Only owners and admins decide about automatic tasks. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, payments and expenses. The database also refuses changes by viewers, approvals and orders by other roles, and finance to those who may not see it.
 
 #### Addresses for other programs
 
@@ -127,6 +129,10 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/invoices/<id>/payments` | Writes down a payment. `…/payments/<id>/cancel` cancels one entered by mistake |
 | `GET …/finance/summary?today=&from=&to=` | What is owed, invoiced, received and spent, for each currency |
 | `GET` or `PATCH …/finance/settings` | What appears on invoices, and the next number |
+| `GET …/attention?today=` | What waits for this person. `today` is the day where they are |
+| `GET …/automations`, `GET …/automations/<id>` | The rules for automatic tasks, and one with its latest tasks. `ready` says how many it would add if it were switched on now |
+| `POST …/automations`, `PATCH …/automations/<id>` | `trigger` is `invoice_late`, `order_late`, `deal_won`, `deal_quiet`, `weekly` or `monthly`. `days` is a number of days, for `weekly` the weekday from 0, Sunday, and for `monthly` the day from 1 to 28. A new rule is switched off |
+| `POST …/automations/<id>/start`, `pause` or `remove` | The running server looks every 5 minutes. A rule works with the rights of the person who switched it on, and rests when they are no longer an owner or admin |
 | `GET …/purchases?status=&search=` | `status` is `draft`, `review`, `approved`, `ordered`, `received` or `cancelled` |
 | `POST …/purchases`, `PUT …/purchases/<id>` | Saves a purchase with its `items`. A change needs a new approval |
 | `POST …/purchases/<id>/quotes` | Writes down that a supplier was asked. `…/quotes/<id>/answer` saves the price or that they declined, and `…/remove` takes it off the list |
