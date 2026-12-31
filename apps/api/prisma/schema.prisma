@@ -96,6 +96,8 @@ model organization {
   purchases    purchase[]
   quotes       quote[]
   deliveries   delivery[]
+  automations  automation[]
+  madeTasks    automatedTask[]
 }
 
 model member {
@@ -234,26 +236,28 @@ model deal {
 }
 
 model task {
-  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id             String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String
   name           String
-  dueOn          DateTime?    @db.Date
-  doneAt         DateTime?    @db.Timestamptz
+  dueOn          DateTime?      @db.Date
+  doneAt         DateTime?      @db.Timestamptz
   assigneeId     String?
-  companyId      String?      @db.Uuid
-  contactId      String?      @db.Uuid
-  dealId         String?      @db.Uuid
-  supplierId     String?      @db.Uuid
+  companyId      String?        @db.Uuid
+  contactId      String?        @db.Uuid
+  dealId         String?        @db.Uuid
+  supplierId     String?        @db.Uuid
   createdById    String
-  createdAt      DateTime     @default(now()) @db.Timestamptz
-  updatedAt      DateTime     @updatedAt @db.Timestamptz
-  archivedAt     DateTime?    @db.Timestamptz
-  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
-  contact        contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
-  deal           deal?        @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Restrict)
-  supplier       supplier?    @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
+  createdAt      DateTime       @default(now()) @db.Timestamptz
+  updatedAt      DateTime       @updatedAt @db.Timestamptz
+  archivedAt     DateTime?      @db.Timestamptz
+  organization   organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  company        company?       @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact        contact?       @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
+  deal           deal?          @relation(fields: [organizationId, dealId], references: [organizationId, id], onDelete: Restrict)
+  supplier       supplier?      @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
+  automated      automatedTask?
 
+  @@unique([organizationId, id])
   @@index([organizationId, supplierId])
   @@index([organizationId, dueOn])
   @@index([organizationId, companyId])
@@ -711,4 +715,46 @@ model delivery {
   purchase       purchase     @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict)
 
   @@index([organizationId, purchaseId])
+}
+
+// Automation. A rule adds tasks and does nothing else.
+
+model automation {
+  id             String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  trigger        String // invoice_late, deal_won, deal_quiet, order_late, weekly or monthly
+  days           Int // how many days after that. For weekly the weekday, 0 is Sunday, and for monthly the day
+  older          Boolean         @default(false) // also what was already so when it was switched on
+  taskName       String
+  dueInDays      Int?
+  assigneeId     String?
+  enabled        Boolean         @default(false)
+  enabledAt      DateTime?       @db.Timestamptz
+  enabledById    String? // it works with the rights of this person
+  createdById    String
+  createdAt      DateTime        @default(now()) @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @db.Timestamptz
+  archivedAt     DateTime?       @db.Timestamptz
+  organization   organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tasks          automatedTask[]
+
+  @@unique([organizationId, id])
+}
+
+/// Which rule added a task, and what for, so that it never does so twice.
+model automatedTask {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  automationId   String       @db.Uuid
+  key            String
+  taskId         String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  automation     automation   @relation(fields: [organizationId, automationId], references: [organizationId, id], onDelete: Restrict)
+  task           task         @relation(fields: [organizationId, taskId], references: [organizationId, id], onDelete: Restrict)
+
+  @@unique([automationId, key])
+  @@unique([organizationId, taskId])
+  @@index([organizationId, automationId, createdAt])
+  @@map("automated_task")
 }

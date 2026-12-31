@@ -4,6 +4,7 @@ import { Columns, Pages, Picker, Problem, Section, choices, dayText, money, peop
 import { countries, countryName, currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
 import { noteKinds, roles, stages } from '../texts.js';
+import { Attention } from './Automations.jsx';
 import { Unpaid } from './Finance.jsx';
 import { PurchasingTabs, SupplierHistory } from './Purchasing.jsx';
 import { Confirm, Field, Form, Link, Loading, Notice, Title, useAction, useLoaded } from '../ui.jsx';
@@ -201,6 +202,7 @@ export function Tasks({ business, user }) {
   return (
     <>
       <Title>Tasks</Title>
+      <p className="mb-4 text-sm"><Link to="/automations">Automatic tasks</Link></p>
       <div className="flex flex-wrap gap-6">{box('Only mine', mine, setMine)}{box('Completed', done, setDone)}</div>
       <Problem error={error} />
       {!data && !error && <Loading />}
@@ -330,6 +332,7 @@ export function Home({ user, business }) {
       <dl className="card grid grid-cols-2 gap-5 lg:grid-cols-4">
         {facts.map(([label, value]) => <div key={label}><dt className="muted text-sm">{label}</dt><dd className="mt-0.5 break-words font-semibold">{value}</dd></div>)}
       </dl>
+      <Attention business={business} />
       <Section title="Deals">
         <Problem error={sales.error} />
         {sales.data && (sales.data.some((s) => s.count) ? (
@@ -350,7 +353,7 @@ export function Home({ user, business }) {
         {tasks.data?.total > 5 && <p className="mt-3 text-sm"><Link to="/tasks">All {tasks.data.total} tasks</Link></p>}
       </Section>
       {business.can.includes('finance.manage') && <Section title="Unpaid invoices"><Unpaid business={business} /></Section>}
-      <p className="muted mt-6 max-w-prose text-sm">AI and the other tools are not here yet.</p>
+      <p className="muted mt-6 max-w-prose text-sm">AI is not here yet.</p>
       {business.can.includes('business.manage') && business.members.length === 1 && <Link to="/members" className="button button-main mt-5">Invite someone</Link>}
     </>
   );

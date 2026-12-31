@@ -251,6 +251,17 @@ test('every screen fits, can be used with a keyboard and has names for its contr
     if (name === 'deals' || name === 'tasks') await expect(page.getByRole('main')).toContainText(long);
     await check(name);
   }
+  await page.goto('/edit-automation');
+  await page.getByLabel('When', { exact: true }).selectOption('Every month');
+  for (const [label, value] of Object.entries({ 'Day of the month': '28', 'Task to add': long })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('edit-automation');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: long, level: 1 })).toBeVisible();
+  await check('automation');
+  await page.goto('/automations');
+  await expect(page.getByRole('main')).toContainText(long);
+  await check('automations');
   await page.goto('/edit-invoice');
   for (const [label, value] of Object.entries({ 'Name on the invoice': long, 'Their address': long, Due: '2099-01-31', 'Description 1': long, 'Price 1': '999999999999.99', 'Tax % 1': '9.975' })) await page.getByLabel(label, { exact: true }).fill(value);
   await page.getByRole('heading', { level: 1 }).focus();

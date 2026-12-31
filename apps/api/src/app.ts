@@ -6,7 +6,7 @@ import { AllowAnonymous, AuthModule, Session } from '@thallesp/nestjs-better-aut
 import { abilitiesOf } from './access.js';
 import { createAuth } from './auth.js';
 import type { Config } from './config.js';
-import { contentControllers, startClock } from './content.js';
+import { contentControllers, publishDue, startClock } from './content.js';
 import { crmControllers } from './crm.js';
 import { connect } from './database.js';
 import { financeControllers } from './finance.js';
@@ -15,6 +15,7 @@ import { ImportController } from './import.js';
 import { RequestLimit } from './limit.js';
 import { MarketingController } from './marketing.js';
 import { PurchasingController } from './purchasing.js';
+import { ReminderController, carryOutAll } from './reminders.js';
 import { SiteController, deliverSites } from './site.js';
 import { deliverScreens, protect } from './web.js';
 import { DATABASE, Workspace, need, type CurrentSession } from './workspace.js';
@@ -65,7 +66,7 @@ export async function createApp(config: Config) {
 
   // Emails on their way. The server finishes them before it stops.
   const underway = new Set<Promise<void>>();
-  let stopClock = async () => {};
+  let stopClocks = async () => {};
   const send: Config['send'] = (message) => {
     const sending = config.send(message);
     underway.add(sending);
@@ -74,12 +75,12 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, SiteController, FileController, MarketingController, PurchasingController, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, ...contentControllers, SiteController, FileController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {
     async onApplicationShutdown() {
-      await Promise.allSettled([...underway, stopClock()]);
+      await Promise.allSettled([...underway, stopClocks()]);
       await Promise.all([loginDatabase.$disconnect(), appDatabase.$disconnect()]);
     }
   }
@@ -88,7 +89,8 @@ export async function createApp(config: Config) {
   protect(app, config);
   deliverSites(app, appDatabase);
   if (config.screens) deliverScreens(app, config.screens);
-  stopClock = startClock(appDatabase);
+  const clocks = [startClock(() => publishDue(appDatabase), 15_000), startClock(() => carryOutAll(appDatabase), 5 * 60_000)];
+  stopClocks = async () => { await Promise.all(clocks.map((stop) => stop())); };
   app.enableShutdownHooks();
   return app;
 }
