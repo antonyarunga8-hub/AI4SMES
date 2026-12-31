@@ -190,10 +190,10 @@ The server's tests start their own temporary PostgreSQL and delete it afterwards
 
 ## Company roadmap
 
-- **Phase 1 (Year 1)**: Foundation, MVP, pilot customers & initial partnerships.
-- **Phase 2 (Years 1–2)**: Product Launch across Customer Service, Bookkeeping, and Marketing.
-- **Phase 3 (Years 2–4)**: Pan-African expansion with multi-language support (Swahili, Pidgin, French).
-- **Phase 4 (Years 4–10)**: SME business credit scoring, lending partnerships, and embedded financial services.
+- **Phase 1 : Foundation, MVP, pilot customers & initial partnerships.
+- **Phase 2 : Product Launch across Customer Service, Bookkeeping, and Marketing.
+- **Phase 3 : Pan-African expansion with multi-language support (Swahili, Pidgin, French).
+- **Phase 4 : SME business credit scoring, lending partnerships, and embedded financial services.
 
 ---
 
