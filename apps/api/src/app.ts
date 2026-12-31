@@ -16,6 +16,7 @@ import { ImportController } from './import.js';
 import { RequestLimit } from './limit.js';
 import { MarketingController } from './marketing.js';
 import { PurchasingController } from './purchasing.js';
+import { RecurringController, writeAllDue } from './recurring.js';
 import { ReminderController, carryOutAll } from './reminders.js';
 import { SiteController, deliverSites } from './site.js';
 import { deliverScreens, protect } from './web.js';
@@ -76,7 +77,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, OfferController, ...contentControllers, SiteController, FileController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {
@@ -90,7 +91,7 @@ export async function createApp(config: Config) {
   protect(app, config);
   deliverSites(app, appDatabase);
   if (config.screens) deliverScreens(app, config.screens);
-  const clocks = [startClock(() => publishDue(appDatabase), 15_000), startClock(() => carryOutAll(appDatabase), 5 * 60_000)];
+  const clocks = [startClock(() => publishDue(appDatabase), 15_000), startClock(() => carryOutAll(appDatabase), 5 * 60_000), startClock(() => writeAllDue(appDatabase), 5 * 60_000)];
   stopClocks = async () => { await Promise.all(clocks.map((stop) => stop())); };
   app.enableShutdownHooks();
   return app;

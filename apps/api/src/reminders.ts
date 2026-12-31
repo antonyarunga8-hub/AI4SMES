@@ -165,8 +165,8 @@ export class ReminderController {
       const [content, purchasing, writes] = [can(work, 'content.manage'), can(work, 'purchasing.manage'), can(work, 'records.write')];
       const groups: { kind: string; total: number; items: { id: string; name: string; on: Date | null }[] }[] = [];
       // Each of these is a different table, which Prisma types differently.
-      const add = async (kind: string, table: 'task' | 'deal' | 'content' | 'post' | 'purchase', where: object, on?: string) => {
-        const [title, records] = [table === 'content' ? 'title' : 'name', t[table] as any];
+      const add = async (kind: string, table: 'task' | 'deal' | 'content' | 'post' | 'purchase' | 'invoice', where: object, on?: string) => {
+        const [title, records] = [{ content: 'title', invoice: 'customerName' }[table as string] ?? 'name', t[table] as any];
         const total: number = await records.count({ where });
         if (!total) return;
         const items = await records.findMany({ where, select: { id: true, [title]: true, ...(on && { [on]: true }) }, orderBy: [...(on ? [{ [on]: 'asc' }] : []), { id: 'asc' }], take: SHOWN });
@@ -175,6 +175,7 @@ export class ReminderController {
       await add('tasks', 'task', { ...mine, assigneeId: userId, doneAt: null, dueOn: { lte: today } }, 'dueOn');
       await add('posts', 'post', { ...mine, status: { not: 'posted' }, plannedOn: { lte: today }, OR: [{ assigneeId: userId }, ...(content ? [{ assigneeId: null }] : [])] }, 'plannedOn');
       await add('deals', 'deal', { ...mine, ownerId: userId, stage: { notIn: ['won', 'lost'] }, expectedClose: { lt: today } }, 'expectedClose');
+      if (can(work, 'finance.manage')) await add('recurring_drafts', 'invoice', { organizationId, recurringId: { not: null }, issuedAt: null, voidedAt: null }, 'issuedOn');
       if (writes) {
         const returned = { organizationId, createdById: userId, status: 'draft', statusNote: { not: null } };
         await add('returned_texts', 'content', { ...returned, archivedAt: null });

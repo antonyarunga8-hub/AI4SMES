@@ -95,6 +95,7 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Quotes**: a price for a customer, with the same items and taxes as an invoice and a day until which it is valid. Members write drafts, and owners, admins, sales managers and finance managers issue them. Then a quote has its own number and is fixed. People write down what the customer answered, and an accepted quote can become one draft invoice
 - **Credit notes**: take back all or part of an issued invoice, never more than is left of it. Each has its own number without gaps and cannot be changed. What the customer owes goes down at once. If they already paid more, the app shows what they get back, and a person writes down that the money was returned
 - **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
+- **Recurring invoices**: the same invoice every few weeks or months. On its day the app writes a draft, and a person checks and issues it. A recurring invoice starts switched off, and days that pass while it is off are left out
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
 - **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. Approved texts can be published at once or at a planned time
 - **Public website**: each business can open one at `/site/<address>`, with pages, articles and questions. Visitors see only published copies, so a new draft changes nothing for them. It is plain HTML without scripts or cookies. Until the app has a host, it is reachable only from your computer, and search engines are asked to stay away
@@ -108,7 +109,7 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
 - **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
 
-The app does not send invoices, collect money or know the tax rules of any country. Recurring invoices, double-entry accounts and tax returns are not built yet. Neither are own domains, AI, reminders by email, automation beyond adding tasks, integrations and mobile apps.
+The app does not send invoices, collect money or know the tax rules of any country. Double-entry accounts and tax returns are not built yet. Neither are own domains, AI, reminders by email, automation beyond adding tasks, integrations and mobile apps.
 
 `apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. Only owners, admins, finance managers and purchasing managers approve purchases, write orders and note that a supplier was checked. Everyone in the business sees purchases with their prices. Only owners and admins decide about automatic tasks. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, credit notes, payments and expenses. Everyone in the business sees quotes. The database also refuses changes by viewers, approvals and orders by other roles, and finance to those who may not see it.
 
@@ -131,6 +132,7 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/invoices/<id>/payments` | Writes down a payment. `…/payments/<id>/cancel` cancels one entered by mistake |
 | `POST …/invoices/<id>/credit-notes` | Writes a credit note with `issuedOn`, `reason` and either `lines` or `whole: "yes"` |
 | `POST …/invoices/<id>/refunds` | Writes down money given back, up to what the customer paid too much |
+| `POST …/recurring-invoices`, `PUT …/recurring-invoices/<id>` | Saves all of it: `lines`, `every`, `unit` (`week` or `month`), `startsOn`, `endsOn` and `dueInDays`. `…/<id>/start`, `…/pause` and `…/remove` switch it on or off or take it away |
 | `GET …/offers?status=&search=&deal=&today=` | Quotes for customers. The API calls them offers, because a quote there is the price of a supplier |
 | `POST …/offers`, `PUT …/offers/<id>` | Saves a draft with its `lines` |
 | `POST …/offers/<id>/<step>` | `issue`, `accept`, `decline`, `reopen`, `withdraw` or `discard`. `invoice` makes a draft invoice, with `issuedOn` and `dueOn` |
