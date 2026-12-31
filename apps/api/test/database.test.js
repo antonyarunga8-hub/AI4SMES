@@ -74,6 +74,7 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app credit_note': 'INSERT,SELECT',
     'ai4smes_app deal': work,
     'ai4smes_app delivery': 'INSERT,SELECT',
+    'ai4smes_app document': 'DELETE,INSERT,SELECT',
     'ai4smes_app expense': work,
     'ai4smes_app file': 'DELETE,INSERT,SELECT',
     'ai4smes_app finance_settings': work,

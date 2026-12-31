@@ -95,6 +95,22 @@ export async function sendFile(request: IncomingMessage, response: ServerRespons
   response.end(request.method === 'HEAD' ? undefined : data);
 }
 
+/** Reads a file that was sent as it is. The bytes decide what it is. */
+export async function receive(request: IncomingMessage): Promise<Checked> {
+  const parts: Buffer[] = [];
+  for await (const part of request) parts.push(part as Buffer);
+  return check(Buffer.concat(parts)) ?? refuse('NOT_A_FILE', 'file', 'Send a complete JPEG, PNG or PDF file.');
+}
+
+/** Files and documents share the storage of a business. */
+export async function storageUsed({ t, organizationId }: Work) {
+  const query = { where: { organizationId }, _sum: { size: true } } as const;
+  return ((await t.file.aggregate(query))._sum.size ?? 0) + ((await t.document.aggregate(query))._sum.size ?? 0);
+}
+export async function needSpace(work: Work, size: number) {
+  if (await storageUsed(work) + size > STORAGE) throw new ConflictException({ code: 'STORAGE_FULL', message: 'The storage of this business is full.' });
+}
+
 const withoutData = { data: true } as const;
 
 async function find({ t, organizationId }: Work, fileId: string) {
@@ -118,14 +134,14 @@ export class FileController {
 
   @Get()
   list(@Session() session: CurrentSession, @Param('business') business: string, @Query() query: Record<string, unknown>) {
-    return this.workspace.run(session, business, async ({ t, organizationId }) => {
+    return this.workspace.run(session, business, async (work) => {
+      const { t, organizationId } = work;
       const page = Math.min(Math.max(Number.parseInt(String(query.page ?? 1), 10) || 1, 1), 10_000);
       const words = typeof query.search === 'string' ? query.search.trim().slice(0, 100).replaceAll('\0', '') : '';
       const has = { contains: words.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
       const where: Prisma.fileWhereInput = { organizationId, ...(query.images === '1' && { type: { not: 'application/pdf' } }), ...(words && { OR: [{ name: has }, { description: has }] }) };
       const items = await t.file.findMany({ where, omit: withoutData, orderBy: { id: 'desc' }, skip: (page - 1) * PAGE, take: PAGE });
-      const { _sum: { size } } = await t.file.aggregate({ where: { organizationId }, _sum: { size: true } });
-      return { items: present(items), total: await t.file.count({ where }), page, pageSize: PAGE, used: size ?? 0, storage: STORAGE };
+      return { items: present(items), total: await t.file.count({ where }), page, pageSize: PAGE, used: await storageUsed(work), storage: STORAGE };
     });
   }
 
@@ -150,16 +166,11 @@ export class FileController {
     // Nobody can make the server read a file they may not add.
     await this.workspace.run(session, business, async (work) => need(work, 'records.write'));
     const { name, description = null } = read(query, { name: { check: line(200), required: true }, description: { check: text(500) } }, true);
-    const parts: Buffer[] = [];
-    for await (const part of request) parts.push(part as Buffer);
-    const given = Buffer.concat(parts);
-    const checked = check(given);
-    if (!checked) return refuse('NOT_A_FILE', 'file', 'Send a complete JPEG, PNG or PDF file.');
+    const checked = await receive(request);
     return this.workspace.run(session, business, async (work) => {
       need(work, 'records.write');
       const { t, organizationId, userId } = work;
-      const { _sum: { size } } = await t.file.aggregate({ where: { organizationId }, _sum: { size: true } });
-      if ((size ?? 0) + checked.data.length > STORAGE) throw new ConflictException({ code: 'STORAGE_FULL', message: 'The storage of this business is full.' });
+      await needSpace(work, checked.data.length);
       const data = { ...checked, data: new Uint8Array(checked.data), size: checked.data.length, name, description, organizationId, createdById: userId };
       return present(await t.file.create({ data, omit: withoutData }));
     });

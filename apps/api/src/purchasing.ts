@@ -27,7 +27,9 @@ const deliveryRules: Rules = { arrivedOn: { check: day, required: true }, comple
 const supplier = { select: { id: true, name: true, checkedOn: true, archivedAt: true, email: true, phone: true } };
 const include = {
   quotes: { where: { archivedAt: null }, include: { supplier }, orderBy: { id: 'asc' as const } },
-  deliveries: { orderBy: { id: 'asc' as const } }
+  deliveries: { orderBy: { id: 'asc' as const } },
+  // The database shows these only to people who may work with invoices and expenses.
+  expenses: { where: { archivedAt: null }, select: { id: true, name: true, amountMinor: true, currency: true, spentOn: true }, orderBy: { id: 'asc' as const } }
 };
 
 const mustBe = (state: boolean, code: string, message: string) => {

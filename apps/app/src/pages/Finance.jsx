@@ -456,7 +456,7 @@ export function InvoiceSettings({ business }) {
   );
 }
 
-const ExpenseFields = ({ business, record = {} }) => (
+export const ExpenseFields = ({ business, record = {} }) => (
   <Columns>
     <Field label="What for" name="name" maxLength={200} defaultValue={record.name ?? ''} autoComplete="off" required />
     <Field label="Category" name="category" options={choices(categories)} choose="Choose a category" defaultValue={record.category ?? ''} required />
@@ -536,6 +536,7 @@ export function Expense({ business }) {
       ) : (
         <>
           <Section title="Details">
+            {data.purchase && <p className="mb-5 break-words text-sm">For order {data.purchase.number}: <Link to={`/purchase?id=${data.purchase.id}`}>{data.purchase.name}</Link></p>}
             <Form key={data.updatedAt} button="Save changes" onSend={async (values) => { await change(values); setSaved(true); }}><ExpenseFields business={business} record={data} /></Form>
             {saved && <div className="mt-4"><Notice>Saved.</Notice></div>}
           </Section>

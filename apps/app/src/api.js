@@ -78,6 +78,10 @@ export function recordsOf({ id }) {
     addFile: (data, about) => request('POST', `${base}/files?${new URLSearchParams(about)}`, data),
     removeFile: (fileId) => request('DELETE', `${base}/files/${fileId}`, {}),
     fileAddress: (fileId) => `/api${base}/files/${fileId}/data`,
+    /** Papers of a supplier or purchase. They are apart from the files that a text can show. */
+    addDocument: (data, about) => request('POST', `${base}/documents?${new URLSearchParams(about)}`, data),
+    removeDocument: (documentId) => request('DELETE', `${base}/documents/${documentId}`, {}),
+    documentAddress: (documentId) => `/api${base}/documents/${documentId}/data`,
     /** `kind` is leads, invoices, faqs or campaigns. */
     importDemo: (kind, items) => post(`${base}/import/demo-${kind}`, { [kind]: items }),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`

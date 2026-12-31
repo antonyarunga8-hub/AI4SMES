@@ -5,6 +5,8 @@ import { currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
 import { purchaseStates } from '../texts.js';
 import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useLoaded } from '../ui.jsx';
+import { Documents } from './Documents.jsx';
+import { ExpenseFields } from './Finance.jsx';
 
 const addressOf = (id) => `/purchase?id=${id}`;
 const writes = (business) => business.can.includes('records.write');
@@ -255,6 +257,7 @@ export function Purchase({ business, user }) {
   const act = async (action, values) => { await records.buy(purchase, action, values); setAsking(''); reload(); };
   const may = writes(business);
   const decides = manages(business);
+  const pays = business.can.includes('finance.manage');
   const mine = may && purchase.createdById === userId(business, user);
   const open = ['draft', 'review', 'approved'].includes(status);
   const chosen = quotes.find((quote) => quote.id === purchase.quoteId);
@@ -276,6 +279,7 @@ export function Purchase({ business, user }) {
           {decides && status === 'approved' && <Confirm key="order" label="Write the order" question={`Write an order to ${chosen.supplier.name} over ${money(chosen)}? It gets a number and cannot be changed afterwards. The app does not send it.`} yes="Yes, write it" onYes={() => act('order')} />}
           {purchase.number && <button type="button" className="button button-main" onClick={() => window.print()}>Print or save as PDF</button>}
           {may && status === 'ordered' && ask('delivery', 'Write down a delivery')}
+          {pays && purchase.number && ask('expense', 'Add an expense')}
           {may && open && <Link to={`/edit-purchase?id=${id}`} className="button button-plain">Change</Link>}
           {decides && ['review', 'approved'].includes(status) && ask('return', 'Send back')}
           {!decides && mine && status === 'review' && <Step label="Take back" run={() => act('return')} />}
@@ -284,7 +288,7 @@ export function Purchase({ business, user }) {
       </div>
       {asking && (
         <div className="mb-6 print:hidden">
-          <Section title={{ delivery: 'What arrived', return: 'Send back', cancel: 'Cancel this purchase' }[asking]}>
+          <Section title={{ expense: 'What was paid', delivery: 'What arrived', return: 'Send back', cancel: 'Cancel this purchase' }[asking]}>
             {asking === 'delivery' && (
               <Form button="Save delivery" onSend={(values) => act('deliveries', values)}>
                 <Columns>
@@ -292,6 +296,12 @@ export function Purchase({ business, user }) {
                   <Field label="Is everything here now" name="complete" options={[{ value: 'no', label: 'No, more is to come' }, { value: 'yes', label: 'Yes, the order is complete' }]} />
                 </Columns>
                 <Field label="Remarks" name="note" multiline maxLength={1000} hint="For example what is missing or damaged. A saved delivery cannot be changed." />
+              </Form>
+            )}
+            {asking === 'expense' && (
+              <Form button="Save expense" onSend={async (values) => { await records.add('expenses', { ...values, purchaseId: id }); setAsking(''); reload(); }}>
+                <p className="muted text-sm">{purchase.expenses.length ? 'This order already has an expense. Add only what is not there yet.' : 'Filled in from the order. Compare it with the invoice of the supplier.'} The app pays nobody.</p>
+                <ExpenseFields business={business} record={{ name: purchase.name, category: 'goods', amount: purchase.expenses.length ? '' : chosen.amount, currency: chosen.currency, paidTo: purchase.supplierName, reference: `Order ${purchase.number}` }} />
               </Form>
             )}
             {asking === 'return' && <Form button="Send back" onSend={(values) => act('return', values)}><Field label="What should change" name="note" maxLength={300} autoComplete="off" hint="Everyone in the business can read this. No message is sent." /></Form>}
@@ -312,6 +322,12 @@ export function Purchase({ business, user }) {
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">{purchase.deliveries.map((delivery) => <li key={delivery.id} className="py-3"><p className="font-semibold">{dayText(delivery.arrivedOn)}, {delivery.complete ? 'order complete' : 'more to come'}</p><p className="muted text-sm">Written down by {personName(business, delivery.createdById)}</p>{delivery.note && <p className="whitespace-pre-line break-words">{delivery.note}</p>}</li>)}</ul>
           </Section>
         )}
+        {purchase.expenses.length > 0 && (
+          <Section title="Expenses">
+            <ul className="space-y-2">{purchase.expenses.map((expense) => <li key={expense.id} className="break-words"><Link to={`/expense?id=${expense.id}`}>{expense.name}</Link><span className="muted text-sm"> · {money(expense)} · {dayText(expense.spentOn)}</span></li>)}</ul>
+          </Section>
+        )}
+        <Documents business={business} subject={{ purchaseId: id }} mayAdd={may} />
         <Section title="Suppliers asked">
           {!quotes.length && <p className="muted text-sm">None yet.</p>}
           {new Set(quotes.map((quote) => quote.currency).filter(Boolean)).size > 1 && <Notice>These prices are in different currencies. The app does not convert them.</Notice>}

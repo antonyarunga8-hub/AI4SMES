@@ -21,7 +21,7 @@ const HEADERS = {
 /** Far more than any form needs. */
 const LARGEST_REQUEST = 100_000;
 /** Only here does someone send a whole file. */
-const FILES = /^\/api\/v1\/businesses\/[^/]+\/files$/;
+const FILES = /^\/api\/v1\/businesses\/[^/]+\/(files|documents)$/;
 
 /** Rules for every request, before it reaches the login library or our own pages. */
 export function protect(app: NestExpressApplication, { appUrl, proxies }: Config) {

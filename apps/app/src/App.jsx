@@ -6,6 +6,7 @@ import { Automation, Automations, EditAutomation } from './pages/Automations.jsx
 import { Activity, Choose, Invitation, Members, NewBusiness, Settings } from './pages/Business.jsx';
 import { Content, ContentItem, EditContent } from './pages/Content.jsx';
 import { Customers, Home, Pipeline, Record, Suppliers, Tasks } from './pages/Crm.jsx';
+import { OneDocument } from './pages/Documents.jsx';
 import { Files, OneFile } from './pages/Files.jsx';
 import { CreditNote, EditInvoice, Expense, Expenses, Invoice, Invoices, InvoiceSettings } from './pages/Finance.jsx';
 import { Import } from './pages/Import.jsx';
@@ -63,6 +64,7 @@ const pages = [
   { path: '/edit-automation', under: '/tasks', Page: EditAutomation },
   { path: '/purchase', under: '/purchases', Page: Purchase },
   { path: '/edit-purchase', under: '/purchases', Page: EditPurchase, wide: true },
+  { path: '/document', under: '/purchases', Page: OneDocument },
   { path: '/suppliers', under: '/purchases', Page: Suppliers },
   { path: '/supplier', under: '/purchases', Page: Record, kind: 'suppliers' },
   { path: '/quote', under: '/quotes', Page: Quote },

@@ -159,6 +159,7 @@ const WAITING = {
   review_posts: ['Posts waiting for a review', (id) => `/post?id=${id}`],
   review_purchases: ['Purchases waiting for approval', (id) => `/purchase?id=${id}`],
   late_orders: ['Orders that are late', (id) => `/purchase?id=${id}`],
+  ending_documents: ['Documents that end soon', (id) => `/document?id=${id}`, 'on'],
   recurring_drafts: ['Invoices to check and issue', (id) => `/invoice?id=${id}`, 'dated'],
   deals: ['Your deals past their expected close', (id) => `/deal?id=${id}`, 'expected']
 };
