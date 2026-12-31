@@ -34,7 +34,7 @@ test('an invoice from the first draft to the last payment', async ({ person }, i
   await expect(page.getByRole('alert')).toContainText('due date');
   await fill(page, { Due: '2020-01-31' });
   await press(page, 'Save draft');
-  await expect(page.getByRole('alert')).toContainText('Quantity');
+  await expect(page.getByRole('alert')).toContainText('Check the quantity');
   await fill(page, { 'Quantity 1': '2.5' });
   await press(page, 'Save draft');
 

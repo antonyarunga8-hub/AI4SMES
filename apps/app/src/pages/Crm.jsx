@@ -5,13 +5,16 @@ import { countries, countryName, currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
 import { noteKinds, roles, stages } from '../texts.js';
 import { Unpaid } from './Finance.jsx';
+import { PurchasingTabs, SupplierHistory } from './Purchasing.jsx';
 import { Confirm, Field, Form, Link, Loading, Notice, Title, useAction, useLoaded } from '../ui.jsx';
 
 const KINDS = {
   contacts: { one: 'contact', field: 'contactId', add: 'Add contact' },
   companies: { one: 'company', field: 'companyId', add: 'Add company' },
-  deals: { one: 'deal', field: 'dealId', add: 'Add deal' }
+  deals: { one: 'deal', field: 'dealId', add: 'Add deal' },
+  suppliers: { one: 'supplier', field: 'supplierId', add: 'Add supplier' }
 };
+const mayManage = (business, kind) => business.can.includes(kind === 'suppliers' ? 'purchasing.manage' : 'records.manage');
 const addressOf = (kind, id) => `/${KINDS[kind].one}?id=${id}`;
 
 function Fields({ kind, business, record = {}, me }) {
@@ -34,6 +37,22 @@ function Fields({ kind, business, record = {}, me }) {
       {text('phone', 'Phone', { type: 'tel' })}
       {text('source', 'Source', { maxLength: 100, hint: 'Where they came from, for example a referral.' })}
       <Picker label="Company" name="companyId" kind="companies" business={business} chosen={record.company} />
+    </Columns>
+  );
+  if (kind === 'suppliers') return (
+    <Columns>
+      {text('name', 'Name', { required: true })}
+      {text('category', 'Category', { maxLength: 100, hint: 'For example packaging or cleaning.' })}
+      <Field label="Products and services" name="offers" multiline maxLength={2000} defaultValue={record.offers ?? ''} />
+      {text('paymentTerms', 'Payment terms', { maxLength: 300, hint: 'For example 30 days after the invoice.' })}
+      {text('contactName', 'Contact person')}
+      {text('email', 'Email', { type: 'email' })}
+      {text('phone', 'Phone', { type: 'tel' })}
+      {text('website', 'Website', { inputMode: 'url' })}
+      {text('city', 'City', { maxLength: 100 })}
+      <Field label="Country" name="countryCode" options={countries} choose="No country" defaultValue={record.countryCode ?? ''} />
+      {mayManage(business, kind) && <Field label="Checked on" name="checkedOn" type="date" max={today()} defaultValue={record.checkedOn ?? ''} hint="Only if you checked yourself that this supplier is real. The app cannot do that." />}
+      {mayManage(business, kind) && text('checkNote', 'How you checked', { maxLength: 300, hint: 'For example a visit, or an official register.' })}
     </Columns>
   );
   const members = people(business);
@@ -60,6 +79,7 @@ function Facts({ kind, business, record }) {
   const link = (to, item) => item && <Link to={addressOf(to, item.id)}>{item.name}</Link>;
   const facts = {
     companies: () => [['Website', record.website], ['Email', record.email], ['Phone', record.phone], ['City', record.city], ['Country', record.countryCode && countryName(record.countryCode)]],
+    suppliers: () => [['Category', record.category], ['Products and services', record.offers], ['Payment terms', record.paymentTerms], ['Contact person', record.contactName], ['Email', record.email], ['Phone', record.phone], ['Website', record.website], ['City', record.city], ['Country', record.countryCode && countryName(record.countryCode)]],
     contacts: () => [['Job title', record.jobTitle], ['Email', record.email], ['Phone', record.phone], ['Source', record.source], ['Company', link('companies', record.company)]],
     deals: () => [['Amount', record.amount && money(record)], ['Stage', stages[record.stage]], ['Why it was lost', record.lostReason], ['Expected close', record.expectedClose && dayText(record.expectedClose)], ['Source', record.source],
       ['Responsible', personName(business, record.ownerId)], ['Company', link('companies', record.company)], ['Contact', link('contacts', record.contact)], ['Campaign that brought it', record.campaign && <Link to={`/campaign?id=${record.campaign.id}`}>{record.campaign.name}</Link>]]
@@ -95,6 +115,8 @@ export function Customers({ business, user }) {
   return <CustomerList key={kind} {...{ kind, business, user }} />;
 }
 
+export const Suppliers = (props) => <CustomerList {...props} kind="suppliers" />;
+
 function CustomerList({ kind, business, user }) {
   const { typed, setTyped, words } = useSearch();
   const [adding, setAdding] = useState(false);
@@ -103,9 +125,9 @@ function CustomerList({ kind, business, user }) {
   const { data, error } = useLoaded(() => recordsOf(business).list(kind, { search: words, page, archived: archived ? 1 : 0 }), `${words}|${page}|${archived}`);
   return (
     <>
-      <Title>Customers</Title>
+      <Title>{kind === 'suppliers' ? 'Suppliers' : 'Customers'}</Title>
       <div className="flex flex-wrap items-center gap-2">
-        {['contacts', 'companies'].map((other) => <Link key={other} to={`/customers?show=${other}`} aria-current={other === kind ? 'true' : undefined} className={`button ${other === kind ? 'button-main' : 'button-plain'}`}>{other === 'contacts' ? 'Contacts' : 'Companies'}</Link>)}
+        {kind === 'suppliers' ? <PurchasingTabs current="/suppliers" /> : ['contacts', 'companies'].map((other) => <Link key={other} to={`/customers?show=${other}`} aria-current={other === kind ? 'true' : undefined} className={`button ${other === kind ? 'button-main' : 'button-plain'}`}>{other === 'contacts' ? 'Contacts' : 'Companies'}</Link>)}
         <span className="flex-1" />
         {!adding && business.can.includes('records.write') && <button type="button" className="button button-main" onClick={() => setAdding(true)}>{KINDS[kind].add}</button>}
       </div>
@@ -124,22 +146,22 @@ function CustomerList({ kind, business, user }) {
             {data.items.map((item) => (
               <li key={item.id} className="flex flex-col gap-0.5 py-3 sm:flex-row sm:justify-between sm:gap-6">
                 <Link to={addressOf(kind, item.id)} className="link min-w-0 break-words">{item.name}</Link>
-                <span className="muted min-w-0 break-words text-sm">{[item.company?.name, item.city, item.countryCode && countryName(item.countryCode), item.email ?? item.phone].filter(Boolean).join(' · ')}</span>
+                <span className="muted min-w-0 break-words text-sm">{[item.company?.name, item.category, item.city, item.countryCode && countryName(item.countryCode), item.email ?? item.phone, kind === 'suppliers' && item.checkedOn && 'checked'].filter(Boolean).join(' · ')}</span>
               </li>
             ))}
           </ul>
           <Pages {...data} onPage={setPage} />
         </>
       )}
-      {business.can.includes('records.manage') && <p className="mt-6 text-sm"><Link to="/import">Bring leads over from the demo</Link></p>}
-      {business.can.includes('records.manage') && !archived && data?.total > 0 && <p className="mt-3 text-sm"><a className="link" href={recordsOf(business).exportAddress(kind)} download>Download all {kind} as CSV</a></p>}
+      {kind !== 'suppliers' && business.can.includes('records.manage') && <p className="mt-6 text-sm"><Link to="/import">Bring leads over from the demo</Link></p>}
+      {mayManage(business, kind) && !archived && data?.total > 0 && <p className="mt-3 text-sm"><a className="link" href={recordsOf(business).exportAddress(kind)} download>Download all {kind} as CSV</a></p>}
     </>
   );
 }
 
 function Task({ task, business, onChange }) {
   const { busy, error, run } = useAction();
-  const subject = [['deals', task.deal], ['contacts', task.contact], ['companies', task.company]].find(([, item]) => item);
+  const subject = [['deals', task.deal], ['contacts', task.contact], ['companies', task.company], ['suppliers', task.supplier]].find(([, item]) => item);
   const late = !task.doneAt && task.dueOn && task.dueOn < today();
   return (
     <li className="py-3">
@@ -239,18 +261,18 @@ const Related = ({ kind, items }) => (items.length
   ? <ul className="space-y-2">{items.map((item) => <li key={item.id} className="break-words"><Link to={addressOf(kind, item.id)}>{item.name}</Link>{item.stage && <span className="muted text-sm"> · {stages[item.stage]}{item.amount && ` · ${money(item)}`}</span>}</li>)}</ul>
   : <p className="muted text-sm">None yet.</p>);
 
-/** One contact, company or deal, with everything that belongs to it. */
+/** One contact, company, deal or supplier, with everything that belongs to it. */
 export function Record({ kind, business, user }) {
   const id = useAddress().value('id') ?? '';
   const records = recordsOf(business);
   const { data, error, reload } = useLoaded(() => records.one(kind, id), `${kind}|${id}`);
   const [saved, setSaved] = useState(null);
-  const back = <p className="mb-4 text-sm"><Link to={kind === 'deals' ? '/deals' : `/customers?show=${kind}`}>Back to {kind}</Link></p>;
+  const back = <p className="mb-4 text-sm"><Link to={{ deals: '/deals', suppliers: '/suppliers' }[kind] ?? `/customers?show=${kind}`}>Back to {kind}</Link></p>;
   if (error) return <>{back}<Title>Not available</Title><Problem error={error} /></>;
   if (data?.id !== id) return <Loading />;
   const subject = { [KINDS[kind].field]: id };
   const mayChange = business.can.includes('records.write');
-  const mayArchive = business.can.includes('records.manage') || (mayChange && data.createdById === userId(business, user));
+  const mayArchive = mayManage(business, kind) || (mayChange && data.createdById === userId(business, user));
   const mayAdd = mayChange && !data.archivedAt;
   const archive = (archived) => async () => { await records.change(kind, data, { archived }); setSaved(null); reload(); };
   return (
@@ -268,6 +290,7 @@ export function Record({ kind, business, user }) {
           {saved === id && <div className="mt-4"><Notice>Saved.</Notice></div>}
         </Section>
       ) : <Section title="Details"><Facts kind={kind} business={business} record={data} /></Section>}
+      {kind === 'suppliers' && <SupplierHistory supplier={data} business={business} />}
       {data.contacts && <Section title="Contacts"><Related kind="contacts" items={data.contacts} /></Section>}
       {data.deals && <Section title="Deals"><Related kind="deals" items={data.deals} /></Section>}
       <Section title="Open tasks">
@@ -327,7 +350,7 @@ export function Home({ user, business }) {
         {tasks.data?.total > 5 && <p className="mt-3 text-sm"><Link to="/tasks">All {tasks.data.total} tasks</Link></p>}
       </Section>
       {business.can.includes('finance.manage') && <Section title="Unpaid invoices"><Unpaid business={business} /></Section>}
-      <p className="muted mt-6 max-w-prose text-sm">Suppliers, AI and the other tools are not here yet.</p>
+      <p className="muted mt-6 max-w-prose text-sm">AI and the other tools are not here yet.</p>
       {business.can.includes('business.manage') && business.members.length === 1 && <Link to="/members" className="button button-main mt-5">Invite someone</Link>}
     </>
   );

@@ -31,7 +31,7 @@ const get = (path) => request('GET', path);
 const post = (path, body = {}) => request('POST', path, body);
 const business = (path, body) => post(`/auth/organization/${path}`, body);
 
-/** The records of one business: companies, contacts, deals, tasks, notes, invoices, expenses and content. */
+/** The records of one business: companies, contacts, deals, tasks, notes, invoices, expenses, purchases and content. */
 export function recordsOf({ id }) {
   const base = `/v1/businesses/${encodeURIComponent(id)}`;
   return {
@@ -45,6 +45,10 @@ export function recordsOf({ id }) {
     saveDraft: ({ id: draftId, updatedAt }, values) => request('PUT', `${base}/invoices/${draftId}`, { ...values, updatedAt }),
     /** Issues, voids or pays an invoice, or cancels one of its payments. */
     act: (invoice, action, values) => post(`${base}/invoices/${invoice.id}/${action}`, { ...values, updatedAt: invoice.updatedAt }),
+    savePurchase: ({ id: purchaseId, updatedAt }, values) => request('PUT', `${base}/purchases/${purchaseId}`, { ...values, updatedAt }),
+    /** Asks a supplier, writes down an answer or delivery, or chooses, approves, orders or cancels. */
+    buy: (purchase, action, values) => post(`${base}/purchases/${purchase.id}/${action}`, { ...values, updatedAt: purchase.updatedAt }),
+    supplierHistory: (supplierId) => get(`${base}/suppliers/${encodeURIComponent(supplierId)}/history`),
     pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
     /** Submits, approves, returns, publishes, plans or withdraws content, or restores one of its versions. */
     decide: (item, step, values) => post(`${base}/content/${item.id}/${step}`, { ...values, updatedAt: item.updatedAt }),

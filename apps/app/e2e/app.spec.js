@@ -33,7 +33,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
 
   // A member sees no settings, log or invitations, also not by address.
   const menu = ben.page.getByRole('navigation').getByRole('link');
-  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Content', 'Marketing', 'Members']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Purchasing', 'Content', 'Marketing', 'Members']);
   await ben.page.goto('/activity');
   await expect(ben.page).toHaveURL('/');
   await open(ben, 'Members');
@@ -55,7 +55,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await page.getByRole('button', { name: 'Save role' }).click();
   await expect(page.getByRole('button', { name: 'Save role' })).toHaveCount(0);
   await ben.page.reload();
-  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Invoices', 'Expenses', 'Content', 'Marketing', 'Members', 'Activity log', 'Settings']);
+  await expect(menu).toHaveText(['Home', 'Customers', 'Deals', 'Tasks', 'Invoices', 'Expenses', 'Purchasing', 'Content', 'Marketing', 'Members', 'Activity log', 'Settings']);
   await open(ben, 'Settings');
   await expect(ben.page.getByLabel('Country')).toHaveCount(0);
   await ben.page.getByLabel('Business name').fill('Berg & Co');
@@ -63,7 +63,7 @@ test('two people, two businesses and an invitation', async ({ person }) => {
   await expect(ben.page.getByText('Saved.')).toBeVisible();
   await open(ben, 'Members');
   await expect(ben.page.getByLabel('Role of Ada Berg')).toHaveCount(0);
-  await expect(ben.page.getByLabel('Role', { exact: true }).getByRole('option')).toHaveText(['Admin', 'Sales manager', 'Finance manager', 'Marketing manager', 'Member', 'Viewer']);
+  await expect(ben.page.getByLabel('Role', { exact: true }).getByRole('option')).toHaveText(['Admin', 'Sales manager', 'Finance manager', 'Marketing manager', 'Purchasing manager', 'Member', 'Viewer']);
 
   // Ada corrects the currency, and the log says who did what.
   await page.reload();
@@ -367,6 +367,41 @@ test('every screen fits, can be used with a keyboard and has names for its contr
     if (name === 'content') await expect(page.getByRole('main')).toContainText(long);
     await check(name);
   }
+  await page.goto('/suppliers');
+  await page.getByRole('button', { name: 'Add supplier' }).click();
+  for (const [label, value] of Object.entries({ Name: long, Category: long, 'Checked on': '2026-01-05', 'How you checked': long })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('add-supplier');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { name: long, level: 1 })).toBeVisible();
+  await page.goto('/edit-purchase');
+  for (const [label, value] of Object.entries({ 'What you want to buy': long, 'Where it should be delivered': long, 'Description 1': long, 'Quantity 1': '999999999.999', 'Unit 1': 'x'.repeat(30) })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('edit-purchase');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByLabel('Supplier', { exact: true }).fill('Rechts');
+  await page.getByRole('button', { name: long, exact: true }).click();
+  await page.getByRole('button', { name: 'Add to the list' }).click();
+  await page.getByRole('button', { name: /^Write down the answer/ }).click();
+  await page.getByText('Text for your message to suppliers').click();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('purchase-answer');
+  for (const [label, value] of Object.entries({ 'Total price': '999999999999.99', 'They deliver on': '2030-01-31', 'Terms and remarks': long })) await page.getByLabel(label, { exact: true }).fill(value);
+  await page.getByRole('button', { name: 'Save the answer' }).click();
+  await page.getByRole('button', { name: /^Choose/ }).click();
+  for (const name of ['Approve', 'Yes, approve', 'Write the order', 'Yes, write it']) await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Purchase order' })).toContainText('999,999,999,999.99');
+  await page.getByRole('button', { name: 'Write down a delivery' }).click();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('purchase-order');
+  for (const name of ['purchases', 'suppliers']) {
+    await page.goto(`/${name}`);
+    await expect(page.getByRole('main')).toContainText(long);
+    await check(name);
+  }
+  await page.getByRole('link', { name: long }).click();
+  await expect(page.getByRole('region', { name: 'Buying from them' })).toContainText('chosen, ordered');
+  await check('supplier');
   await page.goto('/');
   await expect(page.getByRole('main')).toContainText('999,999,999,999.99');
   await check('home-with-deals');
