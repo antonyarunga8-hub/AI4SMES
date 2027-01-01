@@ -112,6 +112,7 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Purchasing**: suppliers, and purchases that go from the first idea to a complete delivery. People write down whom they asked and what each supplier answered. The app marks the lowest price in each currency and the earliest delivery, and asks for a reason if a cheaper quote is not taken. A purchase needs an approval before it becomes a numbered order, which can be printed and no longer changed. The app finds, checks and contacts no supplier, and pays nobody
 - **Campaigns from the demo**: each becomes a draft post without a day, because the demo posted nothing
 - **Request limit**: one person can send 300 requests a minute, whatever device they use
+- **Your data**: an owner can download everything the business has saved as one zip file, with all records as spreadsheets and JSON, and all images and documents. It is not encrypted, and the app cannot read it back in yet
 - **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
 
 The app does not send invoices, collect money or know the tax rules of any country. Double-entry accounts and tax returns are not built yet. Neither are own domains, AI, reminders by email, automation beyond adding tasks, integrations and mobile apps.
@@ -132,6 +133,7 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `GET …/<kind>/<id>/merge?from=<id>`, `POST …/<kind>/<id>/merge` | For `companies` and `contacts`. The first says what would move. The second moves it, with `fromId`, `updatedAt` and `fromUpdatedAt` of the two records, and `take`, the fields to take over |
 | `POST …/import/<kind>/check`, `POST …/import/<kind>` | 1 to 1000 `rows` of `companies` or `contacts`, for those who may export them. A contact has `company`, a name. The check answers for each row with its `problems` and the record or earlier row that is the `same`, and saves nothing |
 | `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses, issued invoices or credit notes, for those who see finance. Suppliers, for those who approve purchases |
+| `GET …/everything`, `GET …/everything/download` | For owners. The first says how large the files are, the second is a zip file with everything. One at a time for each business, and it is written into the activity log |
 | `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid`, `refund`, `credited` or `void`. `today` is the person's own date |
 | `POST …/invoices`, `PUT …/invoices/<id>` | Saves a draft with its `lines`. The server works out every total |
 | `POST …/invoices/<id>/issue` | Gives it the next number and fixes it |

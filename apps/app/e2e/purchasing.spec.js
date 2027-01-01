@@ -252,6 +252,8 @@ test('a budget shows what is left, and the report what was ordered', async ({ pe
   await expect(part).toContainText('That is more than what is left.');
   await picture(page, info, 'purchase-over-budget');
   for (const name of ['Approve', 'Yes, approve', 'Write the order', 'Yes, write it']) await press(page, name);
+  // The budget is shown before the order is written, so wait for the order itself.
+  await expect(page.getByRole('region', { name: 'Purchase order' })).toBeVisible();
   await expect(part).toContainText('EUR 20.50 over of EUR 100.00');
   await part.getByRole('link', { name: 'Ingredients' }).click();
   const left = page.getByRole('region', { name: 'What is left' });

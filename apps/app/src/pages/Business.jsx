@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, recordsOf } from '../api.js';
 import { countries, countryName, currencies } from '../regions.js';
 import { navigate, useAddress } from '../router.js';
 import { describe, errorText, roles } from '../texts.js';
-import { Confirm, Field, Form, Link, Loading, Notice, Title, useAction, useLoaded } from '../ui.jsx';
+import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useAction, useLoaded } from '../ui.jsx';
+import { sizeText } from './Files.jsx';
 
 export function Choose({ businesses, onSwitch }) {
   const { busy, error, run } = useAction();
@@ -162,6 +163,28 @@ export function Members({ user, business, onChange }) {
   );
 }
 
+/** One file with every record, image and document, for the owner to keep. */
+function Everything({ business }) {
+  const [started, setStarted] = useState(null);
+  const records = recordsOf(business);
+  const download = async () => {
+    setStarted(null);
+    // Asked first, because a download that is refused cannot say why.
+    const { files, size } = await records.everything();
+    window.location.assign(records.everythingAddress);
+    setStarted(files ? `The download has started. It includes ${files} ${files === 1 ? 'file' : 'files'} with ${sizeText(size)}${size > 1e7 ? ', so it can take a while' : ''}.` : 'The download has started.');
+  };
+  return (
+    <section className="card mt-6 max-w-xl space-y-4" aria-label="Your data">
+      <h2 className="text-lg font-bold">Your data</h2>
+      <p className="text-sm">Download everything this business has saved as one zip file: all records as spreadsheets, and all images and documents. Archived records are included.</p>
+      <p className="muted text-sm">It contains personal data and amounts, and is not encrypted, so keep it in a safe place. The app cannot read it back in yet. Only owners can download it, and the activity log shows that they did.</p>
+      <Step label="Download everything" run={download} />
+      {started && <Notice>{started}</Notice>}
+    </section>
+  );
+}
+
 export function Settings({ business, onChange }) {
   const [saved, setSaved] = useState(false);
   const owner = business.role === 'owner';
@@ -177,6 +200,7 @@ export function Settings({ business, onChange }) {
         {!owner && <p className="muted text-sm">Country: {countryName(business.countryCode)}. Currency: {business.currency}. Only an owner can change these.</p>}
         {saved && <Notice>Saved.</Notice>}
       </section>
+      {owner && <Everything key={`${business.id}-data`} business={business} />}
     </>
   );
 }

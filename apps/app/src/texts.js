@@ -85,6 +85,8 @@ const errors = {
   TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
   STORAGE_FULL: 'The storage of this business is full. Delete files or documents that nobody needs.',
   LIST_TOO_LARGE: 'This list is too large for one time. Split it into smaller files, each with the line of column names.',
+  DOWNLOAD_RUNNING: 'Another download is still running. Wait until it is finished, then try again.',
+  TOO_MANY_FILES: 'There are too many files for one download.',
   TOO_MANY_BUDGETS: 'There can be at most 200 budgets. Archive one first.',
   TOO_MANY_DOCUMENTS: 'There can be at most 50 documents here. Delete one first.',
   FILE_IN_USE: 'A text or post still shows this file. Reload the page to see which one.',
@@ -186,6 +188,7 @@ export function describe({ action, actor, actorType, subject, changedFields }) {
   const what = {
     'organization.created': 'created the business',
     'organization.updated': `changed the ${changedFields.map((field) => fields[field] ?? field).join(' and ')} of the business`,
+    'organization.downloaded': 'downloaded everything the business has saved',
     'member.joined': 'joined',
     'member.left': 'left',
     'member.removed': `removed ${whom}`,

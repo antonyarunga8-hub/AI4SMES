@@ -43,7 +43,9 @@ export async function createTestDatabase() {
     const { setupUrl, loginUrl, appUrl } = await prepareDatabase(server.url, name, Object.fromEntries(ACCOUNTS.map((account) => [account, newPassword()])));
     setup = new pg.Client({ connectionString: setupUrl });
     await setup.connect();
-    return { setup, loginUrl, appUrl, stop, prisma: (...args) => prisma(setupUrl, ...args) };
+    // The server's own administrator sees every row, whatever the rules of a table say.
+    const adminUrl = Object.assign(new URL(server.url), { pathname: `/${name}` }).href;
+    return { setup, adminUrl, loginUrl, appUrl, stop, prisma: (...args) => prisma(setupUrl, ...args) };
   } catch (error) {
     await stop();
     throw error;

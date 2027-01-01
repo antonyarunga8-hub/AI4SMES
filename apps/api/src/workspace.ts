@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { abilitiesOf, type Ability } from './access.js';
-import { NotAMember, asMember, type Database, type Transaction } from './database.js';
+import { NotAMember, asMember, type Database, type Transaction, type TransactionOptions } from './database.js';
 
 export const DATABASE = Symbol('database');
 
@@ -12,9 +12,9 @@ export type Work = { t: Transaction; role: string; organizationId: string; userI
 export class Workspace {
   constructor(@Inject(DATABASE) private readonly database: Database) {}
 
-  async run<T>({ user }: CurrentSession, organizationId: string, work: (work: Work) => Promise<T>): Promise<T> {
+  async run<T>({ user }: CurrentSession, organizationId: string, work: (work: Work) => Promise<T>, options?: TransactionOptions): Promise<T> {
     try {
-      return await asMember(this.database, { organizationId, userId: user.id }, (t, role) => work({ t, role, organizationId, userId: user.id }));
+      return await asMember(this.database, { organizationId, userId: user.id }, (t, role) => work({ t, role, organizationId, userId: user.id }), options);
     } catch (error) {
       if (error instanceof NotAMember) throw new ForbiddenException('Choose a business you belong to.');
       throw error;

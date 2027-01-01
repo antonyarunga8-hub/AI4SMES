@@ -11,6 +11,7 @@ export const connect = (connectionString: string, max = 10) =>
 
 export type Database = ReturnType<typeof connect>;
 export type Transaction = Prisma.TransactionClient;
+export type TransactionOptions = { isolationLevel?: Prisma.TransactionIsolationLevel; timeout?: number };
 
 export class NotAMember extends Error {}
 
@@ -22,7 +23,8 @@ export class NotAMember extends Error {}
 export function asMember<T>(
   database: Database,
   { organizationId, userId }: { organizationId: string; userId: string },
-  work: (transaction: Transaction, role: string) => Promise<T>
+  work: (transaction: Transaction, role: string) => Promise<T>,
+  options?: TransactionOptions
 ): Promise<T> {
   return database.$transaction(async (transaction) => {
     // The database reads the person for the activity log.
@@ -33,5 +35,5 @@ export function asMember<T>(
     });
     if (!member) throw new NotAMember();
     return work(transaction, member.role);
-  });
+  }, options);
 }
