@@ -73,7 +73,7 @@ test('everything of one company moves to the other, and nothing is lost', async 
   const invoice = ok(await add('invoices', { companyId: from.id, issuedOn: '2026-12-01', dueOn: '2026-12-31', currency: 'EUR', lines: [{ description: 'Bread', quantity: '1', unitPrice: '10', taxRate: '0' }] }), 201);
 
   const look = ok(await ada.get(at(`companies/${keep.id}/merge?from=${from.id}`)));
-  assert.deepEqual(look.moves, { contacts: 1, deals: 1, tasks: 1, notes: 1 });
+  assert.deepEqual(look.moves, { contacts: 1, deals: 1, tasks: 1, notes: 1, documents: 0 });
   assert.deepEqual([look.keep.id, look.from.id], [keep.id, from.id]);
   assert.equal((await one('companies', from.id)).archivedAt, null);
 

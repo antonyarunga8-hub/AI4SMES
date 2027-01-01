@@ -4,14 +4,23 @@ import { Session } from '@thallesp/nestjs-better-auth';
 import { present } from './crm.js';
 import { needSpace, receive, sendFile } from './files.js';
 import { day, id, isId, line, oneOf, read, refuse, text, type Rules } from './input.js';
-import { Workspace, can, need, type CurrentSession, type Work } from './workspace.js';
+import { Workspace, need, type CurrentSession, type Work } from './workspace.js';
 
 const MOST = 50;
 const rules: Rules = {
-  supplierId: { check: id }, purchaseId: { check: id }, name: { check: line(200), required: true }, note: { check: text(500) }, validUntil: { check: day },
+  supplierId: { check: id }, purchaseId: { check: id }, companyId: { check: id }, contactId: { check: id }, name: { check: line(200), required: true }, note: { check: text(500) }, validUntil: { check: day },
   kind: { check: oneOf('contract', 'quote', 'order', 'delivery', 'invoice', 'certificate', 'other'), required: true }
 };
-const about = { supplier: { select: { id: true, name: true } }, purchase: { select: { id: true, name: true } } };
+const named = { select: { id: true, name: true } };
+const about = { supplier: named, purchase: named, company: named, contact: named };
+/** What a document can belong to, and who may delete the documents that others added there. */
+const OWNERS = {
+  supplierId: { model: 'supplier', ability: 'purchasing.manage' },
+  purchaseId: { model: 'purchase', ability: 'purchasing.manage' },
+  companyId: { model: 'company', ability: 'records.manage' },
+  contactId: { model: 'contact', ability: 'records.manage' }
+} as const;
+type Owner = keyof typeof OWNERS;
 const omit = { data: true } as const;
 
 async function find({ t, organizationId }: Work, documentId: string) {
@@ -20,23 +29,26 @@ async function find({ t, organizationId }: Work, documentId: string) {
   return found;
 }
 
-/** The one supplier or purchase that a document belongs to. */
-function subject({ supplierId, purchaseId }: Record<string, unknown>): { supplierId: string } | { purchaseId: string } {
-  if (isId(supplierId) && !purchaseId) return { supplierId };
-  if (isId(purchaseId) && !supplierId) return { purchaseId };
-  return refuse('MISSING_FIELD', 'supplierId', 'Choose one supplier or one purchase.');
+/** The one record that a document belongs to: the name of its field, and its id. */
+function subject(query: Record<string, unknown>): [Owner, string] {
+  const given = (Object.keys(OWNERS) as Owner[]).filter((field) => query[field]);
+  const value = query[given[0]];
+  if (given.length === 1 && isId(value)) return [given[0], value];
+  return refuse('MISSING_FIELD', given[0] ?? 'supplierId', 'Choose one supplier, purchase, company or contact.');
 }
 
-/** Papers of suppliers and purchases. Everyone in the business can read them, as they can read the purchase. They are never public. */
+/** Papers of suppliers, purchases and customers. Everyone in the business can read them, as they can read those records. They are never public. */
 @Controller('api/v1/businesses/:business/documents')
 export class DocumentController {
   constructor(@Inject(Workspace) private readonly workspace: Workspace) {}
 
   @Get()
   list(@Session() session: CurrentSession, @Param('business') business: string, @Query() query: Record<string, unknown>) {
-    return this.workspace.run(session, business, async ({ t, organizationId }) => ({
-      items: present(await t.document.findMany({ where: { organizationId, ...subject(query) }, omit, orderBy: { id: 'desc' }, take: MOST }))
-    }));
+    return this.workspace.run(session, business, async ({ t, organizationId }) => {
+      const [field, value] = subject(query);
+      // All of them: two customers that were merged can have more than the limit together.
+      return { items: present(await t.document.findMany({ where: { organizationId, [field]: value }, omit, orderBy: { id: 'desc' } })) };
+    });
   }
 
   @Get(':id')
@@ -54,23 +66,27 @@ export class DocumentController {
   /** The body is the file itself. What people say about it is in the address. */
   @Post()
   async add(@Session() session: CurrentSession, @Param('business') business: string, @Query() query: Record<string, unknown>, @Req() request: IncomingMessage) {
-    const { supplierId: _, purchaseId: __, ...values } = read(query, rules, true);
-    const owner = subject(query);
-    // Checked before the server reads the file, and again below.
-    const mayAdd = async (work: Work) => {
+    const values = read(query, rules, true);
+    const [field, value] = subject(query);
+    // Checked before the server reads the file, and again below. Returns the id of the record.
+    const mayAdd = async (work: Work): Promise<string> => {
       need(work, 'records.write');
       const { t, organizationId } = work;
-      const exists = 'supplierId' in owner ? await t.supplier.findFirst({ where: { organizationId, id: owner.supplierId, archivedAt: null } }) : await t.purchase.findFirst({ where: { organizationId, id: owner.purchaseId } });
-      if (!exists) refuse('INVALID_FIELD', Object.keys(owner)[0], 'This record does not exist.');
-      if (await t.document.count({ where: { organizationId, ...owner } }) >= MOST) throw new ConflictException({ code: 'TOO_MANY_DOCUMENTS', message: `There can be at most ${MOST} documents here.` });
+      const look = (recordId: string) => (t[OWNERS[field].model] as any).findFirst({ where: { organizationId, id: recordId } });
+      let owner = await look(value);
+      // Someone may still have a screen open from before two customers were merged.
+      while (owner?.mergedIntoId) owner = await look(owner.mergedIntoId);
+      if (!owner || owner.archivedAt) return refuse('INVALID_FIELD', field, 'This record does not exist.');
+      if (await t.document.count({ where: { organizationId, [field]: owner.id } }) >= MOST) throw new ConflictException({ code: 'TOO_MANY_DOCUMENTS', message: `There can be at most ${MOST} documents here.` });
+      return owner.id;
     };
     await this.workspace.run(session, business, mayAdd);
     const { type, data } = await receive(request);
     return this.workspace.run(session, business, async (work) => {
-      await mayAdd(work);
+      const ownerId = await mayAdd(work);
       await needSpace(work, data.length);
       const { t, organizationId, userId } = work;
-      return present(await t.document.create({ data: { ...values, ...owner, type, data: new Uint8Array(data), size: data.length, organizationId, createdById: userId } as never, omit }));
+      return present(await t.document.create({ data: { ...values, [field]: ownerId, type, data: new Uint8Array(data), size: data.length, organizationId, createdById: userId } as never, omit }));
     });
   }
 
@@ -79,10 +95,11 @@ export class DocumentController {
   remove(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') documentId: string) {
     return this.workspace.run(session, business, async (work) => {
       need(work, 'records.write');
-      const { id: found, createdById } = await find(work, documentId);
-      if (createdById !== work.userId && !can(work, 'purchasing.manage')) need(work, 'purchasing.manage', 'Your role lets you delete only what you added.');
-      await work.t.document.delete({ where: { id: found }, select: { id: true } });
-      return { id: found };
+      const found = await find(work, documentId);
+      const { ability } = OWNERS[(Object.keys(OWNERS) as Owner[]).find((field) => found[field])!];
+      if (found.createdById !== work.userId) need(work, ability, 'Your role lets you delete only what you added.');
+      await work.t.document.delete({ where: { id: found.id }, select: { id: true } });
+      return { id: found.id };
     });
   }
 }

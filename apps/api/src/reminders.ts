@@ -186,13 +186,15 @@ export class ReminderController {
         await add('review_texts', 'content', { ...mine, status: 'review' });
         await add('review_posts', 'post', { ...mine, status: 'review' });
       }
+      const soon = new Date(+today + 30 * DAY);
+      const ending = { organizationId, validUntil: { gte: today, lte: soon } };
       if (purchasing) {
         await add('review_purchases', 'purchase', { organizationId, status: 'review' });
         // The day a supplier promised counts more than the day it was needed.
         await add('late_orders', 'purchase', { organizationId, status: 'ordered', OR: [{ quote: { is: { deliverOn: { lt: today } } } }, { neededOn: { lt: today }, quote: { is: { deliverOn: null } } }] });
-        const soon = new Date(+today + 30 * DAY);
-        await add('ending_documents', 'document', { organizationId, validUntil: { gte: today, lte: soon }, OR: [{ supplier: { is: { archivedAt: null } } }, { purchase: { is: { status: { not: 'cancelled' } } } }] }, 'validUntil');
+        await add('ending_documents', 'document', { ...ending, OR: [{ supplier: { is: { archivedAt: null } } }, { purchase: { is: { status: { not: 'cancelled' } } } }] }, 'validUntil');
       }
+      if (can(work, 'records.manage')) await add('ending_customer_documents', 'document', { ...ending, OR: [{ company: { is: { archivedAt: null } } }, { contact: { is: { archivedAt: null } } }] }, 'validUntil');
       return groups;
     });
   }

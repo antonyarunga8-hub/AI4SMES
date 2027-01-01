@@ -75,6 +75,7 @@ const pages = [
   { path: '/purchase-budget', under: '/purchases', Page: PurchaseBudget },
   { path: '/purchase-report', under: '/purchases', Page: PurchaseReport },
   { path: '/document', under: '/purchases', Page: OneDocument },
+  { path: '/customer-document', under: '/customers', Page: OneDocument },
   { path: '/suppliers', under: '/purchases', Page: Suppliers },
   { path: '/supplier', under: '/purchases', Page: Record, kind: 'suppliers' },
   { path: '/quote', under: '/quotes', Page: Quote },
