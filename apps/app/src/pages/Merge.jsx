@@ -11,7 +11,7 @@ const KINDS = {
   contacts: { one: 'contact', screen: '/contact', fields: ['name', 'jobTitle', 'email', 'phone', 'source', 'companyId'] }
 };
 const shown = (record, field) => (field === 'companyId' ? record.company?.name : field === 'countryCode' ? record.countryCode && countryName(record.countryCode) : record[field]) ?? '';
-const MOVES = { contacts: ['contact', 'contacts'], deals: ['deal', 'deals'], tasks: ['task', 'tasks'], notes: ['entry in the history', 'entries in the history'] };
+const MOVES = { contacts: ['contact', 'contacts'], deals: ['deal', 'deals'], tasks: ['task', 'tasks'], notes: ['entry in the history', 'entries in the history'], documents: ['document', 'documents'] };
 const listed = (parts) => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]);
 
 /** Two records of the same customer become one: choose the other, choose which stays, look, then merge. */
@@ -85,7 +85,7 @@ function Choice({ kind, business, id, other }) {
       </Section>
       <Section title="What happens">
         <ul className="list-disc space-y-2 break-words pl-5 text-sm">
-          <li>{parts.length ? `${listed(parts)} of ${from.name} ${Object.values(moves).reduce((a, b) => a + b) === 1 ? 'moves' : 'move'} to ${keep.name}. Archived and finished ones are included.` : `${from.name} has no deals, tasks or history to move.`}</li>
+          <li>{parts.length ? `${listed(parts)} of ${from.name} ${Object.values(moves).reduce((a, b) => a + b) === 1 ? 'moves' : 'move'} to ${keep.name}. Archived and finished ones are included.` : `${from.name} has no deals, tasks, history or documents to move.`}</li>
           <li>{from.name} is archived, not deleted. You can restore it, but what was moved stays with {keep.name}.</li>
           <li>Invoices and quotes stay exactly as they were written.</li>
         </ul>

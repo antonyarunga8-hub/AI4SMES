@@ -37,7 +37,7 @@ function AddDocument({ business, subject, onAdded }) {
   );
 }
 
-/** The papers of one supplier or purchase. */
+/** The papers of one supplier, purchase, company or contact. */
 export function Documents({ business, subject, mayAdd }) {
   const [adding, setAdding] = useState(false);
   const { data, error, reload } = useLoaded(() => recordsOf(business).list('documents', subject), JSON.stringify(subject));
@@ -49,7 +49,7 @@ export function Documents({ business, subject, mayAdd }) {
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
           {data.items.map((item) => (
             <li key={item.id} className="py-3 [overflow-wrap:anywhere]">
-              <Link to={`/document?id=${item.id}`}>{item.name}</Link>
+              <Link to={`${item.companyId || item.contactId ? '/customer-document' : '/document'}?id=${item.id}`}>{item.name}</Link>
               <p className="muted text-sm">{[documentKinds[item.kind], validity(item), `added on ${timeText(item.createdAt)}`].filter(Boolean).join(' · ')}</p>
             </li>
           ))}
@@ -75,8 +75,9 @@ export function OneDocument({ business, user }) {
   const { data: item, error } = useLoaded(() => records.one('documents', id), id);
   if (error) return <><Title>Not available</Title><Problem error={error} /></>;
   if (item?.id !== id) return <Loading />;
-  const [owner, home] = item.supplier ? [item.supplier, `/supplier?id=${item.supplier.id}`] : [item.purchase, `/purchase?id=${item.purchase.id}`];
-  const mayDelete = business.can.includes('purchasing.manage') || (business.can.includes('records.write') && item.createdById === userId(business, user));
+  const place = ['supplier', 'purchase', 'company', 'contact'].find((name) => item[name]);
+  const [owner, home] = [item[place], `/${place}?id=${item[place].id}`];
+  const mayDelete = business.can.includes(['company', 'contact'].includes(place) ? 'records.manage' : 'purchasing.manage') || (business.can.includes('records.write') && item.createdById === userId(business, user));
   const address = records.documentAddress(id);
   return (
     <>

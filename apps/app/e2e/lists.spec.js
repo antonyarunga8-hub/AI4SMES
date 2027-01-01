@@ -120,6 +120,16 @@ test('a customer saved twice becomes one', async ({ person }, info) => {
   await press(page, 'Add to history');
   await expect(page.getByText('She ordered rye bread')).toBeVisible();
 
+  const documents = page.getByRole('region', { name: 'Documents' });
+  await press(page, 'Add a document');
+  await documents.getByLabel('Image or PDF').setInputFiles({ name: 'signed.png', mimeType: 'image/png', buffer: await page.screenshot() });
+  await documents.getByLabel('Type', { exact: true }).selectOption('Quote');
+  await documents.getByLabel('Name', { exact: true }).fill('Signed quote');
+  await documents.getByLabel('Valid until').fill(new Date(Date.now() + 864e6).toISOString().slice(0, 10));
+  await press(page, 'Save document');
+  await expect(documents).toContainText('valid until');
+  await picture(page, info, 'customer-documents');
+
   await page.getByRole('link', { name: 'Saved twice? Merge with another contact' }).click();
   const pick = async (words, name) => { await page.getByLabel('Other contact').fill(words); await page.getByRole('button', { name }).click(); await press(page, 'Continue'); };
   await pick('E. L', /^E\. Lang/);
@@ -127,10 +137,10 @@ test('a customer saved twice becomes one', async ({ person }, info) => {
   await press(page, 'Clear other contact');
   await pick('Eva', /^Eva Lang/);
   const what = page.getByRole('region', { name: 'What happens' });
-  await expect(what).toContainText('Eva Lang has no deals, tasks or history to move.');
+  await expect(what).toContainText('Eva Lang has no deals, tasks, history or documents to move.');
   // The other one should stay.
   await page.getByRole('radio', { name: /^Eva Lang/ }).check();
-  await expect(what).toContainText('1 entry in the history of E. Lang moves to Eva Lang.');
+  await expect(what).toContainText('1 entry in the history and 1 document of E. Lang move to Eva Lang.');
   const values = page.getByRole('region', { name: 'Values' });
   await expect(values).toContainText('030 111');
   await expect(values).toContainText('North Mill');
@@ -146,6 +156,19 @@ test('a customer saved twice becomes one', async ({ person }, info) => {
   const history = page.getByRole('region', { name: 'History' });
   await expect(history).toContainText('She ordered rye bread');
   await expect(history).toContainText('Email: eva@new.example');
+  // The document came along. The home page shows it before it ends.
+  await expect(documents.getByRole('link', { name: 'Signed quote' })).toBeVisible();
+  await open(ada, 'Home');
+  const waiting = page.getByRole('region', { name: 'Needs your attention' });
+  await expect(waiting).toContainText('Customer documents that end soon (1)');
+  await waiting.getByRole('link', { name: 'Signed quote' }).click();
+  await expect(page.getByRole('img', { name: 'Signed quote' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Eva Lang' }).click();
+  await documents.getByRole('link', { name: 'Signed quote' }).click();
+  await press(page, 'Delete');
+  await press(page, 'Yes, delete it');
+  await expect(page.getByRole('heading', { name: 'Eva Lang', level: 1 })).toBeVisible();
+  await expect(documents).toContainText('None yet.');
   await page.getByRole('link', { name: 'Back to contacts' }).click();
   await expect(page.getByText('1 contact', { exact: true })).toBeVisible();
   await page.getByLabel('Archived only').check();

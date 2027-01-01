@@ -179,6 +179,7 @@ model company {
   tasks             task[]
   invoices          invoice[]
   notes             note[]
+  documents         document[]
   offers            offer[]
   recurringInvoices recurringInvoice[]
 
@@ -209,6 +210,7 @@ model contact {
   tasks             task[]
   invoices          invoice[]
   notes             note[]
+  documents         document[]
   offers            offer[]
   recurringInvoices recurringInvoice[]
 
@@ -681,8 +683,10 @@ model supplier {
 model document {
   id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String
-  supplierId     String?      @db.Uuid // either this
-  purchaseId     String?      @db.Uuid // or this
+  supplierId     String?      @db.Uuid // one of these four
+  purchaseId     String?      @db.Uuid
+  companyId      String?      @db.Uuid // only these two can change, when a customer is merged
+  contactId      String?      @db.Uuid
   kind           String // contract, quote, order, delivery, invoice, certificate or other
   name           String
   note           String?
@@ -695,9 +699,13 @@ model document {
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   supplier       supplier?    @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
   purchase       purchase?    @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict)
+  company        company?     @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
+  contact        contact?     @relation(fields: [organizationId, contactId], references: [organizationId, id], onDelete: Restrict)
 
   @@index([organizationId, supplierId])
   @@index([organizationId, purchaseId])
+  @@index([organizationId, companyId])
+  @@index([organizationId, contactId])
   @@index([organizationId, validUntil])
 }
 

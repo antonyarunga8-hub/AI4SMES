@@ -9,8 +9,8 @@ type Row = Record<string, any>;
 
 /** What belongs to a customer, and moves with it. Invoices and quotes stay as they were written, and carry the customer's name themselves. */
 const MERGED = {
-  companies: { model: 'company', field: 'companyId', moves: { contacts: 'contact', deals: 'deal', tasks: 'task', notes: 'note' } },
-  contacts: { model: 'contact', field: 'contactId', moves: { deals: 'deal', tasks: 'task', notes: 'note' } }
+  companies: { model: 'company', field: 'companyId', moves: { contacts: 'contact', deals: 'deal', tasks: 'task', notes: 'note', documents: 'document' } },
+  contacts: { model: 'contact', field: 'contactId', moves: { deals: 'deal', tasks: 'task', notes: 'note', documents: 'document' } }
 } as const;
 const LABELS: Row = { name: 'Name', website: 'Website', email: 'Email', phone: 'Phone', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', company: 'Company' };
 

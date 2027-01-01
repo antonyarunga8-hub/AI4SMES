@@ -284,7 +284,7 @@ export function Record({ kind, business, user }) {
       {back}
       <Title intro={`Added by ${personName(business, data.createdById)}, ${timeText(data.createdAt)}`}>{data.name}</Title>
       {data.archivedAt && (
-        <div className="space-y-4"><Notice>{data.mergedInto ? <>This {KINDS[kind].one} was merged into <Link to={addressOf(kind, data.mergedInto.id)}>{data.mergedInto.name}</Link>. Its deals, tasks and history are there.</> : <>This {KINDS[kind].one} is archived. It is hidden from lists, and nothing was deleted.</>}</Notice>{mayArchive && <Confirm label="Restore" question={`Restore ${data.name}?${data.mergedInto ? ` What was moved stays with ${data.mergedInto.name}.` : ''}`} yes="Yes, restore" onYes={archive(false)} />}</div>
+        <div className="space-y-4"><Notice>{data.mergedInto ? <>This {KINDS[kind].one} was merged into <Link to={addressOf(kind, data.mergedInto.id)}>{data.mergedInto.name}</Link>. Its deals, tasks, history and documents are there.</> : <>This {KINDS[kind].one} is archived. It is hidden from lists, and nothing was deleted.</>}</Notice>{mayArchive && <Confirm label="Restore" question={`Restore ${data.name}?${data.mergedInto ? ` What was moved stays with ${data.mergedInto.name}.` : ''}`} yes="Yes, restore" onYes={archive(false)} />}</div>
       )}
       {mayAdd ? (
         <Section title="Details">
@@ -295,7 +295,7 @@ export function Record({ kind, business, user }) {
         </Section>
       ) : <Section title="Details"><Facts kind={kind} business={business} record={data} /></Section>}
       {kind === 'suppliers' && <SupplierHistory supplier={data} business={business} />}
-      {kind === 'suppliers' && <Documents business={business} subject={subject} mayAdd={mayAdd} />}
+      {kind !== 'deals' && <Documents business={business} subject={subject} mayAdd={mayAdd} />}
       {data.contacts && <Section title="Contacts"><Related kind="contacts" items={data.contacts} /></Section>}
       {data.deals && <Section title="Deals"><Related kind="deals" items={data.deals} /></Section>}
       {kind === 'deals' && <DealQuotes deal={data} business={business} />}

@@ -142,6 +142,61 @@ test('a paper that ends soon is shown to those who decide about purchases', asyn
   assert.equal(refused(await send({ supplierId: from.id }), 400).field, 'supplierId');
 });
 
+test('a customer has documents, and those who look after customers look after them', async () => {
+  const company = ok(await add('companies', { name: 'Berg Foods' }), 201);
+  const contact = ok(await add('contacts', { name: 'Eva Lang' }), 201);
+  const signed = ok(await send({ companyId: company.id, kind: 'quote', name: 'Signed', validUntil: inDays(20) }), 201);
+  const personal = ok(await send({ contactId: contact.id, name: 'Personal' }, { person: ben }), 201);
+  assert.deepEqual(ok(await ada.get(at(`documents?companyId=${company.id}`))).items.map(({ id }) => id), [signed.id]);
+  assert.deepEqual(ok(await ada.get(at(`documents?contactId=${contact.id}`))).items.map(({ id }) => id), [personal.id]);
+  assert.deepEqual(ok(await ada.get(at(`documents/${signed.id}`))).company, { id: company.id, name: 'Berg Foods' });
+  assert.equal(refused(await send({ companyId: company.id, contactId: contact.id }), 400).field, 'companyId');
+  assert.equal(refused(await send({ companyId: contact.id }), 400).field, 'companyId');
+  assert.equal(refused(await send({ companyId: company.id }, { person: cleo, to: cleo }), 400).field, 'companyId');
+
+  const waits = async (person) => ok(await person.get(at('attention'))).filter((group) => /document/.test(group.kind)).map(({ kind, items }) => [kind, items.map(({ name }) => name)]);
+  const papers = { supplierId: (await supplier('Papers')).id };
+  const theirs = ok(await send({ ...papers, name: 'Supply', validUntil: inDays(5) }), 201);
+  // Each role sees and deletes the papers of the records it looks after.
+  await role('purchasing_manager');
+  assert.deepEqual(await waits(ben), [['ending_documents', ['Supply']]]);
+  refused(await ben.go('DELETE', at(`documents/${signed.id}`), {}), 403, 'NOT_ALLOWED');
+  assert.equal((await as(ben, (t) => t.document.deleteMany({ where: { id: signed.id } }), ada)).count, 0);
+  await role('sales_manager');
+  assert.deepEqual(await waits(ben), [['ending_customer_documents', ['Signed']]]);
+  refused(await ben.go('DELETE', at(`documents/${theirs.id}`), {}), 403, 'NOT_ALLOWED');
+  assert.equal((await as(ben, (t) => t.document.deleteMany({ where: { id: theirs.id } }), ada)).count, 0);
+  ok(await ben.go('DELETE', at(`documents/${signed.id}`), {}));
+  ok(await ada.go('DELETE', at(`documents/${theirs.id}`), {}));
+
+  // Without the server, a document moves only to the record its customer was merged into.
+  const other = ok(await add('contacts', { name: 'Someone else' }), 201);
+  await assert.rejects(as(ada, (t) => t.document.updateMany({ where: { id: personal.id }, data: { contactId: other.id } })), /document_follows_merge|moves only when/);
+  await assert.rejects(as(ada, (t) => t.document.updateMany({ where: { id: personal.id }, data: { contactId: null, companyId: company.id } })), /document_follows_merge|moves only when/);
+  await role('member');
+  assert.equal((await as(ben, (t) => t.document.updateMany({ where: { id: personal.id }, data: { contactId: other.id } }), ada)).count, 0);
+  ok(await change('contacts', contact, { archived: true }));
+  assert.equal(refused(await send({ contactId: contact.id }), 400).field, 'contactId');
+});
+
+test('the documents of a merged customer move with it', async () => {
+  const [keep, from] = [ok(await add('companies', { name: 'Keep' }), 201), ok(await add('companies', { name: 'From' }), 201)];
+  const [one, two] = [ok(await send({ companyId: keep.id, name: 'One' }), 201), ok(await send({ companyId: from.id, name: 'Two' }, { person: ben }), 201)];
+  assert.equal(ok(await ada.get(at(`companies/${keep.id}/merge?from=${from.id}`))).moves.documents, 1);
+  const entries = (await actions()).length;
+  ok(await ada.go('POST', at(`companies/${keep.id}/merge`), { fromId: from.id, updatedAt: keep.updatedAt, fromUpdatedAt: from.updatedAt }), 201);
+  assert.equal((await actions()).slice(0, (await actions()).length - entries).some((action) => action.startsWith('document')), false);
+  const list = async ({ id }) => ok(await ada.get(at(`documents?companyId=${id}`))).items.map(({ name }) => name);
+  assert.deepEqual([await list(keep), await list(from)], [['Two', 'One'], []]);
+  const moved = ok(await ada.get(at(`documents/${two.id}`)));
+  assert.deepEqual([moved.company.id, moved.createdById, moved.createdAt], [keep.id, ben.id, two.createdAt]);
+  assert.equal((await ada.get(at(`documents/${two.id}/data`))).status, 200);
+  // A screen that was open before the merge still adds to the right place.
+  assert.equal(ok(await send({ companyId: from.id, name: 'Late' }), 201).companyId, keep.id);
+  assert.deepEqual(await list(keep), ['Late', 'Two', 'One']);
+  ok(await ada.go('DELETE', at(`documents/${one.id}`), {}));
+});
+
 test('an order can become an expense, and only finance sees it', async () => {
   const from = await supplier('West');
   let item = await priced(await buy(), from, '119.00');
