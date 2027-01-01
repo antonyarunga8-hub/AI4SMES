@@ -57,7 +57,7 @@ export function Picker({ label, name, kind, business, chosen }) {
           {words && data && (
             <ul className="space-y-1">
               {data.items.slice(0, 6).map((item) => (
-                <li key={item.id}><button type="button" className="button button-plain w-full justify-start text-left" onClick={() => setChoice(item)}>{item.name}{item.company && <span className="muted font-normal">{item.company.name}</span>}</button></li>
+                <li key={item.id}><button type="button" className="button button-plain w-full justify-start text-left [overflow-wrap:anywhere]" onClick={() => setChoice(item)}>{item.name}{item.company && <span className="muted font-normal">{item.company.name}</span>}</button></li>
               ))}
             </ul>
           )}
