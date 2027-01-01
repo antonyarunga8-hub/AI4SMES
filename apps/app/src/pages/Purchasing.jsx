@@ -7,6 +7,7 @@ import { purchaseStates } from '../texts.js';
 import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useLoaded } from '../ui.jsx';
 import { Documents } from './Documents.jsx';
 import { ExpenseFields } from './Finance.jsx';
+import { BudgetOf } from './Spending.jsx';
 
 const addressOf = (id) => `/purchase?id=${id}`;
 const writes = (business) => business.can.includes('records.write');
@@ -15,10 +16,10 @@ const supplierLink = ({ id, name }) => <Link to={`/supplier?id=${id}`}>{name}</L
 // Amounts are exact text. In one currency they all have the same decimals, so the longer one is larger.
 const byAmount = (a, b) => a.amount.length - b.amount.length || (a.amount < b.amount ? -1 : Number(a.amount > b.amount));
 
-/** Links between the two lists of purchasing. */
+/** Links between the parts of purchasing. */
 export const PurchasingTabs = ({ current }) => (
   <nav aria-label="Purchasing" className="flex flex-wrap gap-2">
-    {[['/purchases', 'Purchases'], ['/suppliers', 'Suppliers']].map(([to, label]) => <Link key={to} to={to} aria-current={to === current ? 'true' : undefined} className={`button ${to === current ? 'button-main' : 'button-plain'}`}>{label}</Link>)}
+    {[['/purchases', 'Purchases'], ['/suppliers', 'Suppliers'], ['/purchase-budgets', 'Budgets'], ['/purchase-report', 'Report']].map(([to, label]) => <Link key={to} to={to} aria-current={to === current ? 'true' : undefined} className={`button ${to === current ? 'button-main' : 'button-plain'}`}>{label}</Link>)}
   </nav>
 );
 
@@ -322,6 +323,7 @@ export function Purchase({ business, user }) {
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">{purchase.deliveries.map((delivery) => <li key={delivery.id} className="py-3"><p className="font-semibold">{dayText(delivery.arrivedOn)}, {delivery.complete ? 'order complete' : 'more to come'}</p><p className="muted text-sm">Written down by {personName(business, delivery.createdById)}</p>{delivery.note && <p className="whitespace-pre-line break-words">{delivery.note}</p>}</li>)}</ul>
           </Section>
         )}
+        <BudgetOf purchase={purchase} business={business} act={act} />
         {purchase.expenses.length > 0 && (
           <Section title="Expenses">
             <ul className="space-y-2">{purchase.expenses.map((expense) => <li key={expense.id} className="break-words"><Link to={`/expense?id=${expense.id}`}>{expense.name}</Link><span className="muted text-sm"> · {money(expense)} · {dayText(expense.spentOn)}</span></li>)}</ul>

@@ -90,6 +90,7 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app post': work,
     'ai4smes_app publication': all, // a public copy; the text itself stays
     'ai4smes_app purchase': work,
+    'ai4smes_app purchase_budget': work,
     'ai4smes_app quote': work,
     'ai4smes_app recurring_invoice': work,
     'ai4smes_app site': work,

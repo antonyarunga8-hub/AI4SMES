@@ -465,7 +465,19 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await expect(page.getByText('This ended on')).toBeVisible();
   await expect(page.getByRole('img', { name: long })).toBeVisible();
   await check('document');
-  for (const name of ['purchases', 'suppliers']) {
+  await page.goto('/purchase-budgets');
+  await page.getByRole('button', { name: 'Add a budget' }).click();
+  await page.getByLabel('Name', { exact: true }).fill(long);
+  await page.getByLabel('Amount', { exact: true }).fill('999999999999.99');
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('purchase-budget-form');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('heading', { name: long, level: 1 }).focus();
+  await check('purchase-budget');
+  await page.goto('/purchase-report');
+  await expect(page.getByRole('region', { name: 'By supplier' })).toContainText(long);
+  await check('purchase-report');
+  for (const name of ['purchases', 'purchase-budgets', 'suppliers']) {
     await page.goto(`/${name}`);
     await expect(page.getByRole('main')).toContainText(long);
     await check(name);

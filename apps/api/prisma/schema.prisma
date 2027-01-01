@@ -90,6 +90,7 @@ model organization {
   publications      publication[]
   files             file[]
   documents         document[]
+  purchaseBudgets   purchaseBudget[]
   campaigns         campaign[]
   posts             post[]
   plans             plan[]
@@ -692,37 +693,61 @@ model document {
   @@index([organizationId, validUntil])
 }
 
-model purchase {
+/// Money set aside for purchases. What was used is counted from the purchases each time.
+model purchaseBudget {
   id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String
   name           String
+  startsOn       DateTime     @db.Date
+  endsOn         DateTime     @db.Date
+  amountMinor    BigInt
+  currency       String       @db.Char(3) // stays as it is, because nothing is converted
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  archivedAt     DateTime?    @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  purchases      purchase[]
+
+  @@unique([organizationId, id])
+  @@map("purchase_budget")
+}
+
+model purchase {
+  id             String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  name           String
   reason         String?
-  neededOn       DateTime?    @db.Date
+  neededOn       DateTime?       @db.Date
   deliverTo      String?
   items          Json // description, quantity and unit
-  status         String       @default("draft") // draft, review, approved, ordered, received or cancelled
-  quoteId        String?      @db.Uuid // the chosen quote
+  status         String          @default("draft") // draft, review, approved, ordered, received or cancelled
+  quoteId        String?         @db.Uuid // the chosen quote
+  budgetId       String?         @db.Uuid
   choiceReason   String?
   statusNote     String? // what to change, or why it was cancelled
   decidedById    String?
   number         Int? // of the order, counted for each business
-  orderedAt      DateTime?    @db.Timestamptz
+  orderedAt      DateTime?       @db.Timestamptz
   buyerName      String? // names as they were on that day
   supplierName   String?
   createdById    String
-  createdAt      DateTime     @default(now()) @db.Timestamptz
-  updatedAt      DateTime     @updatedAt @db.Timestamptz
-  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  quote          quote?       @relation("chosen", fields: [organizationId, id, quoteId], references: [organizationId, purchaseId, id], onDelete: Restrict)
-  quotes         quote[]      @relation("asked")
+  createdAt      DateTime        @default(now()) @db.Timestamptz
+  updatedAt      DateTime        @updatedAt @db.Timestamptz
+  organization   organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  quote          quote?          @relation("chosen", fields: [organizationId, id, quoteId], references: [organizationId, purchaseId, id], onDelete: Restrict)
+  quotes         quote[]         @relation("asked")
   deliveries     delivery[]
   documents      document[]
   expenses       expense[]
+  budget         purchaseBudget? @relation(fields: [organizationId, budgetId], references: [organizationId, id], onDelete: Restrict)
 
   @@unique([organizationId, id])
   @@unique([organizationId, id, quoteId])
   @@unique([organizationId, number])
   @@index([organizationId, status])
+  @@index([organizationId, budgetId])
+  @@index([organizationId, orderedAt])
 }
 
 /// A supplier who was asked, and the answer. An answer never changes. A wrong one is archived and entered again.

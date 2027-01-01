@@ -220,3 +220,55 @@ test('a contract with a supplier shows up before it ends', async ({ person }, in
   await open(ada, 'Activity log');
   for (const line of ['Ada Berg added a document', 'Ada Berg deleted a document']) await expect(page.getByText(line, { exact: true })).toBeVisible();
 });
+
+test('a budget shows what is left, and the report what was ordered', async ({ person }, info) => {
+  const ada = await person('Ada Berg');
+  const { page } = ada;
+  await register(ada);
+  await createBusiness(ada, 'Berg Bakery', 'Germany', 'Euro (EUR)');
+  await addSupplier(page, 'North Mill');
+  await page.getByRole('link', { name: 'Back to suppliers' }).click();
+  await page.getByRole('link', { name: 'Report', exact: true }).click();
+  await expect(page.getByText('Nothing was ordered in this time.')).toBeVisible();
+  await page.getByRole('link', { name: 'Budgets', exact: true }).click();
+  await press(page, 'Add a budget');
+  await fill(page, { Name: 'Ingredients', Amount: '100', 'Last day': '2020-01-01' });
+  await press(page, 'Save');
+  await expect(page.getByRole('alert')).toContainText('Check the last day');
+  await fill(page, { 'Last day': '2099-12-31' });
+  await press(page, 'Save');
+  await title(page, 'Ingredients');
+
+  await page.goto('/edit-purchase');
+  await fill(page, { 'What you want to buy': 'Rye flour', 'Description 1': 'Flour', 'Quantity 1': '50' });
+  await press(page, 'Save');
+  await ask(page, 'North Mill');
+  await answer(page, 'North Mill', { 'Total price': '120.50' });
+  await press(page, 'Choose North Mill');
+  await press(page, 'Choose a budget');
+  await page.getByLabel('Which budget pays for it').selectOption('Ingredients, EUR 100.00 left');
+  await press(page, 'Save budget');
+  const part = page.getByRole('region', { name: 'Budget', exact: true });
+  await expect(part).toContainText('That is more than what is left.');
+  await picture(page, info, 'purchase-over-budget');
+  for (const name of ['Approve', 'Yes, approve', 'Write the order', 'Yes, write it']) await press(page, name);
+  await expect(part).toContainText('EUR 20.50 over of EUR 100.00');
+  await part.getByRole('link', { name: 'Ingredients' }).click();
+  const left = page.getByRole('region', { name: 'What is left' });
+  await expect(left).toContainText('Over the budget');
+  await expect(left).toContainText('EUR 120.50');
+  await expect(page.getByRole('region', { name: 'Purchases' })).toContainText('Order 1');
+  await fill(page, { Amount: '200' });
+  await press(page, 'Save changes');
+  await expect(left).toContainText('EUR 79.50');
+  await picture(page, info, 'budget');
+
+  await page.goto('/purchase-report');
+  await expect(page.getByRole('region', { name: 'Together' })).toContainText('EUR 120.50');
+  await expect(page.getByRole('region', { name: 'By supplier' }).getByRole('row', { name: 'North Mill' })).toContainText('EUR 120.50');
+  await picture(page, info, 'purchase-report');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download these orders as CSV' }).click()]);
+  expect(file.suggestedFilename()).toBe('orders.csv');
+  await open(ada, 'Activity log');
+  await expect(page.getByText('Ada Berg added a purchasing budget')).toBeVisible();
+});

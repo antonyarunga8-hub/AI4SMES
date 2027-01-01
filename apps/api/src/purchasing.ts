@@ -4,6 +4,7 @@ import { present } from './crm.js';
 import type { Prisma } from './generated/client.js';
 import { amount, asObject, currency, day, id, isId, line, oneOf, read, refuse, text, type Rules } from './input.js';
 import { toMinor } from './money.js';
+import { withUse } from './spending.js';
 import { Workspace, need, type CurrentSession, type Work } from './workspace.js';
 
 type Row = Record<string, any>;
@@ -28,6 +29,7 @@ const supplier = { select: { id: true, name: true, checkedOn: true, archivedAt: 
 const include = {
   quotes: { where: { archivedAt: null }, include: { supplier }, orderBy: { id: 'asc' as const } },
   deliveries: { orderBy: { id: 'asc' as const } },
+  budget: true,
   // The database shows these only to people who may work with invoices and expenses.
   expenses: { where: { archivedAt: null }, select: { id: true, name: true, amountMinor: true, currency: true, spentOn: true }, orderBy: { id: 'asc' as const } }
 };
@@ -104,6 +106,13 @@ const STEPS: Record<string, (work: Work, before: Purchase, fields: Record<string
     const cheaper = await t.quote.count({ where: { organizationId, purchaseId: before.id, archivedAt: null, currency: chosen.currency, amountMinor: { lt: chosen.amountMinor! } } });
     if (cheaper && !reason) refuse('MISSING_FIELD', 'choiceReason', 'Say why, because another quote is cheaper.');
     return { quoteId, choiceReason: reason ?? null, statusNote: null };
+  },
+  /** Says which budget pays for it, or none. This is no part of the order, so it can also be corrected later. */
+  async budget(work, before, fields) {
+    if (before.status !== 'draft') need(work, ABILITY);
+    const { budgetId = null } = read(fields, { budgetId: { check: id } }, true);
+    if (budgetId && !await work.t.purchaseBudget.findFirst({ where: { organizationId: work.organizationId, id: budgetId, archivedAt: null } })) refuse('INVALID_FIELD', 'budgetId', 'This budget does not exist.');
+    return { budgetId };
   }
 };
 
@@ -142,7 +151,10 @@ export class PurchasingController {
 
   @Get('purchases/:id')
   one(@Session() session: CurrentSession, @Param('business') business: string, @Param('id') purchaseId: string) {
-    return this.workspace.run(session, business, async (work) => present(await find(work, purchaseId)));
+    return this.workspace.run(session, business, async (work) => {
+      const { budget, ...purchase } = await find(work, purchaseId);
+      return { ...present(purchase), budget: budget && (await withUse(work, [budget]))[0] };
+    });
   }
 
   @Post('purchases')

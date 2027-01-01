@@ -14,6 +14,7 @@ import { Calendar, Campaign, Campaigns, EditPost, MarketingPlan, OnePost, Posts,
 import { EditPurchase, Purchase, Purchases } from './pages/Purchasing.jsx';
 import { EditQuote, Quote, Quotes } from './pages/Quotes.jsx';
 import { EditRecurring, Recurring, RecurringInvoices } from './pages/Recurring.jsx';
+import { PurchaseBudget, PurchaseBudgets, PurchaseReport } from './pages/Spending.jsx';
 import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -64,6 +65,9 @@ const pages = [
   { path: '/edit-automation', under: '/tasks', Page: EditAutomation },
   { path: '/purchase', under: '/purchases', Page: Purchase },
   { path: '/edit-purchase', under: '/purchases', Page: EditPurchase, wide: true },
+  { path: '/purchase-budgets', under: '/purchases', Page: PurchaseBudgets },
+  { path: '/purchase-budget', under: '/purchases', Page: PurchaseBudget },
+  { path: '/purchase-report', under: '/purchases', Page: PurchaseReport },
   { path: '/document', under: '/purchases', Page: OneDocument },
   { path: '/suppliers', under: '/purchases', Page: Suppliers },
   { path: '/supplier', under: '/purchases', Page: Record, kind: 'suppliers' },

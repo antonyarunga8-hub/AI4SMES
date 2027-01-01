@@ -8,11 +8,11 @@ import { PostImages } from './Files.jsx';
 import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useLoaded } from '../ui.jsx';
 
 const DAY = 86400000;
-const shift = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
+export const shift = (day, n) => new Date(Date.parse(day) + n * DAY).toISOString().slice(0, 10);
 const between = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 const weekday = (day) => (new Date(day).getUTCDay() + 6) % 7; // 0 is Monday
 const written = (day, options) => new Date(day).toLocaleDateString('en-GB', { timeZone: 'UTC', ...options });
-const isDay = (value) => /^\d{4}-\d\d-\d\d$/.test(value ?? '') && !Number.isNaN(Date.parse(value));
+export const isDay = (value) => /^\d{4}-\d\d-\d\d$/.test(value ?? '') && !Number.isNaN(Date.parse(value));
 /** The day of a moment, where this device is. */
 const localDay = (time) => { const date = new Date(time); return new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const ofPost = (id) => `/post?id=${id}`;
