@@ -1,22 +1,79 @@
-# AI4SMEs
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-stacked-dark.svg">
+    <img src="assets/brand/logo-stacked-light.svg" alt="AI4SMEs, building Business OS" width="300">
+  </picture>
+</p>
 
-> One intelligent workspace. Every business operation. Connected by AI. That is what we are building; this repository holds an early demo.
+<p align="center"><strong>One workspace for running a small or medium-sized business.</strong></p>
+
+<p align="center">
+  <a href="https://antonyarunga8-hub.github.io/AI4SMES/">Try the demo</a> ·
+  <a href="documentation-assets/guides/features.md">Features</a> ·
+  <a href="documentation-assets/system-snapshots/INDEX.md">Screenshots</a> ·
+  <a href="documentation-assets/guides/api.md">API</a> ·
+  <a href="#getting-started">Getting started</a>
+</p>
 
 ---
 
-## Overview
+AI4SMEs is building a Business Operating System for small and medium-sized businesses anywhere. Customers, quotes, invoices, purchasing, content and marketing belong in one place, where they know about each other: an accepted quote becomes a draft invoice, an order becomes an expense, and a campaign shows what it brought in.
 
-The demo runs entirely in the browser. It has no server, no user accounts and no connection to an AI model, WhatsApp or a payment provider. Records are stored, unencrypted, in the browser's local storage, so don't enter sensitive information.
+Africa is part of the company's origin and remains an important market. Businesses choose their own country and currency, and no country's rules are assumed.
 
-Africa is part of the company's origin and remains an important market. The platform is being built for businesses anywhere.
+## Where it stands
 
-### Executive Leadership Team
-- **Melvis Jeremy** – Co-Founder & Chief Executive Officer (CEO)
-- **Antony Arunga** – Co-Founder & Chief Technology Officer (CTO)
+**This is software in development. It is not ready for real customers or real money.** This repository holds two separate things:
 
----
+| | What it is | Where it runs |
+|---|---|---|
+| **The demo** (`apps/web`) | A website to look around in, with sample records. Its AI, WhatsApp and payments are simulated | [Online](https://antonyarunga8-hub.github.io/AI4SMES/), entirely in your browser |
+| **The app** (`apps/app` and `apps/api`) | The real product, with accounts, a server and a database | On a developer's computer only. It has no host yet |
 
-## What the demo does
+**No AI model is connected yet**, neither in the demo nor in the app.
+
+## Screenshots
+
+These show the running software. The app's lists are empty because no customers or amounts were invented for them. [See all screenshots](documentation-assets/system-snapshots/INDEX.md).
+
+| Home | Deals |
+|---|---|
+| ![Home page of a new business](documentation-assets/system-snapshots/dashboard/home-desktop.jpg) | ![Deals by stage](documentation-assets/system-snapshots/crm/deals-desktop.jpg) |
+| **Writing an invoice** | **Marketing calendar** |
+| ![Form for a new invoice](documentation-assets/system-snapshots/finance/new-invoice-desktop.jpg) | ![Empty marketing calendar](documentation-assets/system-snapshots/marketing/calendar-desktop.jpg) |
+| **Writing a page for the website** | **Asking for a purchase** |
+| ![Form for a new page with a preview](documentation-assets/system-snapshots/cms/new-page-desktop.jpg) | ![Form for a purchase request](documentation-assets/system-snapshots/sourcing/new-request-desktop.jpg) |
+| **Automatic tasks** | **The demo website** |
+| ![Form for a new automation](documentation-assets/system-snapshots/ai-and-automation/new-automation-desktop.jpg) | ![The public page of the demo](documentation-assets/system-snapshots/web/landing-dark-desktop.jpg) |
+
+<p>
+  <img src="documentation-assets/system-snapshots/dashboard/home-mobile.jpg" alt="Home page on a phone" width="230">
+  <img src="documentation-assets/system-snapshots/finance/new-invoice-mobile.jpg" alt="New invoice on a phone" width="230">
+  <img src="documentation-assets/system-snapshots/web/landing-dark-mobile.jpg" alt="The demo website on a phone" width="230">
+</p>
+
+## Features
+
+"Works" means built and covered by automated tests. [The details are here](documentation-assets/guides/features.md).
+
+| Area | Status in the app | What works | Not built yet |
+|---|---|---|---|
+| Dashboard | Works | What waits for each person, by role | Charts and forecasts |
+| Customers (CRM) | Works | Contacts, companies, deals, tasks, history, documents, CSV import, merging duplicates | Lead scoring |
+| Sales | Works | Quotes, from draft to accepted to invoice | Sending quotes, online acceptance |
+| Finance | Partly | Invoices, credit notes, payments written down by hand, expenses, recurring drafts | Collecting payments, double-entry accounts, tax returns |
+| Marketing | Partly | Calendar, campaigns, posts with approval, 90-day plan, results typed in by hand | Posting to social networks, reading results |
+| Content (CMS) | Works | Pages, articles, questions, files, versions, approval, a public website | Own domains |
+| Purchasing | Works | Suppliers, comparing quotes, approval, orders, deliveries, budgets, report | Finding, checking or contacting suppliers |
+| Automation | Partly | Rules that add tasks | Any other action |
+| Administration | Works | Several businesses, eight roles, invitations, activity log, download of all data | Reading a download back in, paid plans |
+| AI assistance | Not started | | Everything. The demo only simulates it |
+| Integrations | Not started | | WhatsApp, payments, social networks, calendars |
+| Android app | Not started | | |
+| iOS app | Not started | | |
+
+<details>
+<summary><strong>What the demo does</strong></summary>
 
 | Tool | In the demo now | Planned |
 |---|---|---|
@@ -28,168 +85,73 @@ Africa is part of the company's origin and remains an important market. The plat
 | Sales | Track leads through four stages; CSV export | Lead scoring, automatic follow-ups |
 | Business advisor | Summary of invoices and leads, printable report | Forecasts and AI recommendations |
 
-All data can be downloaded as one file from Settings.
+The demo has no server and no accounts. Records are stored, unencrypted, in the browser's local storage, so don't enter sensitive information.
 
----
+</details>
 
-## Technology
+## Architecture
 
-- **Frontend**: React 18, Vite 6, TailwindCSS 3
-- **Icons**: Lucide React
-- **Charts**: Recharts
-- **Tests**: Vitest, Testing Library, Playwright
-- **Build**: Node.js, npm, PostCSS, Autoprefixer
-- **Server (not used by the demo yet)**: NestJS 12, TypeScript 6, PostgreSQL 18, Prisma 7, Better Auth 1.7
+```mermaid
+flowchart LR
+  subgraph Online
+    demo["Demo website<br>apps/web"] --> storage[("This browser's<br>local storage")]
+  end
+  subgraph Not["Not online yet"]
+    app["App in the browser<br>apps/app"] -->|"/api/v1"| server["Server<br>apps/api"]
+    visitor["Visitor of a<br>business website"] -->|"/site/…"| server
+    server -->|"login account"| db[("PostgreSQL")]
+    server -->|"business account,<br>row-level security"| db
+    server -->|"prepared, not in use"| mail["Resend<br>for emails"]
+  end
+  demo -.->|"a file the person downloads<br>and chooses to import"| app
+```
 
-### Folders
-- `apps/web`: the demo
-- `apps/api`: the server, with accounts, businesses, roles, invitations, customer records and invoices. It is not online yet
-- `apps/app`: the screens for that server. It is separate from the demo
+The server keeps businesses apart twice: in its own code, and again in the database with row-level security.
 
----
+| Part | In use |
+|---|---|
+| Demo and app | React 18, Vite 6, Tailwind CSS 3, Lucide icons. The demo also uses Recharts |
+| Server | Node.js 26, NestJS 12, TypeScript 6, Prisma 7, Better Auth 1.7 |
+| Database | PostgreSQL 18 |
+| Tests | Node's test runner, Vitest, Testing Library, Playwright, GitHub Actions |
+| Planned, not chosen or not started | A host, an AI provider, payment and messaging providers, Kotlin for Android, Swift for iOS |
+
+```text
+apps/web               the demo
+apps/app               the app's screens
+apps/api               the server and its database changes (prisma/migrations)
+assets/brand           logo files and brand guidelines
+documentation-assets   screenshots and guides
+.github/workflows      automated checks, and publishing the demo by hand
+```
 
 ## Getting started
 
-### Prerequisites
-- Node.js 26 (the version used for automated checks)
-- npm
+You need [Node.js 26](https://nodejs.org) and [Git](https://git-scm.com). The commands work in Windows PowerShell and in other terminals. PostgreSQL is not needed: a private one is installed with the packages.
 
-### Run Locally
-
-```bash
-# 1. Clone the repository
+```powershell
 git clone https://github.com/antonyarunga8-hub/AI4SMES.git
 cd AI4SMES
-
-# 2. Install dependencies
 npm install
-
-# 3. Start development server
-npm run dev
 ```
 
-### Run the server
-
-```bash
-npm run dev:api
-```
-
-This starts a private PostgreSQL and the server on port 3001, reachable only from your computer. Emails are shown in the window instead of being sent. The data stays in `apps/api/.local`; delete that folder to start again.
-
-```bash
-npm run dev:app
-```
-
-This starts the same server together with its screens. Open http://localhost:3002, and find the links from emails in the window where you ran the command.
-
-#### What works there now
-
-- **Accounts**: register, confirm the email, log in, reset the password, several businesses, invitations, and eight roles: owner, admin, sales manager, finance manager, marketing manager, purchasing manager, member and viewer
-- **Customers**: contacts and companies with search, a warning about duplicates, and CSV export
-- **Deals**: five stages from Discovery to Won or Lost. Amounts are exact, and each keeps its own currency
-- **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
-- **Reminders**: the home page shows each person what waits for them, such as late tasks, posts to go out today, texts to review and late orders. It is worked out from the records each time and shows only what their role may see. No emails or messages are sent
-- **Automatic tasks**: owners and admins can switch on rules that add a task, for example when an invoice is a week late, when nothing happened with a deal, or every Friday. A rule adds tasks and does nothing else. It says beforehand how many it would add, adds one for each occasion and at most 50 a day, and keeps a list of them
-- **Companies and contacts from a CSV file**: up to 1000 lines at a time, from any spreadsheet app. The app suggests which column is which, and shows what is new, already there or cannot be used before anything is saved. Then everything is saved or nothing. Records that are already there are skipped and never changed
-- **Merging customers**: two records of the same company or contact become one. The person chooses which stays and, where they differ, which values. Deals, tasks and history move, values that are given up are written into the history, and the other record is archived. Invoices and quotes stay as they were written
-- **Leads from the demo**: reads the file from "Download my data" and shows everything before saving. Sample leads stay out unless chosen, and the person chooses the currency
-- **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
-- **Quotes**: a price for a customer, with the same items and taxes as an invoice and a day until which it is valid. Members write drafts, and owners, admins, sales managers and finance managers issue them. Then a quote has its own number and is fixed. People write down what the customer answered, and an accepted quote can become one draft invoice
-- **Credit notes**: take back all or part of an issued invoice, never more than is left of it. Each has its own number without gaps and cannot be changed. What the customer owes goes down at once. If they already paid more, the app shows what they get back, and a person writes down that the money was returned
-- **Payments and expenses**: part payments that someone writes down, expenses with the tax in them, what is owed and overdue, and money in and out by month, for each currency
-- **Recurring invoices**: the same invoice every few weeks or months. On its day the app writes a draft, and a person checks and issues it. A recurring invoice starts switched off, and days that pass while it is off are left out
-- **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
-- **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. Approved texts can be published at once or at a planned time
-- **Public website**: each business can open one at `/site/<address>`, with pages, articles and questions. Visitors see only published copies, so a new draft changes nothing for them. It is plain HTML without scripts or cookies. Until the app has a host, it is reachable only from your computer, and search engines are asked to stay away
-- **Purchasing budgets and report**: money set aside for purchases, and what is left of it. An approved purchase counts until it is cancelled. The app warns before the approval when the budget is too small, and stops nobody. The report adds up the orders of any time by month and supplier, each currency on its own
-- **Documents**: contracts, signed quotes, invoices, delivery notes and other papers of a company, contact, supplier or purchase, as images or PDFs. Everyone in the business can open them. The home page shows what ends within 30 days to those who manage customers or approve purchases. When two customers are merged, their documents move along. Files are not checked for viruses
-- **Expenses of an order**: an order can be added as an expense with the fields filled in, and the order lists its expenses for those who see finance. The app pays nobody
-- **Images and files**: JPEG and PNG images and PDFs in texts, and images in posts, up to 5 MB each and 100 MB for each business. They are kept in the database, so no other storage is needed. The app makes images smaller, and the server removes what cameras hide in them, such as the place. A PDF stays as it is, and nothing is checked for viruses. Visitors can open a file only while a published text shows it
-- **Questions from the demo**: arrive as drafts, so someone can check them first
-- **Marketing**: a calendar by month, week and day, campaigns with an objective, and posts for each channel. A post can be reviewed, approved or sent back, and a changed text or image needs a new approval. A post can show up to 10 images in an order, and keeps them once it went out. The app is connected to no social network and posts nothing: a person posts it and writes that down
-- **90-day plan**: three themes, an objective for each week, and suggested posts, all editable. The suggestions come from a fixed list in English, not from AI. Removing a plan keeps every post someone has worked on
-- **Results and budgets**: people type in how many a post reached, and its reactions, clicks and enquiries. An empty field stays unknown and does not count as zero. A deal or an expense can name its campaign, so a campaign shows what it brought and cost. Amounts in different currencies are not compared, and nothing is read from a network
-- **Purchasing**: suppliers, and purchases that go from the first idea to a complete delivery. People write down whom they asked and what each supplier answered. The app marks the lowest price in each currency and the earliest delivery, and asks for a reason if a cheaper quote is not taken. A purchase needs an approval before it becomes a numbered order, which can be printed and no longer changed. The app finds, checks and contacts no supplier, and pays nobody
-- **Campaigns from the demo**: each becomes a draft post without a day, because the demo posted nothing
-- **Request limit**: one person can send 300 requests a minute, whatever device they use
-- **Your data**: an owner can download everything the business has saved as one zip file, with all records as spreadsheets and JSON, and all images and documents. It is not encrypted, and the app cannot read it back in yet
-- **Activity log** of every change. Records are archived, never deleted. Only a file that no text shows can be deleted for good
-
-The app does not send invoices, collect money or know the tax rules of any country. Double-entry accounts and tax returns are not built yet. Neither are own domains, AI, reminders by email, automation beyond adding tasks, integrations and mobile apps.
-
-`apps/api/src/access.ts` lists what each role may do. A viewer sees customer records and content but changes nothing. Only owners, admins and marketing managers approve and publish content, approve posts, set campaign budgets and make 90-day plans. Only owners, admins, finance managers and purchasing managers approve purchases, write orders and note that a supplier was checked. Everyone in the business sees purchases with their prices. Only owners and admins decide about automatic tasks. What a campaign cost is shown only to those who see finance. Only owners, admins and finance managers see invoices, credit notes, payments and expenses. Everyone in the business sees quotes. The database also refuses changes by viewers, approvals and orders by other roles, and finance to those who may not see it.
-
-#### Addresses for other programs
-
-Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, where the kind is `companies`, `contacts`, `deals`, `tasks`, `notes`, `expenses`, `campaigns`, `posts` or `suppliers`.
-
-| Request | Result |
+| Command | What it does |
 |---|---|
-| `GET …/<kind>?search=&page=&archived=1` | 50 records per page, with the total |
-| `GET …/<kind>/<id>` | One record with what belongs to it |
-| `POST …/<kind>` | Adds a record. A likely duplicate answers 409 unless `allowDuplicate` is `true` |
-| `PATCH …/<kind>/<id>` | Changes the fields sent. `updatedAt` must be the version you read, or the answer is 409 |
-| `GET …/pipeline` | Deals and exact totals per stage and currency |
-| `GET …/<kind>/<id>/merge?from=<id>`, `POST …/<kind>/<id>/merge` | For `companies` and `contacts`. The first says what would move. The second moves it, with `fromId`, `updatedAt` and `fromUpdatedAt` of the two records, and `take`, the fields to take over |
-| `POST …/import/<kind>/check`, `POST …/import/<kind>` | 1 to 1000 `rows` of `companies` or `contacts`, for those who may export them. A contact has `company`, a name. The check answers for each row with its `problems` and the record or earlier row that is the `same`, and saves nothing |
-| `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses, issued invoices or credit notes, for those who see finance. Suppliers, for those who approve purchases |
-| `GET …/everything`, `GET …/everything/download` | For owners. The first says how large the files are, the second is a zip file with everything. One at a time for each business, and it is written into the activity log |
-| `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid`, `refund`, `credited` or `void`. `today` is the person's own date |
-| `POST …/invoices`, `PUT …/invoices/<id>` | Saves a draft with its `lines`. The server works out every total |
-| `POST …/invoices/<id>/issue` | Gives it the next number and fixes it |
-| `POST …/invoices/<id>/void` | Makes it void, with a `reason`, or discards a draft |
-| `POST …/invoices/<id>/payments` | Writes down a payment. `…/payments/<id>/cancel` cancels one entered by mistake |
-| `POST …/invoices/<id>/credit-notes` | Writes a credit note with `issuedOn`, `reason` and either `lines` or `whole: "yes"` |
-| `POST …/invoices/<id>/refunds` | Writes down money given back, up to what the customer paid too much |
-| `POST …/recurring-invoices`, `PUT …/recurring-invoices/<id>` | Saves all of it: `lines`, `every`, `unit` (`week` or `month`), `startsOn`, `endsOn` and `dueInDays`. `…/<id>/start`, `…/pause` and `…/remove` switch it on or off or take it away |
-| `GET …/offers?status=&search=&deal=&today=` | Quotes for customers. The API calls them offers, because a quote there is the price of a supplier |
-| `POST …/offers`, `PUT …/offers/<id>` | Saves a draft with its `lines` |
-| `POST …/offers/<id>/<step>` | `issue`, `accept`, `decline`, `reopen`, `withdraw` or `discard`. `invoice` makes a draft invoice, with `issuedOn` and `dueOn` |
-| `GET …/finance/summary?today=&from=&to=` | What is owed, invoiced, received and spent, for each currency |
-| `GET` or `PATCH …/finance/settings` | What appears on invoices, and the next number |
-| `GET …/attention?today=` | What waits for this person. `today` is the day where they are |
-| `GET …/automations`, `GET …/automations/<id>` | The rules for automatic tasks, and one with its latest tasks. `ready` says how many it would add if it were switched on now |
-| `POST …/automations`, `PATCH …/automations/<id>` | `trigger` is `invoice_late`, `order_late`, `deal_won`, `deal_quiet`, `weekly` or `monthly`. `days` is a number of days, for `weekly` the weekday from 0, Sunday, and for `monthly` the day from 1 to 28. A new rule is switched off |
-| `POST …/automations/<id>/start`, `pause` or `remove` | The running server looks every 5 minutes. A rule works with the rights of the person who switched it on, and rests when they are no longer an owner or admin |
-| `GET …/purchases?status=&search=` | `status` is `draft`, `review`, `approved`, `ordered`, `received` or `cancelled` |
-| `POST …/purchases`, `PUT …/purchases/<id>` | Saves a purchase with its `items`. A change needs a new approval |
-| `POST …/purchases/<id>/quotes` | Writes down that a supplier was asked. `…/quotes/<id>/answer` saves the price or that they declined, and `…/remove` takes it off the list |
-| `POST …/purchases/<id>/choose`, `submit`, `approve`, `return`, `order` or `cancel` | The steps of a purchase. `order` gives it the next number and fixes it. Nothing is sent |
-| `POST …/purchases/<id>/deliveries` | Writes down what arrived. With `complete`, the order is finished |
-| `GET …/purchase-budgets?archived=`, `GET …/purchase-budgets/<id>` | Budgets with what is `planned` (approved), `ordered` and `left`. `others` counts purchases in another currency |
-| `POST …/purchase-budgets`, `PATCH …/purchase-budgets/<id>` | For those who approve purchases. The currency stays as it is. `POST …/purchases/<id>/budget` with `budgetId` says which budget pays |
-| `GET …/purchasing/report?from=&to=`, `GET …/export/orders.csv?from=&to=` | Orders between two days in UTC, at most three years. The file is for those who approve purchases |
-| `GET …/documents?supplierId=`, `?purchaseId=`, `?companyId=` or `?contactId=`, `GET …/documents/<id>`, `…/<id>/data` | The papers of one record, up to 50 each. They share the 100 MB with the files, and are never on the website |
-| `POST …/documents?kind=&name=&validUntil=&note=&supplierId=` | Adds a document to a supplier, or with `purchaseId`, `companyId` or `contactId` to one of those. The body is the file itself. `DELETE …/documents/<id>` removes it for good |
-| `GET …/suppliers/<id>/history` | How often a supplier was asked, answered, and delivered on time or late |
-| `GET …/content?kind=&status=&search=&archived=1` | `kind` is `page`, `article` or `question`. `status` is `draft`, `review` or `approved` |
-| `POST …/content`, `PATCH …/content/<id>` | Saves a text. Changing it makes it a draft again |
-| `POST …/content/<id>/submit`, `approve` or `return` | Asks for a review, approves, or makes it a draft again with a `note` |
-| `POST …/content/<id>/publish` or `withdraw` | Puts an approved text on the website, or takes it off |
-| `POST …/content/<id>/schedule` | Plans when an approved text goes online (`publishAt`), or cancels that with `null`. The running server looks for due texts every 15 seconds and publishes them with the rights of the person who planned it. After a pause, it catches up |
-| `GET …/calendar?from=&to=` | Posts, campaigns, plans and website texts of up to 101 days |
-| `POST …/posts`, `PATCH …/posts/<id>` | `images` is a list of up to 10 file ids, in the order people see them |
-| `POST …/posts/<id>/submit`, `approve` or `return` | Works as for content |
-| `POST …/posts/<id>/posted` or `unposted` | Writes down that a person posted it, with `postedOn` and perhaps `postedLink`, or takes that back. Nothing is sent |
-| `POST …/posts/<id>/results` | Saves `reach`, `reactions`, `clicks` and `enquiries` as typed in, with the day they are from (`measuredOn`). Without numbers, the results are removed |
-| `GET …/marketing/results?from=&to=` | What went out, by channel, with these numbers |
-| `GET …/campaigns/<id>/results` | The posts, deals and expenses of a campaign. `money` is `null` for those who do not see finance |
-| `GET` or `POST …/plans`, `PATCH …/plans/<id>`, `POST …/plans/<id>/remove` | 90-day plans. A new one takes `startsOn`, `weekdays` from 0, Sunday, and `channels` |
-| `GET` or `PUT …/site` | The settings of the website |
-| `GET …/content/<id>/versions`, `GET …/versions/<number>` | Every text that was saved |
-| `GET …/files?search=&page=`, `GET …/files/<id>` | Images and PDFs, 24 per page, and the texts and posts that show one. `images=1` leaves out PDFs |
-| `GET …/files/<id>/data` | The file itself |
-| `POST …/files?name=&description=` | Adds a file. The body is the file itself |
-| `DELETE …/files/<id>` | Deletes a file for good. While a text or post shows it, the answer is 409. Send `{}` as the body |
-| `POST …/content/<id>/restore` | Puts the version with this `number` back as a new draft |
+| `npm run dev` | Starts the demo at http://localhost:3000 |
+| `npm run dev:app` | Starts the app at http://localhost:3002 with its server and a private database |
+| `npm run dev:api` | Starts only the server, on port 3001 |
+| `npm run build` | Builds the demo, the server and the app |
+| `npm run preview` | Shows the built demo |
+| `npm run lint` | Checks the code style |
+| `npm test` | Runs the server's and the demo's tests. Run `npm run build` once before |
+| `npx playwright install chromium` | Installs the browser for the next command, the first time only |
+| `npm run test:e2e` | Tests the demo and the app in a real browser |
 
-Every change to an invoice or content also needs the `updatedAt` you read, so the same payment sent twice counts once.
-
-Amounts are text such as `"1250.50"` with a `currency`. Errors have a `code` and, for wrong input, the `field`.
+Development needs no settings file. Links from emails appear in the window where you ran `npm run dev:app`, because no email is sent. The data stays in `apps/api/.local`; delete that folder to start again.
 
 ### Settings for a live server
 
-There is no live server yet. `npm run build` followed by `npm start --workspace apps/api` starts one that also delivers the screens. It refuses to start if a setting is missing or unsafe.
+There is no live server yet. After `npm run build`, `npm start --workspace apps/api` starts one that also delivers the screens. It refuses to start if a setting is missing or unsafe.
 
 | Setting | Meaning |
 |---|---|
@@ -205,34 +167,55 @@ Enter the secret ones at the host. Never put them in this repository.
 
 `npm run db:setup` prepares a PostgreSQL 18 database at a hosting company, or updates it after a change. It asks for the database address without showing it, checks the result, and writes the database settings and `AUTH_SECRET` to a private file in `apps/api/.hosted`, which Git ignores. Keep that file: an update needs it.
 
-### Build for Production
+## Checks
 
-```bash
-npm run build --workspace apps/web   # the demo, in apps/web/dist
-npm run build                        # the demo, the server and its screens
-```
+GitHub runs the code style check, all tests, the builds and a search for known vulnerabilities on every pull request. On 1 January 2027, 150 server tests, 41 demo tests and 84 browser tests passed, with no known vulnerability in the packages.
 
-### Run the checks
+The tests do not cover Safari, Firefox, real phones, screen readers, large amounts of data, or a real host. No accountant has reviewed the finance part, and no outsider has tested the security.
 
-```bash
-npm run lint
-npm test
-npx playwright install chromium   # first time only
-npm run test:e2e
-```
+## Your records in the demo
 
-The server's tests start their own temporary PostgreSQL and delete it afterwards.
+- Records from the demo stay in your browser until you remove them. Updates of the demo keep them.
+- **Settings** in the demo downloads everything as one file.
+- The app can read that file. It shows everything first, leaves sample records out unless you choose them, asks for the currency, and never changes the demo's own copy.
 
----
+## Security
 
-## Company roadmap
+- Passwords need at least 10 characters and are stored only as hashes. Emails must be confirmed, and logins are limited in number.
+- Each role sees only what it may see. The server and the database both check it.
+- Changes are written into an activity log that the app cannot change.
+- The browser may load scripts, styles and images only from the app's own address.
+- Issued invoices, credit notes, quotes and orders cannot be changed.
 
-- **Phase 1 : Foundation, MVP, pilot customers & initial partnerships.
-- **Phase 2 : Product Launch across Customer Service, Bookkeeping, and Marketing.
-- **Phase 3 : Pan-African expansion with multi-language support (Swahili, Pidgin, French).
-- **Phase 4 : SME business credit scoring, lending partnerships, and embedded financial services.
+Known limits: uploaded files are not checked for viruses, the download of all data is not encrypted, there is no two-step login, and the demo stores records unencrypted in the browser. AI4SMEs holds no security or compliance certificate.
 
----
+Found a weakness? Please tell the owners privately and do not open a public issue.
 
-## License
-© 2026 AI4SMEs. All rights reserved.
+## Roadmap
+
+Next for the software, in this order. Nothing here has a promised date.
+
+1. Reading a download of all data into a new, empty business
+2. A trial host, backups and monitoring
+3. AI assistants that work only with the business's own records, say when they don't know, and ask a person before anything important
+4. Connections to messaging, payment and social services
+5. Paid plans
+6. Android and iOS apps
+
+The company's own plan:
+
+- **Phase 1**: Foundation, MVP, pilot customers and initial partnerships
+- **Phase 2**: Product launch across customer service, bookkeeping and marketing
+- **Phase 3**: Pan-African expansion with multi-language support (Swahili, Pidgin, French)
+- **Phase 4**: SME business credit scoring, lending partnerships, and embedded financial services
+
+## Team
+
+- **Melvis Jeremy**, Co-Founder & Chief Executive Officer (CEO)
+- **Antony Arunga**, Co-Founder & Chief Technology Officer (CTO)
+
+## Contributing and licence
+
+© 2026 AI4SMEs. All rights reserved. There is no open-source licence: the code is public to read, but using, copying or changing it needs the owners' permission. Please ask them before you prepare a contribution.
+
+The logo has its own [guidelines](assets/brand/brand-guidelines.md).

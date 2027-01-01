@@ -6,7 +6,7 @@ const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const PAGE = new URL('./index.html', self.location).href;
 const ROOT = new URL('./', self.location).href;
 const ASSETS = new URL('./assets/', self.location).href;
-const OTHER_FILES = ['./manifest.json', './favicon.svg'];
+const OTHER_FILES = ['./manifest.json', './favicon.svg', './icon.svg'];
 
 const findSaved = (request) => caches.match(request, { cacheName: CACHE_NAME });
 

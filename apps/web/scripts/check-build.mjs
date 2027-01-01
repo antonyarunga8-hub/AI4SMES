@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const folder = process.argv[2];
-const required = ['index.html', '404.html', 'manifest.json', 'favicon.svg', 'sw.js'];
+const required = ['index.html', '404.html', 'manifest.json', 'favicon.svg', 'favicon.ico', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'social-card.jpg', 'sw.js'];
 const files = readdirSync(folder, { recursive: true, withFileTypes: true })
   .filter((entry) => !entry.isDirectory())
   .map((entry) => relative(folder, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));

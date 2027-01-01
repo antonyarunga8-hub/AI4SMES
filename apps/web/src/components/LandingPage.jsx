@@ -209,13 +209,11 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/85 dark:bg-[#0A0E17]/85 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           {/* Logo */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-amber-500 flex items-center justify-center text-slate-950 font-black text-xl shadow-md">
-              AI4
-            </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <img src="./icon.svg" alt="" width="48" height="48" className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 rounded-xl dark:ring-1 dark:ring-slate-700" />
             <div>
-              <span className="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">AI4SMEs</span>
-              <span className="block text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tracking-widest uppercase">AI Business OS</span>
+              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-slate-900 dark:text-white">AI4SMEs</span>
+              <span className="hidden lg:block text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tracking-widest uppercase">AI Business OS</span>
             </div>
           </div>
 
@@ -646,9 +644,7 @@ export default function LandingPage({ onLaunchPortal, theme, toggleTheme, busine
       <footer className="py-12 bg-white dark:bg-[#0A0E17] border-t border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded bg-emerald-500 flex items-center justify-center text-slate-950 font-bold text-xs">
-              AI4
-            </div>
+            <img src="./icon.svg" alt="" width="36" height="36" className="w-9 h-9 shrink-0 rounded-lg dark:ring-1 dark:ring-slate-700" />
             <span className="text-slate-900 dark:text-white font-bold">AI4SMEs</span>
             <span>© 2026. All rights reserved.</span>
           </div>

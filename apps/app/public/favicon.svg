@@ -1,31 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="100%" height="100%">
-  <defs>
-    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10b981" />
-      <stop offset="50%" stop-color="#059669" />
-      <stop offset="100%" stop-color="#f59e0b" />
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#10b981" stop-opacity="0.3" />
-      <stop offset="100%" stop-color="#0A0E17" stop-opacity="0" />
-    </radialGradient>
-  </defs>
-  <rect width="128" height="128" rx="28" fill="#0A0E17" />
-  <circle cx="64" cy="64" r="54" fill="url(#glow)" />
-  <rect x="6" y="6" width="116" height="116" rx="24" fill="none" stroke="url(#brandGrad)" stroke-width="2.5" stroke-opacity="0.6" />
-  
-  <!-- Stylized Africa + AI Circuit nodes -->
-  <path d="M 64 24 
-           C 76 24, 88 28, 92 38 
-           C 96 46, 88 56, 84 64 
-           C 80 72, 78 82, 74 92 
-           C 70 100, 64 104, 60 104 
-           C 56 104, 52 96, 48 88 
-           C 42 78, 36 68, 36 56 
-           C 36 42, 48 24, 64 24 Z" 
-        fill="url(#brandGrad)" opacity="0.92" />
-        
-  <!-- Core AI Star / Text -->
-  <text x="64" y="69" font-family="-apple-system, BlinkMacSystemFont, 'Plus Jakarta Sans', sans-serif" font-size="26" font-weight="900" fill="#0A0E17" text-anchor="middle" letter-spacing="-1">AI4</text>
-  <circle cx="64" cy="94" r="4" fill="#0A0E17" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AI4SMEs"><title>AI4SMEs</title>
+<rect width="512" height="512" rx="96" fill="#0A0E17"/><defs><linearGradient id="land-dark" gradientUnits="userSpaceOnUse" x1="200" y1="200" x2="820" y2="620"><stop offset="0" stop-color="#10B981"/><stop offset="1" stop-color="#F5B52E"/></linearGradient><linearGradient id="green-dark" gradientUnits="userSpaceOnUse" x1="0" y1="238" x2="0" y2="522"><stop offset="0" stop-color="#14C98C"/><stop offset="1" stop-color="#0E9F76"/></linearGradient><linearGradient id="gold-dark" gradientUnits="userSpaceOnUse" x1="0" y1="238" x2="0" y2="522"><stop offset="0" stop-color="#F8C74A"/><stop offset="1" stop-color="#E39A1C"/></linearGradient></defs><g transform="translate(-60 -23) scale(.73)"><path fill="url(#green-dark)" d="M106 522 220 238H278L392 522H330L308 462H216L238 408H290L248 298 166 522ZM416 238H476V278L416 308ZM416 332 476 304V522H416Z"/><path fill="url(#gold-dark)" fill-rule="evenodd" d="M644 522V462H504V412L640 238H704V408H744V462H704V522ZM644 408V310L568 408Z"/></g>
 </svg>

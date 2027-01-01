@@ -1,5 +1,13 @@
 # Changelog
 
+Changes since 2026-11-16 are in the [merged pull requests](https://github.com/antonyarunga8-hub/AI4SMES/pulls?q=is%3Amerged).
+
+## [2027-01-01] Logo, README and screenshots
+- Redrew the owner's logo as vector files, with versions for light and dark backgrounds, one colour, app icons and the browser tab.
+- Put it into the demo, the app and the pictures shown with shared links.
+- Added brand guidelines and 43 screenshots of the running software.
+- Rewrote the README. The long lists of features and addresses moved to `documentation-assets/guides`.
+
 ## [2026-11-16] Milestone 2 - Production Hardening, PWA, CSV Export & Performance Optimization
 - Added React ErrorBoundary component (`ErrorBoundary.jsx`) for resilient crash prevention.
 - Added GitHub Pages SPA routing fallback (`public/404.html`) and URL query decoding in `index.html`.

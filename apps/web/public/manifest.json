@@ -3,12 +3,10 @@
   "name": "AI4SMEs",
   "description": "An early demo of one workspace for invoices, leads, FAQs and marketing drafts. AI, WhatsApp and payment features are simulated.",
   "icons": [
-    {
-      "src": "./favicon.svg",
-      "type": "image/svg+xml",
-      "sizes": "any",
-      "purpose": "any maskable"
-    }
+    { "src": "./icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "./icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "./icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "./icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
   ],
   "start_url": "./",
   "display": "standalone",

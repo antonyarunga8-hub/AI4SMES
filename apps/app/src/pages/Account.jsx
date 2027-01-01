@@ -17,7 +17,7 @@ export function Frame({ children }) {
 export function Logo() {
   return (
     <>
-      <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-amber-500 text-sm font-black text-slate-950">AI4</span>
+      <img src="/icon.svg" alt="" width="40" height="40" className="h-10 w-10 shrink-0 rounded-xl dark:ring-1 dark:ring-slate-700" />
       <span className="text-lg font-extrabold tracking-tight">AI4SMEs</span>
     </>
   );
