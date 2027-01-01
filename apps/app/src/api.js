@@ -53,6 +53,7 @@ export function recordsOf({ id }) {
     savePurchase: ({ id: purchaseId, updatedAt }, values) => request('PUT', `${base}/purchases/${purchaseId}`, { ...values, updatedAt }),
     /** Asks a supplier, writes down an answer or delivery, or chooses, approves, orders or cancels. */
     buy: (purchase, action, values) => post(`${base}/purchases/${purchase.id}/${action}`, { ...values, updatedAt: purchase.updatedAt }),
+    purchasingReport: (days) => get(`${base}/purchasing/report?${days}`),
     supplierHistory: (supplierId) => get(`${base}/suppliers/${encodeURIComponent(supplierId)}/history`),
     pipeline: (limit) => get(`${base}/pipeline?limit=${limit}`),
     /** What waits for this person, on the day where they are. */

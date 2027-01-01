@@ -20,6 +20,7 @@ import { PurchasingController } from './purchasing.js';
 import { RecurringController, writeAllDue } from './recurring.js';
 import { ReminderController, carryOutAll } from './reminders.js';
 import { SiteController, deliverSites } from './site.js';
+import { SpendingController } from './spending.js';
 import { deliverScreens, protect } from './web.js';
 import { DATABASE, Workspace, need, type CurrentSession } from './workspace.js';
 
@@ -78,7 +79,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, DocumentController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, SpendingController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, DocumentController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {

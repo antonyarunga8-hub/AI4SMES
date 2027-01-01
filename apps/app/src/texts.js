@@ -39,7 +39,7 @@ const labels = {
   channel: 'Channel', format: 'Format', callToAction: 'Call to action', hashtags: 'Hashtags', audience: 'Who it is for', direction: 'How it should look', plannedOn: 'Day to post it', plannedTime: 'Time', assigneeId: 'Responsible', ownerId: 'Responsible',
   campaignId: 'Campaign', objective: 'Objective', startsOn: 'First day', endsOn: 'Last day', postedOn: 'Posted on', postedLink: 'Link to it', channels: 'Channels', budget: 'Budget',
   reach: 'People reached', reactions: 'Reactions', clicks: 'Clicks', enquiries: 'Enquiries', measuredOn: 'Numbers from',
-  supplierId: 'Supplier', askedOn: 'Asked on', answeredOn: 'Answered on', deliverOn: 'They deliver on', validUntil: 'Price valid until', arrivedOn: 'Arrived on', neededOn: 'Needed by', checkedOn: 'Checked on', checkNote: 'How you checked', choiceReason: 'Why not the cheapest', offers: 'Products and services', paymentTerms: 'Payment terms', contactName: 'Contact person', unit: 'Unit',
+  supplierId: 'Supplier', budgetId: 'Which budget pays for it', askedOn: 'Asked on', answeredOn: 'Answered on', deliverOn: 'They deliver on', validUntil: 'Price valid until', arrivedOn: 'Arrived on', neededOn: 'Needed by', checkedOn: 'Checked on', checkNote: 'How you checked', choiceReason: 'Why not the cheapest', offers: 'Products and services', paymentTerms: 'Payment terms', contactName: 'Contact person', unit: 'Unit',
   trigger: 'When', days: 'Days', taskName: 'Task to add', dueInDays: 'Number of days',
   tax: 'Tax in it', spentOn: 'Date', taxName: 'Name of the tax', nextNumber: 'Next number'
 };
@@ -84,6 +84,7 @@ const errors = {
   NOT_AN_IMAGE: 'Choose an image. A post cannot show a PDF.',
   TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
   STORAGE_FULL: 'The storage of this business is full. Delete files or documents that nobody needs.',
+  TOO_MANY_BUDGETS: 'There can be at most 200 budgets. Archive one first.',
   TOO_MANY_DOCUMENTS: 'There can be at most 50 documents here. Delete one first.',
   FILE_IN_USE: 'A text or post still shows this file. Reload the page to see which one.',
   FILE_MISSING: 'This text shows an image or file that was deleted. Change the text and take it out.',
@@ -149,7 +150,7 @@ export const errorText = (error) => errors[error?.code] ?? fieldText(error ?? {}
 
 const fields = { name: 'name', countryCode: 'country', currency: 'currency' };
 
-const things = { company: 'a company', contact: 'a contact', deal: 'a deal', task: 'a task', note: 'a note', invoice: 'an invoice', payment: 'a payment', expense: 'an expense', finance_settings: 'the invoice settings', campaign: 'a campaign', supplier: 'a supplier' };
+const things = { company: 'a company', contact: 'a contact', deal: 'a deal', task: 'a task', note: 'a note', invoice: 'an invoice', payment: 'a payment', expense: 'an expense', finance_settings: 'the invoice settings', campaign: 'a campaign', purchase_budget: 'a purchasing budget', supplier: 'a supplier' };
 const verbs = { created: 'added', updated: 'changed', archived: 'archived', restored: 'restored', completed: 'completed', reopened: 'reopened', issued: 'issued', voided: 'voided', discarded: 'discarded', cancelled: 'cancelled' };
 function describeRecord(action) {
   const [thing, verb] = action.split('.');
