@@ -418,6 +418,15 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Image' })).toBeVisible();
   await check('post-image');
+  const wide = 'W'.repeat(190);
+  for (const name of ['companies', 'contacts']) {
+    await page.goto(`/import-${name}`);
+    await page.getByLabel('CSV file').setInputFiles({ name: 'list.csv', mimeType: 'text/csv', buffer: Buffer.from(`Name,Email,${wide}\n${wide},${wide},x\nNew ${wide},,\n${long},,\n`) });
+    await page.getByRole('button', { name: 'Check the list' }).click();
+    await expect(page.getByText('Nothing is saved yet')).toBeVisible();
+    await page.getByRole('heading', { level: 1 }).focus();
+    await check(`import-${name}`);
+  }
   for (const name of ['content', 'import-questions']) {
     await page.goto(`/${name}`);
     if (name === 'content') await expect(page.getByRole('main')).toContainText(long);

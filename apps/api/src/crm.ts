@@ -28,7 +28,7 @@ const tasks = { ...current, where: { archivedAt: null, doneAt: null }, orderBy: 
 const notes = { ...current, orderBy: { id: 'desc' } };
 const deals = { ...current, orderBy: { id: 'desc' } };
 
-const KINDS: Record<string, Kind> = {
+export const KINDS: Record<string, Kind> = {
   companies: {
     model: 'company',
     rules: { name, website: { check: website }, email: { check: email }, phone: { check: phone }, city: { check: line(100) }, countryCode: { check: country } },

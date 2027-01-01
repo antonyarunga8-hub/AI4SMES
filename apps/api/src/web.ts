@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { VISITOR_ADDRESS } from './auth.js';
 import type { Config } from './config.js';
 import { LARGEST_FILE } from './files.js';
+import { LARGEST_LIST } from './lists.js';
 
 type Request = IncomingMessage & { ip?: string; path: string; protocol: string; host?: string };
 
@@ -22,6 +23,8 @@ const HEADERS = {
 const LARGEST_REQUEST = 100_000;
 /** Only here does someone send a whole file. */
 const FILES = /^\/api\/v1\/businesses\/[^/]+\/(files|documents)$/;
+/** Only here does someone send a long list. */
+const LISTS = /^\/api\/v1\/businesses\/[^/]+\/import\/(companies|contacts)(\/check)?$/;
 
 /** Rules for every request, before it reaches the login library or our own pages. */
 export function protect(app: NestExpressApplication, { appUrl, proxies }: Config) {
@@ -47,7 +50,7 @@ export function protect(app: NestExpressApplication, { appUrl, proxies }: Config
     } else {
       // The login library protects only its own pages. This covers every page.
       if (request.headers.origin !== appUrl) return refuse(403, 'This request came from another website.');
-      if (!(Number(request.headers['content-length'] ?? NaN) <= (FILES.test(request.path) ? LARGEST_FILE : LARGEST_REQUEST))) return refuse(413, 'This request is too large.');
+      if (!(Number(request.headers['content-length'] ?? NaN) <= (FILES.test(request.path) ? LARGEST_FILE : LISTS.test(request.path) ? LARGEST_LIST : LARGEST_REQUEST))) return refuse(413, 'This request is too large.');
     }
     request.headers[VISITOR_ADDRESS] = request.ip ?? '';
     next();
