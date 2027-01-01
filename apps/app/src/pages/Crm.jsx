@@ -156,7 +156,7 @@ function CustomerList({ kind, business, user }) {
           <Pages {...data} onPage={setPage} />
         </>
       )}
-      {kind !== 'suppliers' && business.can.includes('records.manage') && <p className="mt-6 text-sm"><Link to="/import">Bring leads over from the demo</Link></p>}
+      {kind !== 'suppliers' && business.can.includes('records.manage') && <><p className="mt-6 text-sm"><Link to={`/import-${kind}`}>Import {kind} from a CSV file</Link></p><p className="mt-3 text-sm"><Link to="/import">Bring leads over from the demo</Link></p></>}
       {mayManage(business, kind) && !archived && data?.total > 0 && <p className="mt-3 text-sm"><a className="link" href={recordsOf(business).exportAddress(kind)} download>Download all {kind} as CSV</a></p>}
     </>
   );

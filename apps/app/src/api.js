@@ -85,6 +85,8 @@ export function recordsOf({ id }) {
     documentAddress: (documentId) => `/api${base}/documents/${documentId}/data`,
     /** `kind` is leads, invoices, faqs or campaigns. */
     importDemo: (kind, items) => post(`${base}/import/demo-${kind}`, { [kind]: items }),
+    checkList: (kind, rows) => post(`${base}/import/${kind}/check`, { rows }),
+    importList: (kind, rows) => post(`${base}/import/${kind}`, { rows }),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`
   };
 }

@@ -90,6 +90,7 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Tasks and history**: tasks with a due date and a responsible person, and a written history of calls, meetings and messages. The app does not call or send anything itself
 - **Reminders**: the home page shows each person what waits for them, such as late tasks, posts to go out today, texts to review and late orders. It is worked out from the records each time and shows only what their role may see. No emails or messages are sent
 - **Automatic tasks**: owners and admins can switch on rules that add a task, for example when an invoice is a week late, when nothing happened with a deal, or every Friday. A rule adds tasks and does nothing else. It says beforehand how many it would add, adds one for each occasion and at most 50 a day, and keeps a list of them
+- **Companies and contacts from a CSV file**: up to 1000 lines at a time, from any spreadsheet app. The app suggests which column is which, and shows what is new, already there or cannot be used before anything is saved. Then everything is saved or nothing. Records that are already there are skipped and never changed
 - **Leads from the demo**: reads the file from "Download my data" and shows everything before saving. Sample leads stay out unless chosen, and the person chooses the currency
 - **Invoices**: a draft becomes an invoice with the next number, without gaps, and cannot be changed after that. People enter their own tax rates, and tax is rounded once for each rate. An invoice can be printed, copied or made void
 - **Quotes**: a price for a customer, with the same items and taxes as an invoice and a day until which it is valid. Members write drafts, and owners, admins, sales managers and finance managers issue them. Then a quote has its own number and is fixed. People write down what the customer answered, and an accepted quote can become one draft invoice
@@ -127,6 +128,7 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/<kind>` | Adds a record. A likely duplicate answers 409 unless `allowDuplicate` is `true` |
 | `PATCH …/<kind>/<id>` | Changes the fields sent. `updatedAt` must be the version you read, or the answer is 409 |
 | `GET …/pipeline` | Deals and exact totals per stage and currency |
+| `POST …/import/<kind>/check`, `POST …/import/<kind>` | 1 to 1000 `rows` of `companies` or `contacts`, for those who may export them. A contact has `company`, a name. The check answers for each row with its `problems` and the record or earlier row that is the `same`, and saves nothing |
 | `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses, issued invoices or credit notes, for those who see finance. Suppliers, for those who approve purchases |
 | `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid`, `refund`, `credited` or `void`. `today` is the person's own date |
 | `POST …/invoices`, `PUT …/invoices/<id>` | Saves a draft with its `lines`. The server works out every total |

@@ -15,6 +15,7 @@ import { EditPurchase, Purchase, Purchases } from './pages/Purchasing.jsx';
 import { EditQuote, Quote, Quotes } from './pages/Quotes.jsx';
 import { EditRecurring, Recurring, RecurringInvoices } from './pages/Recurring.jsx';
 import { PurchaseBudget, PurchaseBudgets, PurchaseReport } from './pages/Spending.jsx';
+import { ImportList } from './pages/ImportList.jsx';
 import { Website } from './pages/Website.jsx';
 import { navigate, useAddress } from './router.js';
 import { errorText } from './texts.js';
@@ -57,6 +58,8 @@ const pages = [
   // Screens of one record belong to a list in the menu.
   { path: '/contact', under: '/customers', Page: Record, kind: 'contacts' },
   { path: '/import', under: '/customers', Page: Import, needs: 'records.manage', kind: 'leads' },
+  { path: '/import-companies', under: '/customers', Page: ImportList, needs: 'records.manage', kind: 'companies' },
+  { path: '/import-contacts', under: '/customers', Page: ImportList, needs: 'records.manage', kind: 'contacts' },
   { path: '/import-invoices', under: '/invoices', Page: Import, needs: 'finance.manage', kind: 'invoices' },
   { path: '/company', under: '/customers', Page: Record, kind: 'companies' },
   { path: '/deal', under: '/deals', Page: Record, kind: 'deals' },

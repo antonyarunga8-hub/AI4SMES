@@ -31,7 +31,7 @@ export const categories = {
 
 export const documentKinds = { contract: 'Contract', quote: 'Quote', order: 'Order', delivery: 'Delivery note', invoice: 'Invoice', certificate: 'Certificate', other: 'Other' };
 
-const labels = {
+export const labels = {
   name: 'Name', email: 'Email', phone: 'Phone', website: 'Website', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', companyId: 'Company',
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
   customerName: 'Name on the invoice', issuedOn: 'Invoice date', description: 'Description', quantity: 'Quantity', unitPrice: 'Price', taxRate: 'Tax %', paidOn: 'Day', every: 'Every', decidedOn: 'Answered on', decisionNote: 'Remark', dealId: 'Deal', reason: 'Reason',
@@ -84,6 +84,7 @@ const errors = {
   NOT_AN_IMAGE: 'Choose an image. A post cannot show a PDF.',
   TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
   STORAGE_FULL: 'The storage of this business is full. Delete files or documents that nobody needs.',
+  LIST_TOO_LARGE: 'This list is too large for one time. Split it into smaller files, each with the line of column names.',
   TOO_MANY_BUDGETS: 'There can be at most 200 budgets. Archive one first.',
   TOO_MANY_DOCUMENTS: 'There can be at most 50 documents here. Delete one first.',
   FILE_IN_USE: 'A text or post still shows this file. Reload the page to see which one.',
