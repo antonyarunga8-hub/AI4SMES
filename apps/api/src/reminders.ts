@@ -165,7 +165,7 @@ export class ReminderController {
       const [content, purchasing, writes] = [can(work, 'content.manage'), can(work, 'purchasing.manage'), can(work, 'records.write')];
       const groups: { kind: string; total: number; items: { id: string; name: string; on: Date | null }[] }[] = [];
       // Each of these is a different table, which Prisma types differently.
-      const add = async (kind: string, table: 'task' | 'deal' | 'content' | 'post' | 'purchase' | 'invoice', where: object, on?: string) => {
+      const add = async (kind: string, table: 'task' | 'deal' | 'content' | 'post' | 'purchase' | 'invoice' | 'document', where: object, on?: string) => {
         const [title, records] = [{ content: 'title', invoice: 'customerName' }[table as string] ?? 'name', t[table] as any];
         const total: number = await records.count({ where });
         if (!total) return;
@@ -190,6 +190,8 @@ export class ReminderController {
         await add('review_purchases', 'purchase', { organizationId, status: 'review' });
         // The day a supplier promised counts more than the day it was needed.
         await add('late_orders', 'purchase', { organizationId, status: 'ordered', OR: [{ quote: { is: { deliverOn: { lt: today } } } }, { neededOn: { lt: today }, quote: { is: { deliverOn: null } } }] });
+        const soon = new Date(+today + 30 * DAY);
+        await add('ending_documents', 'document', { organizationId, validUntil: { gte: today, lte: soon }, OR: [{ supplier: { is: { archivedAt: null } } }, { purchase: { is: { status: { not: 'cancelled' } } } }] }, 'validUntil');
       }
       return groups;
     });

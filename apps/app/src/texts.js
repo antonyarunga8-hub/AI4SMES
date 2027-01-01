@@ -29,6 +29,8 @@ export const categories = {
   utilities: 'Power, water and phone', fees: 'Fees and insurance', taxes: 'Taxes', other: 'Other'
 };
 
+export const documentKinds = { contract: 'Contract', quote: 'Quote', order: 'Order', delivery: 'Delivery note', invoice: 'Invoice', certificate: 'Certificate', other: 'Other' };
+
 const labels = {
   name: 'Name', email: 'Email', phone: 'Phone', website: 'Website', city: 'City', countryCode: 'Country', jobTitle: 'Job title', source: 'Source', companyId: 'Company',
   contactId: 'Contact', amount: 'Amount', currency: 'Currency', expectedClose: 'Expected close', dueOn: 'Due', text: 'What happened',
@@ -81,7 +83,8 @@ const errors = {
   NOT_A_FILE: 'This file cannot be used. Choose a complete JPEG, PNG or WebP image, or a PDF.',
   NOT_AN_IMAGE: 'Choose an image. A post cannot show a PDF.',
   TOO_LARGE: 'This file is larger than 5 MB. Choose a smaller one.',
-  STORAGE_FULL: 'The storage of this business is full. Delete files that no text or post shows.',
+  STORAGE_FULL: 'The storage of this business is full. Delete files or documents that nobody needs.',
+  TOO_MANY_DOCUMENTS: 'There can be at most 50 documents here. Delete one first.',
   FILE_IN_USE: 'A text or post still shows this file. Reload the page to see which one.',
   FILE_MISSING: 'This text shows an image or file that was deleted. Change the text and take it out.',
   NO_WEBSITE: 'Your website is not open, so nobody could read this. Open it first, then publish.',
@@ -156,6 +159,7 @@ function describeRecord(action) {
   if (action === 'payment.refunded') return 'wrote down that money was given back';
   if (thing === 'recurring_invoice') return { created: 'added a recurring invoice', updated: 'changed a recurring invoice', started: 'switched on a recurring invoice', paused: 'switched off a recurring invoice', archived: 'removed a recurring invoice' }[verb];
   if (thing === 'offer') return { created: 'wrote a quote', updated: 'changed a quote', issued: 'issued a quote', accepted: 'wrote down that a customer accepted a quote', declined: 'wrote down that a customer declined a quote', reopened: 'took back the answer to a quote', withdrawn: 'withdrew a quote', discarded: 'discarded a draft quote', invoiced: 'made an invoice from a quote' }[verb];
+  if (thing === 'document') return { created: 'added a document', deleted: 'deleted a document' }[verb];
   if (thing === 'file') return { created: 'added an image or file', deleted: 'deleted an image or file' }[verb];
   if (thing === 'post') return { created: 'wrote a new post', updated: 'changed a post', submitted: 'asked for a review of a post', approved: 'approved a post', returned: 'made a post a draft again', posted: 'wrote down that a post went out', unposted: 'took back that a post went out', measured: 'changed the results of a post', archived: 'archived a post', restored: 'restored a post' }[verb];
   if (thing === 'purchase') return { created: 'added a purchase', updated: 'changed a purchase', chosen: 'chose a quote', submitted: 'asked for approval of a purchase', approved: 'approved a purchase', returned: 'made a purchase a draft again', ordered: 'wrote a purchase order', received: 'wrote down that an order is complete', cancelled: 'cancelled a purchase' }[verb];

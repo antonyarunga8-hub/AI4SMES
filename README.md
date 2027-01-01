@@ -99,6 +99,8 @@ This starts the same server together with its screens. Open http://localhost:300
 - **Invoices from the demo**: each keeps its number, date and amount. The person chooses the currency and the day it was paid, because the demo saved neither. Missing tax and due dates stay missing
 - **Content**: pages, articles, and questions with answers. A draft can wait for a review, be approved or be sent back. Every saved text stays readable and can be put back, and a changed text needs a new approval. Approved texts can be published at once or at a planned time
 - **Public website**: each business can open one at `/site/<address>`, with pages, articles and questions. Visitors see only published copies, so a new draft changes nothing for them. It is plain HTML without scripts or cookies. Until the app has a host, it is reachable only from your computer, and search engines are asked to stay away
+- **Documents for purchasing**: contracts, invoices, delivery notes and other papers of a supplier or a purchase, as images or PDFs. Everyone in the business can open them. The home page shows those who approve purchases what ends within 30 days. Files are not checked for viruses
+- **Expenses of an order**: an order can be added as an expense with the fields filled in, and the order lists its expenses for those who see finance. The app pays nobody
 - **Images and files**: JPEG and PNG images and PDFs in texts, and images in posts, up to 5 MB each and 100 MB for each business. They are kept in the database, so no other storage is needed. The app makes images smaller, and the server removes what cameras hide in them, such as the place. A PDF stays as it is, and nothing is checked for viruses. Visitors can open a file only while a published text shows it
 - **Questions from the demo**: arrive as drafts, so someone can check them first
 - **Marketing**: a calendar by month, week and day, campaigns with an objective, and posts for each channel. A post can be reviewed, approved or sent back, and a changed text or image needs a new approval. A post can show up to 10 images in an order, and keeps them once it went out. The app is connected to no social network and posts nothing: a person posts it and writes that down
@@ -147,6 +149,8 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/purchases/<id>/quotes` | Writes down that a supplier was asked. `…/quotes/<id>/answer` saves the price or that they declined, and `…/remove` takes it off the list |
 | `POST …/purchases/<id>/choose`, `submit`, `approve`, `return`, `order` or `cancel` | The steps of a purchase. `order` gives it the next number and fixes it. Nothing is sent |
 | `POST …/purchases/<id>/deliveries` | Writes down what arrived. With `complete`, the order is finished |
+| `GET …/documents?supplierId=` or `?purchaseId=`, `GET …/documents/<id>`, `…/<id>/data` | The papers of one supplier or purchase, up to 50 each. They share the 100 MB with the files, and are never on the website |
+| `POST …/documents?kind=&name=&validUntil=&note=&supplierId=` | Adds a document to a supplier, or with `purchaseId` to a purchase. The body is the file itself. `DELETE …/documents/<id>` removes it for good |
 | `GET …/suppliers/<id>/history` | How often a supplier was asked, answered, and delivered on time or late |
 | `GET …/content?kind=&status=&search=&archived=1` | `kind` is `page`, `article` or `question`. `status` is `draft`, `review` or `approved` |
 | `POST …/content`, `PATCH …/content/<id>` | Saves a text. Changing it makes it a draft again |

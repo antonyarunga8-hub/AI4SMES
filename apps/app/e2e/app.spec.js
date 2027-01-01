@@ -450,6 +450,21 @@ test('every screen fits, can be used with a keyboard and has names for its contr
   await page.getByRole('button', { name: 'Write down a delivery' }).click();
   await page.getByRole('heading', { level: 1 }).focus();
   await check('purchase-order');
+  await page.getByRole('button', { name: 'Add an expense' }).click();
+  await page.getByRole('button', { name: 'Save expense' }).click();
+  await expect(page.getByRole('region', { name: 'Expenses' })).toContainText('999,999,999,999.99');
+  await page.getByRole('button', { name: 'Add a document' }).click();
+  await page.getByRole('heading', { level: 1 }).focus();
+  await check('purchase-document-form');
+  await page.getByLabel('Image or PDF').setInputFiles({ name: `${long}.png`, mimeType: 'image/png', buffer: await page.screenshot() });
+  await page.getByLabel('Type', { exact: true }).selectOption('Certificate');
+  await page.getByLabel('Valid until', { exact: true }).fill('2020-01-31');
+  await page.getByLabel('Remarks', { exact: true }).fill(long);
+  await page.getByRole('button', { name: 'Save document' }).click();
+  await page.getByRole('region', { name: 'Documents' }).getByRole('link', { name: long }).click();
+  await expect(page.getByText('This ended on')).toBeVisible();
+  await expect(page.getByRole('img', { name: long })).toBeVisible();
+  await check('document');
   for (const name of ['purchases', 'suppliers']) {
     await page.goto(`/${name}`);
     await expect(page.getByRole('main')).toContainText(long);

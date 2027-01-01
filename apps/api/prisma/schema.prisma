@@ -89,6 +89,7 @@ model organization {
   site              site?
   publications      publication[]
   files             file[]
+  documents         document[]
   campaigns         campaign[]
   posts             post[]
   plans             plan[]
@@ -397,14 +398,17 @@ model expense {
   paidTo         String?
   reference      String?
   campaignId     String?      @db.Uuid
+  purchaseId     String?      @db.Uuid // the order it paid for
   createdById    String
   createdAt      DateTime     @default(now()) @db.Timestamptz
   updatedAt      DateTime     @updatedAt @db.Timestamptz
   archivedAt     DateTime?    @db.Timestamptz
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   campaign       campaign?    @relation(fields: [organizationId, campaignId], references: [organizationId, id], onDelete: Restrict)
+  purchase       purchase?    @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict)
 
   @@index([organizationId, campaignId])
+  @@index([organizationId, purchaseId])
   @@index([organizationId, spentOn])
 }
 
@@ -657,12 +661,37 @@ model supplier {
   tasks          task[]
   notes          note[]
   quotes         quote[]
+  documents      document[]
 
   @@unique([organizationId, id])
   @@index([organizationId, name])
 }
 
 /// Something the business wants to buy, from the first idea until everything has arrived.
+/// A contract, invoice or other paper of one supplier or one purchase. It is apart from the files, because those can be shown on the website.
+model document {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String
+  supplierId     String?      @db.Uuid // either this
+  purchaseId     String?      @db.Uuid // or this
+  kind           String // contract, quote, order, delivery, invoice, certificate or other
+  name           String
+  note           String?
+  validUntil     DateTime?    @db.Date
+  type           String // image/jpeg, image/png or application/pdf, found in the bytes themselves
+  size           Int // the database counts the bytes
+  data           Bytes
+  createdById    String
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  supplier       supplier?    @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
+  purchase       purchase?    @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict)
+
+  @@index([organizationId, supplierId])
+  @@index([organizationId, purchaseId])
+  @@index([organizationId, validUntil])
+}
+
 model purchase {
   id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   organizationId String
@@ -687,6 +716,8 @@ model purchase {
   quote          quote?       @relation("chosen", fields: [organizationId, id, quoteId], references: [organizationId, purchaseId, id], onDelete: Restrict)
   quotes         quote[]      @relation("asked")
   deliveries     delivery[]
+  documents      document[]
+  expenses       expense[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, id, quoteId])

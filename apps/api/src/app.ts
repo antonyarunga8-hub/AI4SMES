@@ -11,6 +11,7 @@ import { crmControllers } from './crm.js';
 import { connect } from './database.js';
 import { financeControllers } from './finance.js';
 import { OfferController } from './offers.js';
+import { DocumentController } from './documents.js';
 import { FileController } from './files.js';
 import { ImportController } from './import.js';
 import { RequestLimit } from './limit.js';
@@ -77,7 +78,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }) })],
-    controllers: [HealthController, BusinessController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController],
+    controllers: [HealthController, BusinessController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, DocumentController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {

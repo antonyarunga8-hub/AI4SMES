@@ -6,14 +6,14 @@ import { Confirm, Field, Link, Loading, Notice, Title, useAction, useLoaded } fr
 
 const LONGEST_SIDE = 1600;
 const isImage = ({ type }) => type !== 'application/pdf';
-const sizeText = (bytes) => (bytes < 1e6 ? `${Math.ceil(bytes / 1000)} KB` : `${Number((bytes / 1e6).toFixed(1))} MB`);
+export const sizeText = (bytes) => (bytes < 1e6 ? `${Math.ceil(bytes / 1000)} KB` : `${Number((bytes / 1e6).toFixed(1))} MB`);
 const facts = (file) => [isImage(file) ? 'Image' : 'PDF', isImage(file) && `${file.width} × ${file.height}`, sizeText(file.size)].filter(Boolean).join(', ');
 const plain = (words) => words.replace(/[[\]\s]+/g, ' ').trim();
 /** How a text shows a file. */
 export const codeFor = (file) => (isImage(file) ? `![${plain(file.description ?? '')}](${file.id})` : `[${plain(file.description ?? '') || plain(file.name) || 'PDF'}](${file.id})`);
 
 /** Draws a picture again, small enough for a web page. What the camera added, such as the place, is not drawn. */
-async function prepare(file) {
+export async function prepare(file, longest = LONGEST_SIDE) {
   if (file.type === 'application/pdf') return file;
   let picture;
   try {
@@ -21,7 +21,7 @@ async function prepare(file) {
   } catch {
     throw new ApiError(0, 'NOT_A_FILE');
   }
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
+  const scale = Math.min(1, longest / Math.max(picture.width, picture.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(picture.width * scale));
   canvas.height = Math.max(1, Math.round(picture.height * scale));

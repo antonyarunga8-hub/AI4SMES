@@ -73,11 +73,11 @@ const KINDS: Record<string, Kind> = {
     ability: 'finance.manage',
     rules: {
       name, amount: { check: amount, required: true }, currency: { check: currency, required: true }, tax: { check: amount }, spentOn: { check: day, required: true },
-      category: { check: oneOf('goods', 'rent', 'pay', 'supplies', 'travel', 'marketing', 'software', 'utilities', 'fees', 'taxes', 'other'), required: true }, paidTo: { check: line(200) }, reference: { check: line(100) }, campaignId: { check: id }
+      category: { check: oneOf('goods', 'rent', 'pay', 'supplies', 'travel', 'marketing', 'software', 'utilities', 'fees', 'taxes', 'other'), required: true }, paidTo: { check: line(200) }, reference: { check: line(100) }, campaignId: { check: id }, purchaseId: { check: id }
     },
     search: (words) => [{ name: contains(words) }, { paidTo: contains(words) }, { reference: contains(words) }],
     order: [{ spentOn: 'desc' }, { id: 'desc' }],
-    include: { campaign: named }
+    include: { campaign: named, purchase: { select: { id: true, name: true, number: true } } }
   },
   campaigns: {
     model: 'campaign',
@@ -118,7 +118,7 @@ function readFor(kind: Kind, body: Record<string, unknown>, isNew: boolean): Row
   if (!Array.isArray(images) || images.length > MOST_IMAGES || !images.every(isId) || new Set(images).size !== images.length) return refuse('INVALID_FIELD', 'images', `Send up to ${MOST_IMAGES} different images.`);
   return { ...read(fields, kind.rules, isNew), images };
 }
-const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign', supplierId: 'supplier' };
+const LINKS = { companyId: 'company', contactId: 'contact', dealId: 'deal', campaignId: 'campaign', supplierId: 'supplier', purchaseId: 'purchase' };
 
 const DAYS = ['dueOn', 'expectedClose', 'spentOn', 'issuedOn', 'paidOn', 'plannedOn', 'startsOn', 'endsOn', 'postedOn', 'measuredOn', 'checkedOn', 'neededOn', 'askedOn', 'answeredOn', 'deliverOn', 'validUntil', 'arrivedOn', 'decidedOn', 'nextOn', 'lastOn', 'recurringOn'];
 const MINOR = /Minor$/;
@@ -181,6 +181,7 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
       values.plannedTime = null;
     }
   }
+  if (kind.model === 'expense' && values.purchaseId && !await t.purchase.findFirst({ where: { organizationId, id: values.purchaseId, number: { not: null } } })) refuse('INVALID_FIELD', 'purchaseId', 'This was not ordered yet.');
   if (kind.model === 'expense' && ('amount' in values || 'currency' in values || 'tax' in values)) {
     // These belong together, so a change sends all of them.
     const { amount: given, currency: unit, tax, ...rest } = values;
