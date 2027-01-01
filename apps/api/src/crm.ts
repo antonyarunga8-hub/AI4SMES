@@ -352,7 +352,8 @@ class SalesController {
 
 /** The first character tells Excel that the file is UTF-8. */
 export const csv = (columns: string[], rows: Row[]) =>
-  `\uFEFF${[columns, ...rows.map((row) => columns.map((column) => row[column]))].map((cells) => cells.map(cell).join(',')).join('\r\n')}\r\n`;
+  `\uFEFF${[columns, ...rows.map((row) => columns.map((column) => row[column]))].map(csvLine).join('')}`;
+export const csvLine = (cells: unknown[]) => `${cells.map(cell).join(',')}\r\n`;
 
 function cell(value: any): string {
   let content = value instanceof Date ? value.toISOString() : String(value?.name ?? value ?? '');

@@ -89,6 +89,9 @@ export function recordsOf({ id }) {
     merge: (kind, keep, from, take) => post(`${base}/${kind}/${keep.id}/merge`, { fromId: from.id, updatedAt: keep.updatedAt, fromUpdatedAt: from.updatedAt, take }),
     checkList: (kind, rows) => post(`${base}/import/${kind}/check`, { rows }),
     importList: (kind, rows) => post(`${base}/import/${kind}`, { rows }),
+    /** Everything in one file. The first asks whether it can start, because a download cannot explain itself. */
+    everything: () => get(`${base}/everything`),
+    everythingAddress: `/api${base}/everything/download`,
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`
   };
 }
