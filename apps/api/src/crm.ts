@@ -34,7 +34,7 @@ export const KINDS: Record<string, Kind> = {
     rules: { name, website: { check: website }, email: { check: email }, phone: { check: phone }, city: { check: line(100) }, countryCode: { check: country } },
     search: (words) => [{ name: contains(words) }, { email: contains(words) }, { phone: contains(words) }, { city: contains(words) }],
     order: [{ name: 'asc' }, { id: 'asc' }],
-    related: { contacts: { ...current, orderBy: { name: 'asc' } }, deals, tasks, notes }
+    related: { contacts: { ...current, orderBy: { name: 'asc' } }, deals, tasks, notes, mergedInto: named }
   },
   contacts: {
     model: 'contact',
@@ -42,7 +42,7 @@ export const KINDS: Record<string, Kind> = {
     search: (words) => [{ name: contains(words) }, { email: contains(words) }, { phone: contains(words) }, { company: { name: contains(words) } }],
     order: [{ name: 'asc' }, { id: 'asc' }],
     include: { company: named },
-    related: { deals, tasks, notes }
+    related: { deals, tasks, notes, mergedInto: named }
   },
   deals: {
     model: 'deal',
@@ -148,7 +148,11 @@ async function prepare(work: Work, kind: Kind, values: Row, before?: Row): Promi
   const { organizationId, t } = work;
   // The database refuses links into another business too. This gives a clear answer first.
   for (const [field, model] of Object.entries(LINKS)) {
-    if (values[field] && !await table(work, model).findFirst({ where: { organizationId, id: values[field] } })) refuse('INVALID_FIELD', field, 'This record does not exist.');
+    if (!values[field]) continue;
+    let linked = await table(work, model).findFirst({ where: { organizationId, id: values[field] } });
+    // Someone may still have a screen open from before two records were merged.
+    while (linked?.mergedIntoId) linked = await table(work, model).findFirst({ where: { organizationId, id: linked.mergedIntoId } });
+    values[field] = linked?.id ?? refuse('INVALID_FIELD', field, 'This record does not exist.');
   }
   for (const field of ['ownerId', 'assigneeId']) {
     if (values[field] && values[field] !== before?.[field] && !await t.member.findFirst({ where: { organizationId, userId: values[field] } })) refuse('INVALID_FIELD', field, 'This person is not a member.');
@@ -290,6 +294,8 @@ function controllerFor(path: string): Type {
         if (typeof archived === 'boolean') {
           if (!kind.ability && before.createdById !== work.userId) need(work, kind.manage ?? 'records.manage', 'Your role lets you archive or restore only what you added.');
           data.archivedAt = archived ? before.archivedAt ?? new Date() : null;
+          // A restored record stands on its own again. What was moved stays where it is.
+          if (!archived && before.mergedIntoId) data.mergedIntoId = null;
         } else if (before.archivedAt) throw new ConflictException({ code: 'ARCHIVED', message: 'Restore this record first.' });
         if (before.status === 'posted' && ['channel', 'format', 'text', 'callToAction', 'hashtags', 'images'].some((field) => field in data && String(data[field] ?? '') !== String(before[field] ?? ''))) throw new ConflictException({ code: 'POSTED', message: 'This was posted, so its text and images stay.' });
         if (kind.model === 'task' && typeof done === 'boolean') data.doneAt = done ? before.doneAt ?? new Date() : null;

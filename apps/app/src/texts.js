@@ -172,6 +172,7 @@ function describeRecord(action) {
   if (thing === 'site') return { created: 'set up the website', updated: 'changed the website settings', opened: 'opened the website', closed: 'closed the website' }[verb];
   if (thing === 'content') return { created: 'wrote a new text', updated: 'changed a text', submitted: 'asked for a review of a text', approved: 'approved a text', scheduled: 'planned when a text goes online', unscheduled: 'cancelled a planned time for a text', returned: 'made a text a draft again', archived: 'archived a text', restored: 'restored a text' }[verb];
   if (thing === 'automation') return { created: 'added a rule for automatic tasks', updated: 'changed a rule for automatic tasks', started: 'switched on a rule for automatic tasks', paused: 'switched off a rule for automatic tasks', archived: 'removed a rule for automatic tasks' }[verb];
+  if (verb === 'merged') return `merged two ${thing === 'company' ? 'companies' : 'contacts'}`;
   if (action === 'deal.moved') return 'moved a deal to another stage';
   return things[thing] && verbs[verb] ? `${verbs[verb]} ${things[thing]}` : undefined;
 }

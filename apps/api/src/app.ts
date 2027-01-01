@@ -7,6 +7,7 @@ import { abilitiesOf } from './access.js';
 import { createAuth } from './auth.js';
 import type { Config } from './config.js';
 import { LARGEST_LIST, ListController } from './lists.js';
+import { MergeController } from './merge.js';
 import { contentControllers, publishDue, startClock } from './content.js';
 import { crmControllers } from './crm.js';
 import { connect } from './database.js';
@@ -80,7 +81,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }), bodyParser: { json: { limit: LARGEST_LIST } } })],
-    controllers: [HealthController, BusinessController, SpendingController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, DocumentController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController, ListController],
+    controllers: [HealthController, BusinessController, SpendingController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, DocumentController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController, ListController, MergeController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {
