@@ -284,7 +284,7 @@ export function Record({ kind, business, user }) {
       {back}
       <Title intro={`Added by ${personName(business, data.createdById)}, ${timeText(data.createdAt)}`}>{data.name}</Title>
       {data.archivedAt && (
-        <div className="space-y-4"><Notice>This {KINDS[kind].one} is archived. It is hidden from lists, and nothing was deleted.</Notice>{mayArchive && <Confirm label="Restore" question={`Restore ${data.name}?`} yes="Yes, restore" onYes={archive(false)} />}</div>
+        <div className="space-y-4"><Notice>{data.mergedInto ? <>This {KINDS[kind].one} was merged into <Link to={addressOf(kind, data.mergedInto.id)}>{data.mergedInto.name}</Link>. Its deals, tasks and history are there.</> : <>This {KINDS[kind].one} is archived. It is hidden from lists, and nothing was deleted.</>}</Notice>{mayArchive && <Confirm label="Restore" question={`Restore ${data.name}?${data.mergedInto ? ` What was moved stays with ${data.mergedInto.name}.` : ''}`} yes="Yes, restore" onYes={archive(false)} />}</div>
       )}
       {mayAdd ? (
         <Section title="Details">
@@ -320,6 +320,7 @@ export function Record({ kind, business, user }) {
         </ol>
         {!data.notes.length && <p className="muted text-sm">Nothing written down yet.</p>}
       </Section>
+      {!data.archivedAt && ['companies', 'contacts'].includes(kind) && mayManage(business, kind) && <p className="mt-6 text-sm"><Link to={`/merge-${kind}?id=${id}`}>Saved twice? Merge with another {KINDS[kind].one}</Link></p>}
       {!data.archivedAt && mayArchive && <div className="mt-6"><Confirm label="Archive" question={`Archive ${data.name}? It disappears from lists, and can be restored.`} yes="Yes, archive" onYes={archive(true)} /></div>}
     </>
   );

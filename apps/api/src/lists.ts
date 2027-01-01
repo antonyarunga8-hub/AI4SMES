@@ -42,7 +42,7 @@ const marksOf = (record: Row) => [nameMark(record), record.email && `email ${low
  */
 const looksOf = (kind: string, row: Row) => marksOf(row).filter((mark) => kind === 'companies' || !mark.startsWith('name ') || !(row.email || row.phone));
 
-/** For each row, the saved record or the earlier row that is the same. */
+/** For each row, the saved record or the earlier row that is the same. A record that was merged into another still counts. */
 async function findSame({ t, organizationId }: Work, kind: string, checked: Checked[]): Promise<(Same | null)[]> {
   const rows = checked.map(({ values }) => values);
   const emails = rows.flatMap(({ email }) => email ?? []);
@@ -50,12 +50,12 @@ async function findSame({ t, organizationId }: Work, kind: string, checked: Chec
   const saved = kind === 'companies'
     ? await t.$queryRaw<Row[]>`
       SELECT "id", "name", "email", "phone" FROM "company"
-      WHERE "organizationId" = ${organizationId} AND "archivedAt" IS NULL
-        AND ("email" = ANY(${emails}::text[]) OR lower("name") IN (SELECT lower(x) FROM unnest(${names}::text[]) x)) ORDER BY "id"`
+      WHERE "organizationId" = ${organizationId} AND ("archivedAt" IS NULL OR "mergedIntoId" IS NOT NULL)
+        AND ("email" = ANY(${emails}::text[]) OR lower("name") IN (SELECT lower(x) FROM unnest(${names}::text[]) x)) ORDER BY "archivedAt" NULLS FIRST, "id"`
     : await t.$queryRaw<Row[]>`
       SELECT p."id", p."name", p."email", p."phone", c."name" AS "company" FROM "contact" p LEFT JOIN "company" c ON c."id" = p."companyId"
-      WHERE p."organizationId" = ${organizationId} AND p."archivedAt" IS NULL
-        AND (p."email" = ANY(${emails}::text[]) OR lower(p."name") IN (SELECT lower(x) FROM unnest(${names}::text[]) x)) ORDER BY p."id"`;
+      WHERE p."organizationId" = ${organizationId} AND (p."archivedAt" IS NULL OR p."mergedIntoId" IS NOT NULL)
+        AND (p."email" = ANY(${emails}::text[]) OR lower(p."name") IN (SELECT lower(x) FROM unnest(${names}::text[]) x)) ORDER BY p."archivedAt" NULLS FIRST, p."id"`;
   const known = new Map<string, Same>();
   const remember = (record: Row, same: Same) => { for (const mark of marksOf(record)) if (!known.has(mark)) known.set(mark, same); };
   for (const { id, name, ...rest } of saved) remember({ name, ...rest }, { id, name });
@@ -73,9 +73,15 @@ async function findSame({ t, organizationId }: Work, kind: string, checked: Chec
 async function companiesFor({ t, organizationId, userId }: Work, names: string[]) {
   const ids = new Map<string, string>();
   const keep = (found: { id: string; name: string }[]) => { for (const { id, name } of found) if (!ids.has(low(name))) ids.set(low(name), id); };
+  // A company that was merged into another leads to that one.
   keep(await t.$queryRaw<{ id: string; name: string }[]>`
-    SELECT "id", "name" FROM "company" WHERE "organizationId" = ${organizationId} AND "archivedAt" IS NULL
-      AND lower("name") IN (SELECT lower(x) FROM unnest(${names}::text[]) x) ORDER BY "id"`);
+    WITH RECURSIVE found AS (
+      SELECT "id", "name", "archivedAt", "mergedIntoId", 0 AS step FROM "company"
+      WHERE "organizationId" = ${organizationId} AND lower("name") IN (SELECT lower(x) FROM unnest(${names}::text[]) x)
+      UNION ALL
+      SELECT c."id", f."name", c."archivedAt", c."mergedIntoId", f.step + 1 FROM found f JOIN "company" c ON c."id" = f."mergedIntoId"
+    )
+    SELECT "id", "name" FROM found WHERE "archivedAt" IS NULL ORDER BY step, "id"`);
   const missing = new Map<string, string>();
   for (const name of names) if (!ids.has(low(name)) && !missing.has(low(name))) missing.set(low(name), name);
   if (missing.size) keep(await t.company.createManyAndReturn({ data: [...missing.values()].map((name) => ({ organizationId, createdById: userId, name })), select: { id: true, name: true } }));

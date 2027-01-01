@@ -170,7 +170,10 @@ model company {
   createdAt         DateTime           @default(now()) @db.Timestamptz
   updatedAt         DateTime           @updatedAt @db.Timestamptz
   archivedAt        DateTime?          @db.Timestamptz
+  mergedIntoId      String?            @db.Uuid // the record that took over what belonged to this one
   organization      organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  mergedInto        company?           @relation("merged", fields: [organizationId, mergedIntoId], references: [organizationId, id], onDelete: Restrict)
+  mergedFrom        company[]          @relation("merged")
   contacts          contact[]
   deals             deal[]
   tasks             task[]
@@ -181,6 +184,7 @@ model company {
 
   @@unique([organizationId, id])
   @@index([organizationId, name])
+  @@index([organizationId, mergedIntoId])
 }
 
 model contact {
@@ -196,7 +200,10 @@ model contact {
   createdAt         DateTime           @default(now()) @db.Timestamptz
   updatedAt         DateTime           @updatedAt @db.Timestamptz
   archivedAt        DateTime?          @db.Timestamptz
+  mergedIntoId      String?            @db.Uuid // the record that took over what belonged to this one
   organization      organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  mergedInto        contact?           @relation("merged", fields: [organizationId, mergedIntoId], references: [organizationId, id], onDelete: Restrict)
+  mergedFrom        contact[]          @relation("merged")
   company           company?           @relation(fields: [organizationId, companyId], references: [organizationId, id], onDelete: Restrict)
   deals             deal[]
   tasks             task[]
@@ -208,6 +215,7 @@ model contact {
   @@unique([organizationId, id])
   @@index([organizationId, name])
   @@index([organizationId, companyId])
+  @@index([organizationId, mergedIntoId])
 }
 
 model deal {
