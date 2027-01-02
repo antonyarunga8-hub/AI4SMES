@@ -8,7 +8,7 @@ test.use({ serviceWorkers: 'allow' });
 test.skip(({ viewport }) => viewport.width < 768, 'does not depend on screen size');
 
 const BUILD = 'node_modules/.e2e-dist';
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml' };
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', ico: 'image/x-icon', jpg: 'image/jpeg' };
 let server;
 let site; // path under /app/ -> content, or a function returning it
 let address;
@@ -17,7 +17,8 @@ const release = (name) => ({
   'index.html': `<!DOCTYPE html><p id="root"></p><script type="module" src="./assets/index-${name}.js"></script>`,
   [`assets/index-${name}.js`]: `document.getElementById('root').textContent = 'Release ${name}'; navigator.serviceWorker.register('./sw.js');`,
   'manifest.json': '{}',
-  'favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>'
+  'favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  'icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>'
 });
 const workerFile = async (path) => ({ 'sw.js': await readFile(path) });
 
@@ -87,7 +88,7 @@ test('later releases show on the next visit, and the latest one works offline', 
   site = { ...release('two'), ...worker };
   await page.goto(address);
   await expect(page.getByText('Release two')).toBeVisible();
-  await expect.poll(() => cachedFiles(page)).toEqual(['assets/index-two.js', 'favicon.svg', 'index.html', 'manifest.json']);
+  await expect.poll(() => cachedFiles(page)).toEqual(['assets/index-two.js', 'favicon.svg', 'icon.svg', 'index.html', 'manifest.json']);
 
   await stop();
   await page.reload();
@@ -129,4 +130,6 @@ test('the real build opens offline after one visit', async ({ page }) => {
   await stop();
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // The logo in the header is there too.
+  expect(await page.locator('nav img').first().evaluate((image) => image.decode().then(() => image.naturalWidth > 0))).toBe(true);
 });

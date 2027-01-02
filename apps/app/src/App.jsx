@@ -177,7 +177,7 @@ export default function App() {
   }, [outside, arrived, invitation]);
 
   if (error && !state) return <Frame><div className="space-y-4"><Notice kind="error">{errorText(error)}</Notice><button type="button" className="button button-plain" onClick={start}>Try again</button></div></Frame>;
-  if (!state || outside || arrived) return <Loading />;
+  if (!state || outside || arrived) return <div className="space-y-4 p-6"><div className="flex items-center gap-2.5"><Logo /></div><Loading /></div>;
   if (path === '/reset') return <Frame><Reset onChange={refresh} /></Frame>;
   if (!user) { const Page = visitorPage; return <Frame><Page onLogin={refresh} /></Frame>; }
   if (path === '/invitation') return <Frame><Invitation user={user} onChange={refresh} /></Frame>;

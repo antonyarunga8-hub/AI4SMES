@@ -62,9 +62,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
         {/* Brand Logo */}
         <div className="p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-amber-500 flex items-center justify-center text-slate-950 font-black text-lg shadow-md">
-              AI4
-            </div>
+            <img src="./icon.svg" alt="" width="40" height="40" className="w-10 h-10 shrink-0 rounded-xl dark:ring-1 dark:ring-slate-700" />
             <div>
               <h1 className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white leading-none">AI4SMEs</h1>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold tracking-wider uppercase">Business OS</span>
@@ -141,9 +139,7 @@ export default function Dashboard({ onBackToLanding, theme, toggleTheme }) {
       {/* Mobile Header Bar */}
       <div className="md:hidden bg-white dark:bg-[#0E1420] border-b border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-emerald-600 dark:bg-emerald-500 flex items-center justify-center text-white dark:text-slate-950 font-black text-sm">
-            AI4
-          </div>
+          <img src="./icon.svg" alt="" width="36" height="36" className="w-9 h-9 shrink-0 rounded-lg dark:ring-1 dark:ring-slate-700" />
           <div>
             <span className="font-extrabold text-slate-900 dark:text-white text-sm block leading-none">AI4SMEs</span>
             <span className="text-[10px] text-slate-500 dark:text-slate-400">{businessProfile.name}</span>
