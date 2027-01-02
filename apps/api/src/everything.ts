@@ -70,7 +70,8 @@ async function pack({ t }: Work, { model, order = 'id', query, shape = (row) => 
     const rows: Row[] = await (t as any)[model].findMany({ ...query, orderBy: { [order]: 'asc' }, skip, take: PAGE });
     let [lines, items] = ['', ''];
     for (const found of rows) {
-      const row = present(shape(found));
+      // Which record of the demo's file this was, so that it is not brought over twice after reading this back.
+      const row = { ...present(shape(found)), ...('importKey' in found && { importKey: found.importKey }) };
       if (!count) [columns, lines, items] = [Object.keys(row), `\uFEFF${csvLine(Object.keys(row))}`, '['];
       lines += csvLine(columns.map((column) => (row[column] && typeof row[column] === 'object' && !(row[column] instanceof Date) ? JSON.stringify(row[column]) : row[column])));
       items += `${count ? ',' : ''}\n${JSON.stringify(row)}`;
@@ -97,7 +98,8 @@ documents     Papers of customers, suppliers and purchases.
 The column "savedAs" in files.csv and documents.csv says which file belongs to which record.
 Archived records are included. Times are in UTC.
 Passwords and open invitations are not included.
-AI4SMEs cannot read this file back in yet.
+An owner can read this file back into a new, empty business: Settings, "Your data". Keep it as it is for that.
+Only the folders data, files and documents are read then, so changes in the spreadsheets do not count.
 
 Keep it in a safe place. It contains personal data and amounts, and is not encrypted.
 

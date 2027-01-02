@@ -1,7 +1,10 @@
 import { once } from 'node:events';
 import type { Writable } from 'node:stream';
 import { finished } from 'node:stream/promises';
-import { crc32, createDeflateRaw } from 'node:zlib';
+import { promisify } from 'node:util';
+import { crc32, createDeflateRaw, inflateRaw } from 'node:zlib';
+
+const inflate = promisify(inflateRaw);
 
 /** A plain zip file counts its contents with 16 bits. */
 export const MOST_ENTRIES = 65_535;
@@ -81,4 +84,39 @@ export class Zip {
     await this.send(Buffer.concat([list, last]));
     this.out.end();
   }
+}
+
+export type Entry = { name: string; size: number; read: () => Promise<Buffer> };
+
+/** Lists the entries of a zip file. Undefined if it is not a complete one. Nothing in it is believed: every place and size is checked. */
+export function unzip(zip: Buffer): Map<string, Entry> | undefined {
+  // A comment of up to 65,535 bytes may follow the last part.
+  const end = zip.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
+  if (end < 0 || end + 22 > zip.length) return undefined;
+  const entries = new Map<string, Entry>();
+  let at = zip.readUInt32LE(end + 16);
+  for (let left = zip.readUInt16LE(end + 10); left > 0; left -= 1) {
+    if (at + 46 > end || zip.readUInt32LE(at) !== 0x02014b50) return undefined;
+    const [flags, method] = [zip.readUInt16LE(at + 8), zip.readUInt16LE(at + 10)];
+    const [crc, packed, size] = [zip.readUInt32LE(at + 16), zip.readUInt32LE(at + 20), zip.readUInt32LE(at + 24)];
+    const next = at + 46 + zip.readUInt16LE(at + 28);
+    const place = zip.readUInt32LE(at + 42);
+    const name = zip.toString('utf8', at + 46, next);
+    // Not encrypted, and only the two ways of packing that the download uses.
+    if (next > end || entries.has(name) || flags & 1 || ![0, 8].includes(method) || (!method && packed !== size) || place + 30 > end || zip.readUInt32LE(place) !== 0x04034b50) return undefined;
+    const start = place + 30 + zip.readUInt16LE(place + 26) + zip.readUInt16LE(place + 28);
+    if (start + packed > end) return undefined;
+    entries.set(name, {
+      name, size,
+      /** Fails if the contents are damaged. It never unpacks more than the size that is given in the list. */
+      read: async () => {
+        const raw = zip.subarray(start, start + packed);
+        const data = method ? await inflate(raw, { maxOutputLength: Math.max(size, 1) }) : raw;
+        if (data.length !== size || crc32(data) !== crc) throw new Error('This part of the zip file is damaged.');
+        return data;
+      }
+    });
+    at = next + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+  }
+  return entries;
 }

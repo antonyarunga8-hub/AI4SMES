@@ -86,6 +86,11 @@ const errors = {
   STORAGE_FULL: 'The storage of this business is full. Delete files or documents that nobody needs.',
   LIST_TOO_LARGE: 'This list is too large for one time. Split it into smaller files, each with the line of column names.',
   DOWNLOAD_RUNNING: 'Another download is still running. Wait until it is finished, then try again.',
+  BUSINESS_NOT_EMPTY: 'This business already has records, so nothing was read. Create a new business and read the file there.',
+  READING_RUNNING: 'The server is reading another download. Wait a few minutes, then try again.',
+  NOT_A_DOWNLOAD: 'This is not a complete download from this app. Choose the zip file as it was saved. Nothing was changed.',
+  DOWNLOAD_TOO_NEW: 'This download was made by a newer version of the app, so it cannot be read here. Nothing was changed.',
+  DOWNLOAD_TOO_LARGE: 'This download is too large to read at once. Nothing was changed.',
   TOO_MANY_FILES: 'There are too many files for one download.',
   TOO_MANY_BUDGETS: 'There can be at most 200 budgets. Archive one first.',
   TOO_MANY_DOCUMENTS: 'There can be at most 50 documents here. Delete one first.',
@@ -121,7 +126,15 @@ const errors = {
   YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER: 'A business needs at least one owner. Make someone else an owner first.'
 };
 
+/** The kinds of records in a download, by the names of its files. */
+export const downloadKinds = {
+  companies: 'Companies', contacts: 'Contacts', deals: 'Deals', tasks: 'Tasks', history: 'History', quotes: 'Quotes', invoices: 'Invoices', payments: 'Payments', 'credit-notes': 'Credit notes', 'recurring-invoices': 'Recurring invoices',
+  expenses: 'Expenses', suppliers: 'Suppliers', purchases: 'Purchases', 'supplier-quotes': 'Quotes from suppliers', deliveries: 'Deliveries', 'purchase-budgets': 'Purchasing budgets', texts: 'Texts', 'published-texts': 'Published texts',
+  campaigns: 'Campaigns', posts: 'Posts', plans: '90-day plans', automations: 'Rules for automatic tasks', files: 'Images and files', documents: 'Documents'
+};
+
 const fieldText = ({ code, field }) => {
+  if (code === 'DOWNLOAD_DAMAGED') return `This download is damaged or was changed, so nothing was read.${downloadKinds[field] ? ` The problem is in: ${downloadKinds[field]}.` : ''} Try another copy of the file.`;
   if (field === 'lines') return 'Check the items. There must be at least one, and the total must be above zero.';
   if (field === 'customerName') return 'Say who this is for. Choose a company or contact, or write a name of up to 200 characters.';
   if (code === 'INVALID_FIELD' && field === 'validUntil') return 'Check the last day it is valid. It cannot be before the date of the quote.';
@@ -189,6 +202,7 @@ export function describe({ action, actor, actorType, subject, changedFields }) {
     'organization.created': 'created the business',
     'organization.updated': `changed the ${changedFields.map((field) => fields[field] ?? field).join(' and ')} of the business`,
     'organization.downloaded': 'downloaded everything the business has saved',
+    'organization.restored': 'filled this business from a download',
     'member.joined': 'joined',
     'member.left': 'left',
     'member.removed': `removed ${whom}`,

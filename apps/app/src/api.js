@@ -92,6 +92,10 @@ export function recordsOf({ id }) {
     /** Everything in one file. The first asks whether it can start, because a download cannot explain itself. */
     everything: () => get(`${base}/everything`),
     everythingAddress: `/api${base}/everything/download`,
+    /** The way back, into an empty business. The second tries it and saves nothing. */
+    mayReadBack: () => get(`${base}/everything/read`),
+    tryReadBack: (file) => request('POST', `${base}/everything/read/check`, file),
+    readBack: (file) => request('POST', `${base}/everything/read`, file),
     exportAddress: (kind) => `/api${base}/export/${kind}.csv`
   };
 }

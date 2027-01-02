@@ -5,6 +5,7 @@ import { navigate, useAddress } from '../router.js';
 import { describe, errorText, roles } from '../texts.js';
 import { Confirm, Field, Form, Link, Loading, Notice, Step, Title, useAction, useLoaded } from '../ui.jsx';
 import { sizeText } from './Files.jsx';
+import ReadBack from './ReadBack.jsx';
 
 export function Choose({ businesses, onSwitch }) {
   const { busy, error, run } = useAction();
@@ -178,7 +179,7 @@ function Everything({ business }) {
     <section className="card mt-6 max-w-xl space-y-4" aria-label="Your data">
       <h2 className="text-lg font-bold">Your data</h2>
       <p className="text-sm">Download everything this business has saved as one zip file: all records as spreadsheets, and all images and documents. Archived records are included.</p>
-      <p className="muted text-sm">It contains personal data and amounts, and is not encrypted, so keep it in a safe place. The app cannot read it back in yet. Only owners can download it, and the activity log shows that they did.</p>
+      <p className="muted text-sm">It contains personal data and amounts, and is not encrypted, so keep it in a safe place. An owner can read it back into a new, empty business. Only owners can download it, and the activity log shows that they did.</p>
       <Step label="Download everything" run={download} />
       {started && <Notice>{started}</Notice>}
     </section>
@@ -192,7 +193,7 @@ export function Settings({ business, onChange }) {
     <>
       <Title>Business settings</Title>
       <section className="card max-w-xl space-y-5">
-        <Form key={business.id} button="Save" onSend={async (values) => { setSaved(false); await api.updateBusiness(business.id, values); await onChange(); setSaved(true); }}>
+        <Form key={`${business.id} ${business.countryCode} ${business.currency}`} button="Save" onSend={async (values) => { setSaved(false); await api.updateBusiness(business.id, values); await onChange(); setSaved(true); }}>
           <Field {...nameField} defaultValue={business.name} />
           {owner && <Field {...countryField} defaultValue={business.countryCode} />}
           {owner && <Field {...currencyField} defaultValue={business.currency} disabled={business.currencyFixed} hint={business.currencyFixed ? 'Fixed, because the business already has a record with an amount.' : 'This will be fixed once the business has its first record with an amount.'} />}
@@ -201,6 +202,7 @@ export function Settings({ business, onChange }) {
         {saved && <Notice>Saved.</Notice>}
       </section>
       {owner && <Everything key={`${business.id}-data`} business={business} />}
+      {owner && <ReadBack key={`${business.id}-read`} {...{ business, onChange }} />}
     </>
   );
 }
