@@ -18,6 +18,7 @@ import { DocumentController } from './documents.js';
 import { FileController } from './files.js';
 import { ImportController } from './import.js';
 import { RequestLimit } from './limit.js';
+import { LONGEST_WAIT, ReadBackController } from './read-back.js';
 import { MarketingController } from './marketing.js';
 import { PurchasingController } from './purchasing.js';
 import { RecurringController, writeAllDue } from './recurring.js';
@@ -82,7 +83,7 @@ export async function createApp(config: Config) {
 
   @Module({
     imports: [AuthModule.forRoot({ auth: createAuth(loginDatabase, { ...config, send }), bodyParser: { json: { limit: LARGEST_LIST } } })],
-    controllers: [HealthController, BusinessController, SpendingController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, DocumentController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController, ListController, MergeController, EverythingController],
+    controllers: [HealthController, BusinessController, SpendingController, ...financeControllers, OfferController, RecurringController, ...contentControllers, SiteController, FileController, DocumentController, MarketingController, PurchasingController, ReminderController, ...crmControllers, ImportController, ListController, MergeController, EverythingController, ReadBackController],
     providers: [{ provide: DATABASE, useValue: appDatabase }, Workspace, { provide: APP_INTERCEPTOR, useClass: RequestLimit }]
   })
   class AppModule implements OnApplicationShutdown {
@@ -96,6 +97,8 @@ export async function createApp(config: Config) {
   protect(app, config);
   deliverSites(app, appDatabase);
   if (config.screens) deliverScreens(app, config.screens);
+  // A large download may take longer than the five minutes that Node allows. Other requests get no more (see protect).
+  app.getHttpServer().requestTimeout = LONGEST_WAIT + 60_000;
   const clocks = [startClock(() => publishDue(appDatabase), 15_000), startClock(() => carryOutAll(appDatabase), 5 * 60_000), startClock(() => writeAllDue(appDatabase), 5 * 60_000)];
   stopClocks = async () => { await Promise.all(clocks.map((stop) => stop())); };
   app.enableShutdownHooks();

@@ -6,6 +6,7 @@ import { VISITOR_ADDRESS } from './auth.js';
 import type { Config } from './config.js';
 import { LARGEST_FILE } from './files.js';
 import { LARGEST_LIST } from './lists.js';
+import { LARGEST_DOWNLOAD } from './read-back.js';
 
 type Request = IncomingMessage & { ip?: string; path: string; protocol: string; host?: string };
 
@@ -25,6 +26,10 @@ const LARGEST_REQUEST = 100_000;
 const FILES = /^\/api\/v1\/businesses\/[^/]+\/(files|documents)$/;
 /** Only here does someone send a long list. */
 const LISTS = /^\/api\/v1\/businesses\/[^/]+\/import\/(companies|contacts)(\/check)?$/;
+
+/** Only here does someone send a whole business. */
+const DOWNLOADS = /^\/api\/v1\/businesses\/[^/]+\/everything\/read(\/check)?$/;
+const LONGEST_REQUEST = 5 * 60_000;
 
 /** Rules for every request, before it reaches the login library or our own pages. */
 export function protect(app: NestExpressApplication, { appUrl, proxies }: Config) {
@@ -50,7 +55,13 @@ export function protect(app: NestExpressApplication, { appUrl, proxies }: Config
     } else {
       // The login library protects only its own pages. This covers every page.
       if (request.headers.origin !== appUrl) return refuse(403, 'This request came from another website.');
-      if (!(Number(request.headers['content-length'] ?? NaN) <= (FILES.test(request.path) ? LARGEST_FILE : LISTS.test(request.path) ? LARGEST_LIST : LARGEST_REQUEST))) return refuse(413, 'This request is too large.');
+      const download = DOWNLOADS.test(request.path);
+      const largest = download ? LARGEST_DOWNLOAD : FILES.test(request.path) ? LARGEST_FILE : LISTS.test(request.path) ? LARGEST_LIST : LARGEST_REQUEST;
+      if (!(Number(request.headers['content-length'] ?? NaN) <= largest)) return refuse(413, 'This request is too large.');
+      if (!download) {
+        const late = setTimeout(() => { if (!request.complete) request.destroy(); }, LONGEST_REQUEST);
+        response.on('close', () => clearTimeout(late));
+      }
     }
     request.headers[VISITOR_ADDRESS] = request.ip ?? '';
     next();

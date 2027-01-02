@@ -2,6 +2,10 @@
 
 Changes since 2026-11-16 are in the [merged pull requests](https://github.com/antonyarunga8-hub/AI4SMES/pulls?q=is%3Amerged).
 
+## [2027-01-02] Reading a download back in
+- An owner can read the file from “Download everything” into a new, empty business, after seeing what is in it.
+- The download now also keeps which records came from the demo, so that they are not brought over twice.
+
 ## [2027-01-01] Logo, README and screenshots
 - Redrew the owner's logo as vector files, with versions for light and dark backgrounds, one colour, app icons and the browser tab.
 - Put it into the demo, the app and the pictures shown with shared links.

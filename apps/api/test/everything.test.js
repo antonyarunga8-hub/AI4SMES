@@ -99,8 +99,8 @@ after(async () => {
 test('no table of a business is forgotten', () => {
   const schema = readFileSync(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
   const all = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)].filter(([, , body]) => /^\s+organizationId\s/m.test(body)).map(([, name]) => name);
-  // An invitation lets someone in, and the lock only says that the currency is fixed.
-  const leftOut = ['invitation', 'moneyLock'];
+  // An invitation lets someone in, and the other two only say that the currency is fixed and how the business was filled.
+  const leftOut = ['invitation', 'moneyLock', 'readBack'];
   assert.deepEqual(Object.values(TABLES).map(({ model }) => model).sort(), [...all.filter((name) => !leftOut.includes(name)), 'organization'].sort());
 });
 

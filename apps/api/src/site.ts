@@ -11,11 +11,13 @@ import { Count } from './limit.js';
 import { Workspace, need, type CurrentSession } from './workspace.js';
 
 const LANGUAGES = new Intl.DisplayNames('en', { type: 'language', fallback: 'none' });
+export const address = (value: string) => (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) && value.length >= 3 && value.length <= 50 ? value : undefined);
+export const language = (value: string) => (/^[a-z]{2,3}(-[A-Z]{2})?$/.test(value) && LANGUAGES.of(value) ? value : undefined);
 const rules: Rules = {
-  address: { check: (value) => (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) && value.length >= 3 && value.length <= 50 ? value : undefined), required: true },
+  address: { check: address, required: true },
   name: { check: line(100), required: true },
   description: { check: text(500) },
-  language: { check: (value) => (/^[a-z]{2,3}(-[A-Z]{2})?$/.test(value) && LANGUAGES.of(value) ? value : undefined), required: true },
+  language: { check: language, required: true },
   homeId: { check: id }
 };
 

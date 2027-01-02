@@ -7,7 +7,7 @@ import type { Ability } from './access.js';
 import { Workspace, need, type CurrentSession, type Work } from './workspace.js';
 
 export const CHANNELS = ['instagram', 'facebook', 'linkedin', 'tiktok', 'youtube', 'x', 'whatsapp', 'email', 'website', 'print', 'other'];
-const FORMATS = ['text', 'image', 'carousel', 'story', 'short_video', 'long_video', 'article', 'newsletter', 'infographic', 'advert', 'banner', 'other'];
+export const FORMATS = ['text', 'image', 'carousel', 'story', 'short_video', 'long_video', 'article', 'newsletter', 'infographic', 'advert', 'banner', 'other'];
 export const STAGES = ['discovery', 'qualified', 'negotiation', 'won', 'lost'];
 const PAGE = 50;
 const MOST_IMAGES = 10; // the database refuses more too

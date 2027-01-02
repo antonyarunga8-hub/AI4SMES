@@ -66,7 +66,7 @@ These show the running software. The app's lists are empty because no customers 
 | Content (CMS) | Works | Pages, articles, questions, files, versions, approval, a public website | Own domains |
 | Purchasing | Works | Suppliers, comparing quotes, approval, orders, deliveries, budgets, report | Finding, checking or contacting suppliers |
 | Automation | Partly | Rules that add tasks | Any other action |
-| Administration | Works | Several businesses, eight roles, invitations, activity log, download of all data | Reading a download back in, paid plans |
+| Administration | Works | Several businesses, eight roles, invitations, activity log, download of all data, reading it back into a new business | Paid plans |
 | AI assistance | Not started | | Everything. The demo only simulates it |
 | Integrations | Not started | | WhatsApp, payments, social networks, calendars |
 | Android app | Not started | | |
@@ -169,7 +169,7 @@ Enter the secret ones at the host. Never put them in this repository.
 
 ## Checks
 
-GitHub runs the code style check, all tests, the builds and a search for known vulnerabilities on every pull request. On 1 January 2027, 150 server tests, 41 demo tests and 84 browser tests passed, with no known vulnerability in the packages.
+GitHub runs the code style check, all tests, the builds and a search for known vulnerabilities on every pull request. On 2 January 2027, 158 server tests, 41 demo tests and 86 browser tests passed, with no known vulnerability in the packages.
 
 The tests do not cover Safari, Firefox, real phones, screen readers, large amounts of data, or a real host. No accountant has reviewed the finance part, and no outsider has tested the security.
 
@@ -195,12 +195,11 @@ Found a weakness? Please tell the owners privately and do not open a public issu
 
 Next for the software, in this order. Nothing here has a promised date.
 
-1. Reading a download of all data into a new, empty business
-2. A trial host, backups and monitoring
-3. AI assistants that work only with the business's own records, say when they don't know, and ask a person before anything important
-4. Connections to messaging, payment and social services
-5. Paid plans
-6. Android and iOS apps
+1. A trial host, backups and monitoring
+2. AI assistants that work only with the business's own records, say when they don't know, and ask a person before anything important
+3. Connections to messaging, payment and social services
+4. Paid plans
+5. Android and iOS apps
 
 The company's own plan:
 

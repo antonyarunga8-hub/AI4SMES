@@ -80,6 +80,7 @@ model organization {
   tasks             task[]
   notes             note[]
   moneyLock         moneyLock?
+  readBack          readBack?
   invoices          invoice[]
   payments          payment[]
   expenses          expense[]
@@ -319,6 +320,16 @@ model moneyLock {
   organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
 
   @@map("money_lock")
+}
+
+// A business listed here was filled from a download. The database rests some rules during that one transaction.
+model readBack {
+  organizationId String       @id
+  transaction    String       @default(dbgenerated("(pg_current_xact_id())::text"))
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  organization   organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@map("read_back")
 }
 
 // Invoices, the money received for them, and expenses. Only roles that work with finance see these.

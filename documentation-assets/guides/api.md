@@ -15,6 +15,8 @@ Every record belongs to a business: `/api/v1/businesses/<business>/<kind>`, wher
 | `POST …/import/<kind>/check`, `POST …/import/<kind>` | 1 to 1000 `rows` of `companies` or `contacts`, for those who may export them. A contact has `company`, a name. The check answers for each row with its `problems` and the record or earlier row that is the `same`, and saves nothing |
 | `GET …/export/<kind>.csv` | Companies, contacts or deals, for owners, admins and sales managers. Expenses, issued invoices or credit notes, for those who see finance. Suppliers, for those who approve purchases |
 | `GET …/everything`, `GET …/everything/download` | For owners. The first says how large the files are, the second is a zip file with everything. One at a time for each business, and it is written into the activity log |
+| `GET …/everything/read` | For owners. Whether a download can be read into this business now. It must be empty |
+| `POST …/everything/read/check`, `POST …/everything/read` | The zip file as it was downloaded, up to 150 MB. The first tries everything, says what is in it and saves nothing. The second saves all of it or nothing. One at a time for the whole server |
 | `GET …/invoices?status=&search=&today=` | `status` is `draft`, `open`, `overdue`, `paid`, `refund`, `credited` or `void`. `today` is the person's own date |
 | `POST …/invoices`, `PUT …/invoices/<id>` | Saves a draft with its `lines`. The server works out every total |
 | `POST …/invoices/<id>/issue` | Gives it the next number and fixes it |

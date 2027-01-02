@@ -84,7 +84,7 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app money_lock': 'INSERT,SELECT',
     'ai4smes_app note': work,
     'ai4smes_app offer': work,
-    'ai4smes_app organization': 'SELECT',
+    'ai4smes_app organization': 'SELECT', // and UPDATE of the columns below, while a download is read back
     'ai4smes_app payment': 'INSERT,SELECT', // and UPDATE of the columns below
     'ai4smes_app plan': work,
     'ai4smes_app post': work,
@@ -92,6 +92,7 @@ test('each account has exactly the permissions listed here', async () => {
     'ai4smes_app purchase': work,
     'ai4smes_app purchase_budget': work,
     'ai4smes_app quote': work,
+    'ai4smes_app read_back': 'SELECT', // and INSERT of the business only
     'ai4smes_app recurring_invoice': work,
     'ai4smes_app site': work,
     'ai4smes_app supplier': work,
@@ -109,6 +110,10 @@ test('each account has exactly the permissions listed here', async () => {
     `SELECT attname FROM pg_attribute WHERE attrelid = '"organization"'::regclass AND attnum > 0 AND has_column_privilege('ai4smes_login', attrelid, attnum, 'UPDATE')`
   );
   assert.deepEqual(columns.map((c) => c.attname).sort(), ['countryCode', 'currency', 'name']);
+  const { rows: taken } = await database.setup.query(
+    `SELECT attname FROM pg_attribute WHERE attrelid = '"organization"'::regclass AND attnum > 0 AND has_column_privilege('ai4smes_app', attrelid, attnum, 'UPDATE')`
+  );
+  assert.deepEqual(taken.map((c) => c.attname).sort(), ['countryCode', 'currency']);
   const { rows: payment } = await database.setup.query(
     `SELECT attname FROM pg_attribute WHERE attrelid = '"payment"'::regclass AND attnum > 0 AND has_column_privilege('ai4smes_app', attrelid, attnum, 'UPDATE')`
   );
